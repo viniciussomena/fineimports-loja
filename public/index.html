@@ -624,7 +624,7 @@ function checkLead(d,needEmail){
 // Envia o cadastro e devolve {coupon, percent}.
 function sendLead(d){
  var pct=couponPct();d.consent_version=CFG.consent_version||"";
- if(CFG.leads_api)return postJSON("/api/leads",d).then(function(r){return {coupon:r.coupon,percent:r.percent,used:r.used}});
+ if(CFG.leads_api)return postJSON("/api/leads",d).then(function(r){return {coupon:r.coupon,percent:r.percent,used:r.used,returning:r.returning}});
  var code=pct?(COUPON&&COUPON.code)||genCode():"";if(code)d.coupon=code;
  var done={coupon:code,percent:pct};
  if(CFG.leads_endpoint)return fetch(CFG.leads_endpoint,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(d)}).then(function(){return done});
@@ -638,6 +638,7 @@ function gotCoupon(r){
 }
 function voucherHTML(r,name){
  var first=esc((name||"").split(" ")[0]);
+ if(r&&r.returning)return '<p>Que bom te ver de novo, '+first+'! Você já é cliente FINE.</p><p>O voucher de boas-vindas é só para a primeira compra, mas agora você recebe nossas ofertas exclusivas de cliente.</p><button class="btn2 g" type="button" id="vGo">Ver perfumes</button>';
  if(!r||!r.coupon)return '<p>Obrigado, '+first+'! Cadastro feito.</p>';
  return (r.used?'<p>'+first+', você já tem um cadastro com a gente. Seu código de cliente é:</p>':'<p>Pronto, '+first+'! Este é o seu voucher de <b>'+(r.percent||couponPct())+'% OFF</b>:</p>')
   +'<div class="code" id="vCode">'+esc(r.coupon)+'</div>'

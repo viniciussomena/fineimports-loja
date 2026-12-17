@@ -97,12 +97,19 @@ const couponPercent = () => {
   const n = v === undefined ? 10 : Number(v); // padrão: 10% (lojas criadas antes desta opção)
   return n > 0 && n <= 50 ? n : 0;
 };
-function couponDiscount(code, subtotal, { required = false } = {}) {
+function couponDiscount(code, subtotal, { required = false, buyer = null } = {}) {
   const pct = couponPercent();
   const c = code ? customers.findCoupon(code) : null;
-  if (code && required && (!c || !c.usable || !pct)) throw new Error(!c || !pct ? "Cupom inválido" : "Esse cupom já foi usado");
+  // Só vale na primeira compra: o banco confere se o dono do cupom (ou este e-mail/WhatsApp) já tem pedido pago.
+  const firstBuy = c && !customers.hasPaidOrders({ customer_id: c.customer_id, ...(buyer || {}) });
+  if (code && required) {
+    if (!c || !pct) throw new Error("Cupom inválido");
+    if (!c.usable) throw new Error("Esse cupom já foi usado");
+    if (buyer && !customers.sameBuyer(c.customer_id, buyer)) throw new Error("Esse cupom é pessoal: use o mesmo WhatsApp ou e-mail do cadastro");
+    if (!firstBuy) throw new Error("O cupom de boas-vindas vale só na primeira compra");
+  }
   if (!c) return { customer_id: null, coupon: null, discount: 0 };
-  return { customer_id: c.customer_id, coupon: c.code, discount: c.usable && pct ? round(subtotal * pct / 100) : 0 };
+  return { customer_id: c.customer_id, coupon: c.code, discount: c.usable && firstBuy && pct ? round(subtotal * pct / 100) : 0 };
 }
 
 app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
@@ -124,7 +131,7 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   };
   if (address && (!address.street || !address.number || !address.city || !address.uf)) throw new Error("Preencha o endereço de entrega");
 
-  const cup = couponDiscount(b.coupon, subtotal, { required: !!b.coupon });
+  const cup = couponDiscount(b.coupon, subtotal, { required: !!b.coupon, buyer: { email, phone } });
   // Cliente entra no cadastro (a "conta" dele na loja); só recebe campanhas se marcou o aceite.
   let customerId = cup.customer_id;
   try { customerId = customers.upsert({ name, phone, email, city: address?.city }, { source: "checkout", consent: b.marketing === true, order: true }).id; }
@@ -165,6 +172,8 @@ app.post("/api/leads", throttle(8, 60 * 60e3), wrap(async (req, res) => {
   const pct = couponPercent();
   if (!pct) return res.json({ ok: true });
   const c = customers.ensureCoupon(id);
+  // Cliente que já comprou: sem voucher novo (o de boas-vindas é só para a primeira compra).
+  if (c.returning) return res.json({ ok: true, returning: true });
   res.json({ ok: true, coupon: c.code, percent: pct, used: c.used });
 }));
 
@@ -190,6 +199,12 @@ async function applyPayment(paymentId) {
   let status = MP_STATUS[pay.status] || order.status;
   if (status === "pago" && Math.abs(Number(pay.transaction_amount) - order.total) > 0.01) {
     console.error(`Valor divergente no pedido ${order.public_id}: pago ${pay.transaction_amount}, esperado ${order.total}`);
+    status = "verificar_valor";
+  }
+  // Voucher de boas-vindas é de uso único: se o cliente abriu dois pedidos com o cupom e pagou os dois,
+  // o segundo vai para conferência em vez de passar com desconto em dobro.
+  if (status === "pago" && order.status !== "pago" && order.coupon && order.discount > 0 && customers.couponUsedByOther(order.coupon, order.public_id)) {
+    console.error(`Cupom ${order.coupon} já usado em outro pedido; ${order.public_id} vai para conferência`);
     status = "verificar_valor";
   }
   // Não rebaixa pedidos que a loja já marcou como enviados/entregues.

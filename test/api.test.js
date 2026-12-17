@@ -315,6 +315,57 @@ test("voucher de boas-vindas: código único, desconto calculado no servidor, us
   assert.equal(wpp.total, 70);
 });
 
+test("voucher vale só na primeira compra e só para o dono do cadastro", async () => {
+  const ip = (n) => ({ "X-Forwarded-For": "10.7.9." + n });
+  const items = [{ code: "M51", size: "100 ML", q: 1 }];
+  const caio = { ...customer, name: "Caio Primeira", email: "caio@exemplo.com", phone: "82 93333-1111" };
+
+  // Caio compra sem voucher e paga.
+  let r = await post("/api/checkout", { ...caio, items }, ip(1));
+  const first = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(first));
+  payments["881"] = { id: 881, status: "approved", external_reference: first.order, transaction_amount: first.total };
+  await post("/api/webhooks/mercadopago", { type: "payment", data: { id: "881" } });
+
+  // Depois tenta pegar o voucher de boas-vindas: já é cliente, não ganha.
+  r = await post("/api/leads", { name: "Caio Primeira", phone: "(82) 93333-1111", email: "caio@exemplo.com", consent: true }, ip(2));
+  const lead = await r.json();
+  assert.equal(lead.ok, true);
+  assert.equal(lead.returning, true);
+  assert.equal(lead.coupon, undefined);
+
+  // Dani pega o voucher; outra pessoa não consegue usar o código dela.
+  const dani = await (await post("/api/leads", { name: "Dani Nova", phone: "82 92222-3333", email: "dani@exemplo.com", consent: true }, ip(3))).json();
+  assert.ok(dani.coupon);
+  r = await post("/api/checkout", { ...customer, name: "Outra Pessoa", email: "outra@exemplo.com", phone: "82 91111-0000", items, coupon: dani.coupon }, ip(4));
+  assert.equal(r.status, 400);
+  assert.match((await r.json()).error, /pessoal/);
+
+  // Dani com e-mail diferente mas mesmo WhatsApp: vale.
+  const danic = { ...customer, name: "Dani Nova", email: "dani.outro@exemplo.com", phone: "(82) 92222-3333" };
+  r = await post("/api/checkout", { ...danic, items, coupon: dani.coupon }, ip(5));
+  const a1 = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(a1));
+  assert.equal(a1.total, 144);
+  // Abre um segundo pedido com o mesmo cupom antes de pagar o primeiro...
+  r = await post("/api/checkout", { ...danic, items, coupon: dani.coupon }, ip(6));
+  const a2 = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(a2));
+  // ...e paga os dois: o primeiro fica pago, o segundo vai para conferência.
+  payments["882"] = { id: 882, status: "approved", external_reference: a1.order, transaction_amount: 144 };
+  payments["883"] = { id: 883, status: "approved", external_reference: a2.order, transaction_amount: 144 };
+  await post("/api/webhooks/mercadopago", { type: "payment", data: { id: "882" } });
+  await post("/api/webhooks/mercadopago", { type: "payment", data: { id: "883" } });
+  const cookie = await login();
+  const ord = async (id) => (await (await realFetch(base + "/api/admin/orders?q=" + id, { headers: { cookie } })).json())[0];
+  assert.equal((await ord(a1.order)).status, "pago");
+  assert.equal((await ord(a2.order)).status, "verificar_valor");
+
+  // Depois de usado, o cupom não vale mais.
+  r = await post("/api/checkout", { ...danic, items, coupon: dani.coupon }, ip(7));
+  assert.equal(r.status, 400);
+});
+
 test("voucher pode ser desligado no painel (0%)", async () => {
   const cookie = await login();
   const put = (v) => realFetch(base + "/api/admin/settings", { method: "PUT", headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify({ welcome_coupon_percent: v }) });

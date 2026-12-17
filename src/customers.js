@@ -110,10 +110,12 @@ function newCode() {
 const normCode = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20);
 
 // Devolve o cupom do cliente, criando na primeira vez.
+// Quem já comprou não ganha voucher de boas-vindas (é só para a primeira compra).
 function ensureCoupon(id) {
-  const c = db.prepare("SELECT coupon_code, coupon_used_at FROM customers WHERE id = ?").get(id);
+  const c = db.prepare("SELECT coupon_code, coupon_used_at, phone, email FROM customers WHERE id = ?").get(id);
   if (!c) throw new Error("Cliente não encontrado");
-  if (c.coupon_code) return { code: c.coupon_code, used: !!c.coupon_used_at };
+  if (c.coupon_code) return { code: c.coupon_code, used: !!c.coupon_used_at || hasPaidOrders({ customer_id: id, email: c.email, phone: c.phone }) };
+  if (hasPaidOrders({ customer_id: id, email: c.email, phone: c.phone })) return { code: null, used: true, returning: true };
   for (let i = 0; i < 5; i++) {
     const code = newCode();
     try { db.prepare("UPDATE customers SET coupon_code = ?, updated_at = datetime('now') WHERE id = ?").run(code, id); return { code, used: false }; }
@@ -128,9 +130,37 @@ function findCoupon(code) {
   const row = db.prepare("SELECT id, name, coupon_code, coupon_used_at FROM customers WHERE coupon_code = ?").get(c);
   return row ? { customer_id: row.id, code: row.coupon_code, usable: !row.coupon_used_at } : null;
 }
+// "Primeira compra": já existe algum pedido pago deste cliente, ou deste e-mail/WhatsApp?
+// Confere também pedidos antigos que não estavam ligados a um cadastro.
+const PAID_STATUSES = "('pago','verificar_valor','enviado','entregue')";
+const digitsSql = (col) => `replace(replace(replace(replace(replace(${col},' ',''),'-',''),'(',''),')',''),'+','')`;
+function hasPaidOrders({ customer_id = null, email = null, phone = null } = {}) {
+  const tail = phone ? String(phone).replace(/\D/g, "").slice(-9) : "";
+  const e = email ? String(email).trim().toLowerCase() : "";
+  const cond = [], args = [];
+  if (customer_id) { cond.push("customer_id = ?"); args.push(customer_id); }
+  if (e) { cond.push("lower(email) = ?"); args.push(e); }
+  if (tail.length === 9) { cond.push(`${digitsSql("phone")} LIKE ?`); args.push("%" + tail); }
+  if (!cond.length) return false;
+  return !!db.prepare(`SELECT 1 FROM orders WHERE status IN ${PAID_STATUSES} AND (${cond.join(" OR ")}) LIMIT 1`).get(...args);
+}
+function owner(id) { return db.prepare("SELECT id, phone, email FROM customers WHERE id = ?").get(id); }
+// O cupom é pessoal: quem compra precisa usar o mesmo WhatsApp ou e-mail do cadastro.
+function sameBuyer(id, { email = null, phone = null } = {}) {
+  const c = owner(id);
+  if (!c) return false;
+  let p = null; try { p = normPhone(phone); } catch { p = null; }
+  const e = email ? String(email).trim().toLowerCase() : null;
+  return (!!p && p === c.phone) || (!!e && e === c.email);
+}
+
 function markCouponUsed(code, orderPublicId) {
   return db.prepare("UPDATE customers SET coupon_used_at = datetime('now'), coupon_order = ?, updated_at = datetime('now') WHERE coupon_code = ? AND coupon_used_at IS NULL")
     .run(orderPublicId, normCode(code)).changes > 0;
+}
+function couponUsedByOther(code, orderPublicId) {
+  const c = db.prepare("SELECT coupon_used_at, coupon_order FROM customers WHERE coupon_code = ?").get(normCode(code));
+  return !!(c && c.coupon_used_at && c.coupon_order !== orderPublicId);
 }
 function releaseCoupon(code, orderPublicId) {
   db.prepare("UPDATE customers SET coupon_used_at = NULL, coupon_order = NULL WHERE coupon_code = ? AND coupon_order = ?").run(normCode(code), orderPublicId);
@@ -200,4 +230,4 @@ function csv(rows) {
   return "\uFEFF" + [head.join(";"), ...body].join("\r\n") + "\r\n";
 }
 
-module.exports = { upsert, unsubscribe, list, get, stats, remove, csv, normPhone, ensureCoupon, findCoupon, markCouponUsed, releaseCoupon, CONSENT_TEXT, CONSENT_VERSION, INTERESTS };
+module.exports = { upsert, unsubscribe, list, get, stats, remove, csv, normPhone, ensureCoupon, findCoupon, markCouponUsed, releaseCoupon, hasPaidOrders, sameBuyer, couponUsedByOther, CONSENT_TEXT, CONSENT_VERSION, INTERESTS };
