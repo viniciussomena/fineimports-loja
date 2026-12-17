@@ -12,6 +12,7 @@ const auth = require("./src/auth");
 const legal = require("./src/legal");
 const backup = require("./src/backup");
 const notify = require("./src/notify");
+const customers = require("./src/customers");
 
 // Em produção, o servidor se recusa a subir com configuração insegura.
 const IS_PROD = process.env.NODE_ENV === "production";
@@ -73,7 +74,7 @@ app.get("/api/catalog", (_req, res) => {
   const products = db.prepare("SELECT * FROM products WHERE active = 1 ORDER BY sort, code").all().map(rowToProduct);
   res.setHeader("Cache-Control", "no-cache");
   res.json({
-    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: mp.enabled(), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN },
+    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: mp.enabled(), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN, leads_api: true, consent_text: customers.CONSENT_TEXT, consent_version: customers.CONSENT_VERSION },
     products: products.map(({ active, sort, ...p }) => p),
   });
 });
@@ -116,6 +117,9 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
     subtotal, total: round(subtotal + ship.price), gift_code: gift, items: JSON.stringify(items), notes: clip(b.notes, 500) || null,
   };
   insertOrder.run(order);
+  // Cliente entra no cadastro; só recebe campanhas se marcou o aceite no checkout.
+  try { customers.upsert({ name, phone, email, city: address?.city }, { source: "checkout", consent: b.marketing === true, order: true }); }
+  catch (e) { console.error("cadastro no checkout:", e.message); }
   const pref = await mp.createPreference({ ...order, items }, baseUrl(req));
   db.prepare("UPDATE orders SET mp_preference = ? WHERE public_id = ?").run(pref.id, order.public_id);
   res.json({ url: pref.url, order: order.public_id, total: order.total });
@@ -130,6 +134,15 @@ app.post("/api/orders/whatsapp", throttle(20, 60 * 60e3), wrap(async (req, res) 
     address: null, shipping_name: null, shipping_price: 0, subtotal, total: subtotal, gift_code: gift, items: JSON.stringify(items), notes: null,
   });
   res.json({ order: id });
+}));
+
+// Cadastro do Clube FINE (formulário da loja). Exige o aceite explícito.
+app.post("/api/leads", throttle(8, 60 * 60e3), wrap(async (req, res) => {
+  const b = req.body || {};
+  if (b.website) return res.json({ ok: true }); // campo invisível: preenchido só por robôs
+  if (b.consent !== true) throw new Error("Marque o aceite para receber as ofertas");
+  customers.upsert(b, { source: "cadastro", consent: true });
+  res.json({ ok: true });
 }));
 
 app.get("/api/orders/:pid", (req, res) => {
@@ -337,6 +350,22 @@ admin.post("/upload", express.raw({ type: Object.keys(IMG_TYPES), limit: "5mb" }
 });
 
 // Download de uma cópia do banco de dados (pedidos, produtos e configurações).
+admin.get("/customers", (req, res) => res.json({ stats: customers.stats(), customers: customers.list(req.query) }));
+admin.get("/customers.csv", (req, res) => {
+  const rows = customers.list({ ...req.query, filter: "ativos", limit: 5000 });
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="clientes-fineimports-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.send(customers.csv(rows));
+});
+admin.post("/customers", wrap(async (req, res) => {
+  // Cadastro feito pela loja (ex.: cliente do balcão). O aceite precisa ter sido dado pela pessoa.
+  res.json(customers.upsert(req.body || {}, { source: "admin", consent: req.body?.consent === true }));
+}));
+admin.delete("/customers/:id", (req, res) => {
+  if (!customers.remove(req.params.id)) return res.status(404).json({ error: "Cliente não encontrado" });
+  res.json({ ok: true });
+});
+
 admin.get("/backup", wrap(async (_req, res) => {
   const file = await backup.snapshot();
   res.download(file, `fineimports-${new Date().toISOString().slice(0, 10)}.db`, () => fs.rm(file, { force: true }, () => {}));
@@ -350,6 +379,10 @@ app.use("/api", (_req, res) => res.status(404).json({ error: "Não encontrado" }
 // Páginas legais (dados editáveis no painel > Configurações).
 app.get("/privacidade", (_req, res) => res.type("html").send(legal.privacy(settings())));
 app.get("/trocas", (_req, res) => res.type("html").send(legal.returns(settings())));
+app.get("/descadastrar", (req, res) => {
+  const ok = customers.unsubscribe(req.query.t);
+  res.status(ok ? 200 : 404).type("html").send(legal.unsubscribed(settings(), ok));
+});
 
 const longCache = { maxAge: "30d" };
 app.use("/uploads", express.static(path.join(DATA_DIR, "uploads"), longCache));

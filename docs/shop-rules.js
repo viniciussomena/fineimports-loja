@@ -14,7 +14,7 @@
     return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   }
   function matches(item, query, filters) {
-    if (normalize(item[0] + " " + item[1]).indexOf(normalize(query)) < 0) return false;
+    if (normalize([item[0], item[1], item[2], item[3]].join(" ")).indexOf(normalize(query)) < 0) return false;
     return filters.every(function (filter) {
       if (filter === "Feminino") return item[0].charAt(0) === "F";
       if (filter === "Masculino") return item[0].charAt(0) === "M";

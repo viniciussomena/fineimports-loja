@@ -55,6 +55,14 @@ Um pedido só vira "pago" depois que o servidor consulta o pagamento diretamente
 **Painel → Configurações → Dados da loja** (nome/razão social, CPF/CNPJ, endereço e e-mail). Esses dados também aparecem
 no rodapé, como exige o Decreto 7.962/2013. Os textos são um modelo: vale uma revisão por advogado.
 
+## Cadastro de clientes (Clube FINE)
+
+A página inicial tem o formulário **Clube FINE** (nome, WhatsApp, e-mail, preferência e mês do aniversário). No checkout do site, o cliente também pode marcar que aceita receber ofertas. A caixa vem **desmarcada**, como pede a LGPD.
+
+- **Com o servidor no ar:** os cadastros ficam no banco (tabela `customers`). O painel ganhou a aba **Clientes**, com busca, filtro por preferência, total de aniversariantes do mês, **Exportar planilha** (só quem aceitou), cadastro manual, **Cancelar ofertas** e **Apagar cadastro** (direito de exclusão da LGPD). Um mesmo WhatsApp ou e-mail atualiza o cadastro que já existe, sem duplicar.
+- **Na loja estática (GitHub Pages):** os cadastros vão para uma planilha do Google sua. Instale uma vez seguindo `scripts/google-sheets/cadastro.gs` e coloque o link `/exec` em `data/seed.json` → `"leads_endpoint"`. Depois rode `node scripts/build-demo.js --live` e copie `site-build/` para `docs/`. Enquanto o link não estiver configurado, o cadastro chega como mensagem no WhatsApp da loja.
+- Cada cadastro guarda a data e a versão do texto do aceite (`src/consent.js`). Quem pedir para sair (por exemplo, respondendo SAIR) deve ser marcado em **Cancelar ofertas**. O link `/descadastrar?t=…` faz o mesmo e pode ir no rodapé dos e-mails.
+
 ## Frete (opcional)
 
 Com `MELHOR_ENVIO_TOKEN` (conta em melhorenvio.com.br), o site cota PAC e SEDEX pelo CEP.

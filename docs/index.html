@@ -46,6 +46,28 @@ input::placeholder{color:var(--mute)}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 2px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 30px)}
 @media(min-width:760px){.grid{grid-template-columns:repeat(4,1fr)}}
 .it{text-align:left;display:block;width:100%}
+.club{background:linear-gradient(175deg,#0B1530 0%,#081026 60%,#03060F 100%);color:#fff;margin-top:60px}
+.club .cw{max-width:1000px;margin:0 auto;padding:56px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:36px;align-items:start}
+.club h2{font:400 clamp(34px,7vw,52px)/1.05 "Bodoni Moda",Didot,Georgia,serif;letter-spacing:.01em;text-transform:none;margin:0 0 14px}
+.club .lead{text-transform:none;letter-spacing:.01em;font-size:15px;color:rgba(255,255,255,.78);margin:0;max-width:34em}
+.club form{display:grid;gap:4px}
+.club .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.club label.fl{color:rgba(255,255,255,.7)}
+.club input:not([type=checkbox]),.club select{width:100%;min-height:46px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.05);color:#fff;padding:11px 12px;font:400 16px Inter,sans-serif;letter-spacing:0;text-transform:none;border-radius:0}
+.club select option{color:#0B1A33}
+.club input::placeholder{color:rgba(255,255,255,.4)}
+.club .ok{display:flex;gap:10px;align-items:flex-start;margin-top:14px;text-transform:none;letter-spacing:.01em;font-size:13px;line-height:1.5;color:rgba(255,255,255,.85);cursor:pointer}
+.club .ok input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--gold)}
+.club .btn2.g{background:var(--gold);border-color:var(--gold);color:#0B1A33;margin-top:16px;min-height:48px}
+.club .small{font-size:12px;text-transform:none;letter-spacing:.01em;color:rgba(255,255,255,.55);margin:10px 0 0}
+.club .small a{text-decoration:underline}
+.club .msg{text-transform:none;letter-spacing:.01em;font-size:14px;min-height:20px;margin:8px 0 0;color:#F3C4C4}
+.club .done{border:1px solid var(--gold);padding:26px;text-transform:none;letter-spacing:.01em;font-size:15px}
+.club .done b{display:block;color:var(--gold);font:500 12px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;margin-bottom:8px}
+.hp{position:absolute!important;left:-9999px!important;width:1px;height:1px;overflow:hidden}
+.co .ok{display:flex;gap:10px;align-items:flex-start;margin:16px 0 0;text-transform:none;letter-spacing:.01em;font-size:13px;line-height:1.5;cursor:pointer}
+#bag .co .ok input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--navy);padding:0}
+.ni{display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--gold);font-size:10px;font-weight:600;letter-spacing:.16em;text-align:center}.sq .ni svg{width:min(70px,26%);height:auto;color:var(--gold);opacity:.8}
 .sq{position:relative;aspect-ratio:4/5;background:var(--tile);display:grid;place-items:center}
 .sq svg{width:34%;height:auto;color:var(--navy)}
 .sq i{position:absolute;left:12px;top:12px;font-style:normal;font-size:11px;font-weight:600;letter-spacing:.14em}
@@ -242,9 +264,26 @@ footer .legal{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap}footer .legal
  <div><h3>Gloss</h3>
   <div class="sz"><span>LIP TINT STUDIO PRO 5 G</span><span data-prod="L05"></span></div>
   <div class="sz"><span>HIDRATANTE LABIAL 15 G</span><span data-prod="L01"></span></div></div>
- <div><h3>Como pedir</h3><p>Monte sua sacola e pague pelo site, ou envie o pedido pelo WhatsApp.</p></div>
+ <div><h3>Como pedir</h3><p id="howTo">Monte sua sacola e envie o pedido pelo WhatsApp. A nossa equipe confirma o pagamento e a entrega.</p></div>
  <div><h3>Atendimento</h3><p>Maceió, Alagoas. Tire dúvidas sobre notas, fixação, presentes e entrega direto com a nossa equipe.</p></div>
  <div><h3>Pagamento</h3><p id="payInfo">Combine o pagamento com a nossa equipe pelo WhatsApp.</p><button class="btn2" data-pay style="margin-top:14px">Formas de pagamento</button></div>
+</section>
+<section class="club" id="clube" aria-labelledby="clubT">
+ <div class="cw">
+  <div><h2 id="clubT">Clube FINE</h2><p class="lead">Cadastre-se para receber lançamentos, reposições e ofertas exclusivas no seu WhatsApp e e-mail. Conte do que você gosta e a gente manda só o que tem a ver com você.</p></div>
+  <div id="clubBox"><form id="clubForm" novalidate>
+   <label class="fl" for="cl_name">Nome</label><input id="cl_name" name="name" autocomplete="name" maxlength="80" required>
+   <div class="row"><div><label class="fl" for="cl_phone">WhatsApp com DDD</label><input id="cl_phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(82) 99999-9999" maxlength="20" required></div>
+   <div><label class="fl" for="cl_email">E-mail</label><input id="cl_email" name="email" type="email" autocomplete="email" maxlength="120"></div></div>
+   <div class="row"><div><label class="fl" for="cl_interest">Prefere perfumes</label><select id="cl_interest" name="interest"><option value="">Escolha</option><option value="feminino">Femininos</option><option value="masculino">Masculinos</option><option value="ambos">Os dois</option></select></div>
+   <div><label class="fl" for="cl_month">Mês do aniversário</label><select id="cl_month" name="birth_month"><option value="">Opcional</option><option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option><option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option><option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option></select></div></div>
+   <div class="hp" aria-hidden="true"><label for="cl_site">Não preencha</label><input id="cl_site" name="website" tabindex="-1" autocomplete="off"></div>
+   <label class="ok"><input type="checkbox" id="cl_ok" required><span id="cl_okText">Aceito receber ofertas, lançamentos e novidades da FINE Imports por WhatsApp e e-mail. Posso cancelar quando quiser.</span></label>
+   <p class="msg" id="cl_msg" role="alert"></p>
+   <button class="btn2 g" id="cl_btn" type="submit">Quero participar</button>
+   <p class="small">Seus dados ficam só com a FINE Imports e não são vendidos. Saiba mais na <a href="privacidade.html">Política de privacidade</a>.</p>
+  </form></div>
+ </div>
 </section>
 <footer><span class="notranslate" translate="no" id="legalFoot">FINE Imports</span><span id="phoneFoot"></span>
  <nav class="legal"><a href="privacidade.html">Política de privacidade</a><a href="trocas.html">Trocas e devoluções</a></nav></footer>
@@ -254,7 +293,7 @@ footer .legal{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap}footer .legal
  <div class="mb">
   <div class="mr"><span class="mn"><i>01</i>REFERÊNCIAS</span><div class="ml"><button class="mi" data-open="M">Masculinas</button><button class="mi" data-open="F">Femininas</button></div></div>
   <div class="mr"><span class="mn"><i>02</i>CUIDADOS</span><div class="ml"><button class="mi" data-open="H">Hidratantes</button><button class="mi" data-open="K">Kits perfume + hidratante</button><button class="mi" data-open="G">Gloss</button></div></div>
-  <div class="mr"><span class="mn"><i>03</i>PEDIDO</span><div class="ml"><button class="mi" data-bag>Sacola</button><button class="mi" data-pay>Formas de pagamento</button></div></div>
+  <div class="mr"><span class="mn"><i>03</i>PEDIDO</span><div class="ml"><button class="mi" data-bag>Sacola</button><button class="mi" data-pay>Formas de pagamento</button><button class="mi" data-club>Clube FINE: cadastre-se</button></div></div>
   <div class="mr"><span class="mn"><i>04</i>ATENDIMENTO</span><div class="ml">
    <a class="w" data-msg="g" target="_blank" rel="noopener" href="#">Quero ver as opções</a>
    <a class="w" data-msg="p" target="_blank" rel="noopener" href="#">Procuro um presente</a>
@@ -378,7 +417,7 @@ function render(){theme();var extra=g==="H"||g==="K"||g==="G";$("catalogFilters"
  if(extra){renderX();return}
  var source=(term||filters.length)?M.concat(F):(g==="M"?M:F);
  var list=source.filter(function(i){return ShopRules.matches(i,term,filters)});
- $("grid").innerHTML=list.length?list.map(function(i){return '<button class="it" data-c="'+i[0]+'"><span class="sq"><i>'+i[0]+'</i><u>+</u>'+(IMG[i[0]]?'<img src="'+IMG[i[0]]+'" alt="'+esc(i[1])+'">':'')+pf(i[0],i[1])+'</span><span class="cap"><b>'+esc(i[1])+'</b><span>A PARTIR DE '+salePrice(PRICE['15 ML'])+'</span></span></button>'}).join(""):'<div class="empty">Nenhum perfume encontrado, chame a gente no <a href="'+wa(MSG.g)+'" target="_blank" rel="noopener">WhatsApp</a></div>';
+ $("grid").innerHTML=list.length?list.map(function(i){return '<button class="it" data-c="'+i[0]+'"><span class="sq"><i>'+i[0]+'</i><u>+</u>'+(IMG[i[0]]?'<img src="'+IMG[i[0]]+'" alt="'+esc(i[1])+'">':'')+pf(i[0],i[1])+noImg(i[0])+'</span><span class="cap"><b>'+esc(i[1])+'</b><span>A PARTIR DE '+salePrice(PRICE['15 ML'])+'</span></span></button>'}).join(""):'<div class="empty">Nenhum perfume encontrado, chame a gente no <a href="'+wa(MSG.g)+'" target="_blank" rel="noopener">WhatsApp</a></div>';
 }
 function openCat(x){if(x){g=x;filters=[];term="";$("q").value="";document.querySelectorAll(".tabs button").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.g===g))})}render();["menu"].forEach(function(i){if($(i).open)$(i).close()});if(!$("cat").open)$("cat").showModal()}
 $("ro").onclick=function(){openCat()};
@@ -393,12 +432,13 @@ $("catalogFilters").onclick=function(e){var b=e.target.closest("[data-filter]");
 $("grid").onclick=function(e){
  var b=e.target.closest(".it");if(!b)return;if(b.dataset.l){openL(b.dataset.l);return}if(b.dataset.h){openH(b.dataset.h);return}if(b.dataset.k){openK(b.dataset.k);return}
  var i=M.concat(F).filter(function(x){return x[0]===b.dataset.c})[0];
- $("db").innerHTML='<div class="sq">'+(IMG[i[0]]?'<img src="'+IMG[i[0]]+'" alt="'+esc(i[1])+'">':'')+pf(i[0],i[1])+'</div><div class="db"><span class="fam">'+i[0]+(i[3]?' · '+esc(i[3]):'')+'</span><h3>'+esc(i[1])+'</h3><span class="fam">'+esc(i[2])+'</span><p>'+esc(i[4])+'</p>'+notesBlock(i[0])+'<div class="l">COMPRAR</div>'+SZ.map(function(z){return '<button class="ord" data-add="'+i[0]+'|'+z[0]+'" style="width:100%;text-align:left"><span>'+z[0]+'</span><span>'+salePrice(PRICE[z[0]])+'<small>ADICIONAR À SACOLA +</small></span></button>'}).join("")+recBlock(i[0])+'<button class="btn2 g" data-bag>VER SACOLA (<span class="bn">0</span>)</button>'+'<button class="ord" data-pay style="width:100%;text-align:left"><span>FORMAS DE PAGAMENTO</span><span>PIX · CARTÃO →</span></button></div>';
+ $("db").innerHTML='<div class="sq">'+(IMG[i[0]]?'<img src="'+IMG[i[0]]+'" alt="'+esc(i[1])+'">':'')+pf(i[0],i[1])+noImg(i[0])+'</div><div class="db"><span class="fam">'+i[0]+(i[3]?' · '+esc(i[3]):'')+'</span><h3>'+esc(i[1])+'</h3><span class="fam">'+esc(i[2])+'</span><p>'+esc(i[4])+'</p>'+notesBlock(i[0])+'<div class="l">COMPRAR</div>'+SZ.map(function(z){return '<button class="ord" data-add="'+i[0]+'|'+z[0]+'" style="width:100%;text-align:left"><span>'+z[0]+'</span><span>'+salePrice(PRICE[z[0]])+'<small>ADICIONAR À SACOLA +</small></span></button>'}).join("")+recBlock(i[0])+'<button class="btn2 g" data-bag>VER SACOLA (<span class="bn">0</span>)</button>'+'<button class="ord" data-pay style="width:100%;text-align:left"><span>FORMAS DE PAGAMENTO</span><span>PIX · CARTÃO →</span></button></div>';
  $("det").className="det "+(i[0].charAt(0)==="F"?"f":"m");$("det").showModal();$("det").scrollTop=0;
 };
 ["cat","det","menu"].forEach(function(i){$(i).addEventListener("click",function(e){if(e.target===$(i)&&i==="det")$(i).close()})});
 
 function brl(v){return ShopRules.money(v)}
+function noImg(c){return IMG[c]||PHOTO[c]?"":'<span class="ni" aria-hidden="true"><svg viewBox="0 0 40 64" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="15" y="2" width="10" height="9"/><path d="M13 11h14v6l6 6v34a5 5 0 0 1-5 5H12a5 5 0 0 1-5-5V23l6-6z"/><path d="M12 34h16"/></svg>FOTO EM BREVE</span>'}
 function pf(c,n){return PHOTO[c]?'<img class="pf" alt="'+esc(n)+'" decoding="async" src="'+PHOTO[c]+'" onload="this.parentNode.classList.add(\'ph\')" onerror="this.remove()">':''}
 function preloadPhotos(){Object.keys(PHOTO).forEach(function(c){new Image().src=PHOTO[c]})}
 function notesBlock(c){var n=window.PerfumeNotes&&PerfumeNotes.get(c);if(!n)return"";
@@ -489,6 +529,7 @@ function renderCheckout(){
   h+=(CFG.shipping_quotes?'':field("cep","CEP",'inputmode="numeric" maxlength="9"'))+field("street","Rua",'autocomplete="address-line1"')+'<div class="row"><div>'+field("number","Número")+'</div><div>'+field("complement","Complemento")+'</div></div>'+field("district","Bairro")+'<div class="row3"><div>'+field("city","Cidade",'autocomplete="address-level2"')+'</div><div>'+field("uf","UF",'maxlength="2" autocomplete="address-level1"')+'</div></div>';
  }
  h+='<div class="pr" style="margin-top:18px"><b>TOTAL</b><b>'+brl(sub+(ship?ship.price:0))+'</b></div>';
+ h+='<label class="ok"><input type="checkbox" id="co_mkt"'+(CO.marketing?' checked':'')+'><span>'+esc(CFG.consent_text||"Aceito receber ofertas da FINE Imports por WhatsApp e e-mail.")+' (opcional)</span></label>';
  h+='<div class="err" id="coErr" role="alert"></div><button class="btn2 g" id="coPay">IR PARA O PAGAMENTO</button><p class="obs">Você será levado ao Mercado Pago para pagar com Pix, cartão ou boleto. Ao concluir, volta para cá com a confirmação.</p><p class="obs">Ao continuar, você concorda com a nossa <a href="privacidade.html" target="_blank" rel="noopener">Política de privacidade</a> e com a política de <a href="trocas.html" target="_blank" rel="noopener">Trocas e devoluções</a> (arrependimento em até 7 dias).</p></div>';
  b.innerHTML=h;$("bag").scrollTop=0;
  b.querySelectorAll("[data-co]").forEach(function(i){i.oninput=function(){CO[i.dataset.co]=i.value}});
@@ -497,6 +538,7 @@ function renderCheckout(){
  var cep=$("co_cep");if(cep)cep.onchange=function(){lookupCep(CO.cep)};
  var qb=$("coQuote");if(qb)qb.onclick=function(){quote(qb)};
  $("coPay").onclick=function(){pay($("coPay"))};
+ $("co_mkt").onchange=function(){CO.marketing=this.checked};
 }
 function err(m){var e=$("coErr");if(e)e.textContent=m||""}
 function quote(btn){
@@ -513,10 +555,36 @@ function lookupCep(c){c=String(c||"").replace(/\D/g,"");if(c.length!==8)return;
 function pay(btn){
  var ship=chosenShip();if(!ship){err("Escolha a forma de entrega.");return}
  btn.disabled=true;btn.textContent="GERANDO PAGAMENTO…";err("");
- postJSON("/api/checkout",{items:apiItems(),gift:GIFT,name:CO.name,email:CO.email,phone:CO.phone,cep:CO.cep,shipping:ship.id,
+ postJSON("/api/checkout",{items:apiItems(),gift:GIFT,name:CO.name,email:CO.email,phone:CO.phone,cep:CO.cep,shipping:ship.id,marketing:!!CO.marketing,
   address:{street:CO.street,number:CO.number,complement:CO.complement,district:CO.district,city:CO.city,uf:CO.uf}})
   .then(function(d){try{localStorage.setItem("fine_last_order",d.order)}catch(e){}location.href=d.url})
   .catch(function(e){err(e.message);btn.disabled=false;btn.textContent="IR PARA O PAGAMENTO"});
+}
+
+// ---- Clube FINE (cadastro para ofertas, com aceite) ----
+function clubMsg(m){$("cl_msg").textContent=m||""}
+function clubDone(name){$("clubBox").innerHTML='<div class="done" role="status"><b>Cadastro feito</b>Obrigado, '+esc(name.split(" ")[0])+'! Você vai receber as novidades da FINE Imports. Para cancelar, é só responder SAIR em qualquer mensagem.</div>';try{localStorage.setItem("fine_club","1")}catch(e){}}
+function clubSend(d){
+ if(CFG.leads_api)return postJSON("/api/leads",d);
+ if(CFG.leads_endpoint)return fetch(CFG.leads_endpoint,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(d)});
+ // Sem banco configurado: o cadastro chega pelo WhatsApp da loja.
+ var m="Quero entrar no Clube FINE!\nNome: "+d.name+"\nWhatsApp: "+d.phone+(d.email?"\nE-mail: "+d.email:"")+(d.interest?"\nPrefiro: "+d.interest:"")+(d.birth_month?"\nAniversário: mês "+d.birth_month:"")+"\nAceito receber ofertas por WhatsApp e e-mail.";
+ window.open(wa(m),"_blank","noopener");return Promise.resolve();
+}
+function clubInit(){
+ var f=$("clubForm");if(!f)return;
+ if(CFG.consent_text)$("cl_okText").textContent=CFG.consent_text;
+ f.addEventListener("submit",function(e){e.preventDefault();clubMsg("");
+  var d={name:$("cl_name").value.trim().replace(/\s+/g," "),phone:$("cl_phone").value.trim(),email:$("cl_email").value.trim(),interest:$("cl_interest").value,birth_month:$("cl_month").value?Number($("cl_month").value):null,website:$("cl_site").value,consent:$("cl_ok").checked,consent_version:CFG.consent_version||""};
+  var digits=d.phone.replace(/\D/g,"").replace(/^0+/,"");if(/^55\d{10,11}$/.test(digits))digits=digits.slice(2);
+  if(d.name.length<2){clubMsg("Informe seu nome.");$("cl_name").focus();return}
+  if(digits.length<10||digits.length>11){clubMsg("Informe seu WhatsApp com DDD.");$("cl_phone").focus();return}
+  if(d.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)){clubMsg("Confira o e-mail.");$("cl_email").focus();return}
+  if(!d.consent){clubMsg("Marque o aceite para receber as ofertas.");return}
+  var b=$("cl_btn");b.disabled=true;b.textContent="Enviando…";
+  clubSend(d).then(function(){clubDone(d.name)}).catch(function(err){clubMsg(err.message||"Não foi possível enviar. Tente de novo.");b.disabled=false;b.textContent="Quero participar"});
+ });
+ document.addEventListener("click",function(e){if(e.target.closest("[data-club]")){var m=$("menu");if(m&&m.open)m.close();$("clube").scrollIntoView({behavior:"smooth"})}});
 }
 
 // ---- Status do pedido ao voltar do Mercado Pago ----
@@ -562,8 +630,9 @@ function boot(){
   document.querySelectorAll("[data-prod]").forEach(function(el){var p=by[el.dataset.prod];if(p&&p.price)el.innerHTML=salePrice(p.price);else el.closest(".sz").remove()});
   $("phoneFoot").textContent=fmtPhone(WHATSAPP);
   $("legalFoot").textContent=[CFG.legal_name||"FINE Imports",CFG.legal_doc?(CFG.legal_doc.length>14?"CNPJ ":"CPF ")+CFG.legal_doc:"",CFG.legal_address||"",CFG.contact_email||""].filter(Boolean).join(" · ");
+  if(CFG.online_payment)$("howTo").textContent="Monte sua sacola e pague pelo site, ou envie o pedido pelo WhatsApp.";
   if(CFG.online_payment)$("payInfo").textContent="Pix, cartão de crédito ou boleto pelo site (Mercado Pago), ou combine pelo WhatsApp.";
-  loadBag();upd();preloadPhotos();
+  loadBag();upd();preloadPhotos();clubInit();
   var q=new URLSearchParams(location.search),pid=q.get("pedido");
   if(pid){showStatus(pid,0);history.replaceState(null,"",location.pathname+(/pending|in_process/.test(location.search)?"?status=pending":""))}
  }).catch(function(){document.querySelector(".info").insertAdjacentHTML("beforebegin",'<p style="text-align:center;padding:20px;text-transform:none">Não foi possível carregar o catálogo. Recarregue a página.</p>')});

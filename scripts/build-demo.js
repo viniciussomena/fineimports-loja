@@ -9,6 +9,7 @@ const path = require("path");
 const root = path.join(__dirname, "..");
 const out = path.join(root, LIVE ? "site-build" : "demo-build");
 const legal = require("../src/legal");
+const consent = require("../src/consent");
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
@@ -19,7 +20,7 @@ const seed = JSON.parse(fs.readFileSync(path.join(root, "data", "seed.json"), "u
 const rel = (u) => (u ? u.replace(/^\//, "") : u);
 const keys = ["whatsapp", "perfume_prices", "kit_prices", "gift_threshold", "profiles", "pickup_enabled", "pickup_text", "legal_name", "legal_doc", "legal_address", "contact_email"];
 const catalog = {
-  settings: { ...Object.fromEntries(keys.map((k) => [k, seed.settings[k]])), online_payment: !LIVE, shipping_quotes: false },
+  settings: { ...Object.fromEntries(keys.map((k) => [k, seed.settings[k]])), online_payment: !LIVE, shipping_quotes: false, leads_api: false, leads_endpoint: seed.settings.leads_endpoint || "", consent_text: consent.CONSENT_TEXT, consent_version: consent.CONSENT_VERSION },
   products: seed.products.map(({ sort, ...p }) => ({ ...p, image: rel(p.image), photo: rel(p.photo) })),
 };
 fs.writeFileSync(path.join(out, "catalog.json"), JSON.stringify(catalog));

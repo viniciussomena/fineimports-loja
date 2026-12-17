@@ -192,3 +192,76 @@ test("em produção, o servidor não sobe com senha fraca ou sem HTTPS", () => {
   assert.equal(r.status, 1);
   assert.match(r.stderr, /ADMIN_PASSWORD/); assert.match(r.stderr, /SESSION_SECRET/); assert.match(r.stderr, /PUBLIC_URL/);
 });
+
+test("cadastro do Clube FINE exige aceite, ignora robôs e não duplica o cliente", async () => {
+  const cookie = await login();
+  const list = async (q = "") => (await (await realFetch(base + "/api/admin/customers?filter=todos&q=" + encodeURIComponent(q), { headers: { cookie } })).json());
+
+  let r = await post("/api/leads", { name: "Ana Lima", phone: "(82) 98888-1111", email: "ana@exemplo.com", consent: false });
+  assert.equal(r.status, 400);
+  r = await post("/api/leads", { name: "Robô", phone: "82988882222", consent: true, website: "spam.com" });
+  assert.equal(r.status, 200);
+  assert.equal((await list("Robô")).customers.length, 0);
+  r = await post("/api/leads", { name: "Ana", phone: "123", consent: true });
+  assert.equal(r.status, 400);
+
+  r = await post("/api/leads", { name: "Ana Lima", phone: "(82) 98888-1111", email: "ANA@exemplo.com", interest: "feminino", birth_month: 5, consent: true });
+  assert.equal(r.status, 200);
+  // Mesmo WhatsApp com +55: atualiza o cadastro em vez de criar outro.
+  r = await post("/api/leads", { name: "Ana Lima Souza", phone: "+55 82 98888-1111", birth_month: 6, consent: true });
+  assert.equal(r.status, 200);
+  const ana = (await list("ana@")).customers;
+  assert.equal(ana.length, 1);
+  assert.equal(ana[0].phone, "5582988881111");
+  assert.equal(ana[0].email, "ana@exemplo.com");
+  assert.equal(ana[0].name, "Ana Lima Souza");
+  assert.equal(ana[0].birth_month, 6);
+  assert.equal(ana[0].interest, "feminino");
+  assert.equal(ana[0].consent, 1);
+  assert.ok(ana[0].consent_version);
+  assert.equal((await realFetch(base + "/api/admin/customers")).status, 401);
+});
+
+test("compra no site cadastra o cliente, mas só entra em campanhas com o aceite marcado", async () => {
+  const cookie = await login();
+  const items = [{ code: "M51", size: "15 ML", q: 1 }];
+  for (const extra of [{ name: "Sem Aceite", email: "sem@exemplo.com", phone: "82 97777-0001" }, { name: "Com Aceite", email: "com@exemplo.com", phone: "82 97777-0002", marketing: true }]) {
+    const r = await post("/api/checkout", { ...customer, ...extra, items }, { "X-Forwarded-For": "10.9.9." + extra.phone.slice(-1) });
+    assert.equal(r.status, 200, await r.text());
+  }
+  const ativos = (await (await realFetch(base + "/api/admin/customers?filter=ativos", { headers: { cookie } })).json()).customers;
+  const todos = (await (await realFetch(base + "/api/admin/customers?filter=todos", { headers: { cookie } })).json()).customers;
+  assert.ok(ativos.some((c) => c.email === "com@exemplo.com" && c.source === "checkout" && c.orders === 1));
+  assert.ok(!ativos.some((c) => c.email === "sem@exemplo.com"));
+  assert.ok(todos.some((c) => c.email === "sem@exemplo.com" && c.consent === 0));
+});
+
+test("planilha exporta só quem aceitou e neutraliza fórmulas; descadastro e exclusão funcionam", async () => {
+  const cookie = await login();
+  await post("/api/leads", { name: "=HYPERLINK(\"x\")", phone: "82 96666-0000", consent: true });
+  let r = await realFetch(base + "/api/admin/customers.csv", { headers: { cookie } });
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("content-type"), /text\/csv/);
+  const raw = Buffer.from(await r.arrayBuffer());
+  assert.deepEqual([...raw.subarray(0, 3)], [0xef, 0xbb, 0xbf]); // BOM: o Excel abre com acentos certos
+  const csvText = raw.subarray(3).toString("utf8");
+  assert.match(csvText, /^nome;whatsapp;email/);
+  assert.match(csvText, /'=HYPERLINK/);
+  assert.ok(csvText.includes("5582988881111"));
+  assert.ok(!csvText.includes("sem@exemplo.com"));
+
+  const all = (await (await realFetch(base + "/api/admin/customers?filter=todos&q=ana", { headers: { cookie } })).json()).customers;
+  const ana = all[0];
+  r = await realFetch(base + "/descadastrar?t=" + ana.token);
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /não vai mais receber/);
+  const after = (await (await realFetch(base + "/api/admin/customers?filter=todos&q=ana", { headers: { cookie } })).json()).customers[0];
+  assert.equal(after.consent, 0);
+  assert.ok(after.unsubscribed_at);
+  assert.equal((await realFetch(base + "/descadastrar?t=nao-existe")).status, 404);
+
+  r = await realFetch(base + "/api/admin/customers/" + ana.id, { method: "DELETE", headers: { cookie } });
+  assert.equal(r.status, 200);
+  const gone = (await (await realFetch(base + "/api/admin/customers?filter=todos&q=ana", { headers: { cookie } })).json()).customers;
+  assert.equal(gone.length, 0);
+});

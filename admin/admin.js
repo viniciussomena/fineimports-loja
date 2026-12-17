@@ -35,7 +35,7 @@ $("loginForm").onsubmit = async (e) => {
 $("logout").onclick = async () => { await api("/logout", { method: "POST" }); showLogin(); };
 
 // ---------- Abas ----------
-const TABS = { orders: renderOrders, products: renderProducts, settings: renderSettings };
+const TABS = { orders: renderOrders, customers: renderCustomers, products: renderProducts, settings: renderSettings };
 document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => go(b.dataset.tab));
 function go(tab) {
   document.querySelectorAll("[data-tab]").forEach((b) => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
@@ -116,6 +116,79 @@ function openOrder(o) {
     sync.disabled = true;
     try { const n = await api(`/orders/${o.id}/sync`, { method: "POST" }); toast("Status: " + (STATUS[n.status] || n.status)); openOrder(n); renderOrders(); }
     catch (e) { $("oErr").textContent = e.message; sync.disabled = false; }
+  };
+}
+
+// ---------- Clientes (Clube FINE) ----------
+const INTEREST = { feminino: "Femininos", masculino: "Masculinos", ambos: "Os dois" };
+const MONTHS = ["", "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const SOURCE = { cadastro: "Site", checkout: "Compra no site", admin: "Painel", planilha: "Planilha" };
+const fmtWa = (d) => { const m = String(d || "").match(/^55(\d{2})(\d{4,5})(\d{4})$/); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : (d || "—"); };
+let custFilter = { filter: "ativos", interest: "", q: "" };
+
+async function renderCustomers() {
+  const qs = new URLSearchParams(custFilter).toString();
+  const { stats, customers } = await api("/customers?" + qs);
+  const el = $("tab-customers");
+  el.innerHTML = `
+    <div class="cards">
+      <div class="card"><span class="muted">Cadastros ativos</span><b>${stats.active}</b><span class="muted small">aceitaram receber ofertas</span></div>
+      <div class="card"><span class="muted">Novos na semana</span><b>${stats.week}</b><span class="muted small">últimos 7 dias</span></div>
+      <div class="card"><span class="muted">Aniversariantes do mês</span><b>${stats.birthdays}</b><span class="muted small">${MONTHS[new Date().getMonth() + 1]}</span></div>
+      <div class="card"><span class="muted">Total na base</span><b>${stats.total}</b><span class="muted small">inclui quem não aceitou ou cancelou</span></div>
+    </div>
+    <div class="alert">Envie ofertas <b>só para quem está como "Ativo"</b>: são as pessoas que aceitaram (LGPD). Se alguém pedir para sair (por exemplo, respondendo SAIR), abra o cadastro e toque em <b>Cancelar ofertas</b>.</div>
+    <div class="bar">
+      <select id="cF" aria-label="Situação"><option value="ativos">Ativos (aceitaram)</option><option value="todos"${custFilter.filter === "todos" ? " selected" : ""}>Todos</option></select>
+      <select id="cI" aria-label="Preferência"><option value="">Todas as preferências</option>${Object.entries(INTEREST).map(([k, v]) => `<option value="${k}"${custFilter.interest === k ? " selected" : ""}>${v}</option>`).join("")}</select>
+      <input id="cQ" type="search" placeholder="Buscar nome, e-mail ou WhatsApp" value="${esc(custFilter.q)}">
+      <a class="btn" id="cCsv" href="/api/admin/customers.csv?${new URLSearchParams({ interest: custFilter.interest, q: custFilter.q })}">Exportar planilha (ativos)</a>
+      <button class="btn primary" id="cNew">Novo cadastro</button>
+    </div>
+    <table><thead><tr><th>Nome</th><th>WhatsApp</th><th class="hide-sm">E-mail</th><th class="hide-sm">Prefere</th><th class="hide-sm">Aniversário</th><th class="hide-sm">Origem</th><th>Situação</th></tr></thead>
+    <tbody>${customers.map((c) => `<tr data-id="${c.id}"><td><b>${esc(c.name)}</b><br><span class="muted small">${when(c.created_at)}</span></td><td>${esc(fmtWa(c.phone))}</td><td class="hide-sm">${esc(c.email || "—")}</td><td class="hide-sm">${esc(INTEREST[c.interest] || "—")}</td><td class="hide-sm">${c.birth_month ? esc(MONTHS[c.birth_month]) : "—"}</td><td class="hide-sm">${esc(SOURCE[c.source] || c.source)}${c.orders ? ` · ${c.orders} pedido(s)` : ""}</td><td>${c.consent ? '<span class="badge s-pago">Ativo</span>' : `<span class="badge s-cancelado">${c.unsubscribed_at ? "Cancelou" : "Sem aceite"}</span>`}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">Nenhum cadastro ainda. O formulário "Clube FINE" fica na página inicial da loja.</td></tr>'}</tbody></table>`;
+  $("cF").onchange = (e) => { custFilter.filter = e.target.value; renderCustomers(); };
+  $("cI").onchange = (e) => { custFilter.interest = e.target.value; renderCustomers(); };
+  $("cQ").onchange = (e) => { custFilter.q = e.target.value; renderCustomers(); };
+  $("cNew").onclick = () => openCustomer(null);
+  el.querySelectorAll("tbody tr[data-id]").forEach((tr) => tr.onclick = () => openCustomer(customers.find((c) => c.id === Number(tr.dataset.id))));
+}
+
+function openCustomer(c) {
+  const v = (k) => esc(c?.[k] ?? "");
+  const phone = c?.phone ? fmtWa(c.phone) : "";
+  openDrawer(c ? esc(c.name) : "Novo cadastro", `
+    ${c ? `<p class="muted small">Cadastro em ${when(c.created_at)} · origem: ${esc(SOURCE[c.source] || c.source)}${c.consent ? ` · aceite em ${esc(c.consent_at)} (versão ${esc(c.consent_version)})` : c.unsubscribed_at ? ` · cancelou em ${esc(c.unsubscribed_at)}` : " · sem aceite para ofertas"}${c.orders ? ` · ${c.orders} pedido(s), último em ${esc(c.last_order_at)}` : ""}</p>` : ""}
+    <label class="f" for="kN">Nome</label><input id="kN" value="${v("name")}" maxlength="80">
+    <label class="f" for="kP">WhatsApp com DDD</label><input id="kP" type="tel" value="${esc(phone)}" maxlength="20">
+    <label class="f" for="kE">E-mail</label><input id="kE" type="email" value="${v("email")}" maxlength="120">
+    <label class="f" for="kI">Prefere</label><select id="kI"><option value="">—</option>${Object.entries(INTEREST).map(([k, l]) => `<option value="${k}"${c?.interest === k ? " selected" : ""}>${l}</option>`).join("")}</select>
+    <label class="f" for="kM">Mês do aniversário</label><select id="kM"><option value="">—</option>${MONTHS.slice(1).map((m, i) => `<option value="${i + 1}"${c?.birth_month === i + 1 ? " selected" : ""}>${m}</option>`).join("")}</select>
+    <label class="f" for="kC">Cidade</label><input id="kC" value="${v("city")}" maxlength="60">
+    <label class="check"><input type="checkbox" id="kOk"${c?.consent ? " checked disabled" : ""}> A pessoa autorizou receber ofertas por WhatsApp e e-mail</label>
+    <p class="err" id="kErr"></p>
+    <div class="actions">
+      <button class="btn primary" id="kSave">Salvar</button>
+      ${c?.phone ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(c.phone)}">WhatsApp ↗</a>` : ""}
+      ${c?.consent ? '<button class="btn" id="kOut">Cancelar ofertas</button>' : ""}
+      ${c ? '<button class="btn danger" id="kDel">Apagar cadastro</button>' : ""}
+    </div>`);
+  $("kSave").onclick = async () => {
+    try {
+      await api("/customers", { method: "POST", body: { name: $("kN").value, phone: $("kP").value, email: $("kE").value, interest: $("kI").value, birth_month: $("kM").value, city: $("kC").value, consent: $("kOk").checked && !$("kOk").disabled } });
+      toast("Cadastro salvo"); $("drawer").close(); renderCustomers();
+    } catch (e) { $("kErr").textContent = e.message; }
+  };
+  const out = $("kOut");
+  if (out) out.onclick = async () => {
+    try { await fetch("/descadastrar?t=" + encodeURIComponent(c.token)); toast("Ofertas canceladas para " + c.name); $("drawer").close(); renderCustomers(); }
+    catch (e) { $("kErr").textContent = e.message; }
+  };
+  const del = $("kDel");
+  if (del) del.onclick = async () => {
+    if (del.dataset.sure !== "1") { del.dataset.sure = "1"; del.textContent = "Toque de novo para apagar"; return; }
+    try { await api(`/customers/${c.id}`, { method: "DELETE" }); toast("Cadastro apagado"); $("drawer").close(); renderCustomers(); }
+    catch (e) { $("kErr").textContent = e.message; }
   };
 }
 
