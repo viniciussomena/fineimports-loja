@@ -1,0 +1,239 @@
+"use strict";
+// Painel da FINE Imports: pedidos, produtos e configurações.
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const brl = (v) => "R$ " + Number(v || 0).toFixed(2).replace(".", ",");
+const when = (s) => new Date(s.replace(" ", "T") + "Z").toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+async function api(path, opts = {}) {
+  const r = await fetch("/api/admin" + path, {
+    ...opts,
+    headers: opts.body && !(opts.body instanceof Blob) ? { "Content-Type": "application/json" } : opts.headers,
+    body: opts.body && !(opts.body instanceof Blob) ? JSON.stringify(opts.body) : opts.body,
+  });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && path !== "/login") { showLogin(); throw new Error("Faça login"); }
+  if (!r.ok) throw new Error(d.error || "Erro");
+  return d;
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2600); }
+function openDrawer(title, html) {
+  $("drawerBody").innerHTML = `<div class="head"><b>${title}</b><button class="x" data-close aria-label="Fechar">×</button></div><div class="body">${html}</div>`;
+  $("drawerBody").querySelector("[data-close]").onclick = () => $("drawer").close();
+  if (!$("drawer").open) $("drawer").showModal();
+  $("drawer").scrollTop = 0;
+}
+$("drawer").addEventListener("click", (e) => { if (e.target === $("drawer")) $("drawer").close(); });
+
+// ---------- Login ----------
+function showLogin() { $("app").hidden = true; $("login").hidden = false; $("pw").focus(); }
+$("loginForm").onsubmit = async (e) => {
+  e.preventDefault(); $("loginErr").textContent = "";
+  try { await api("/login", { method: "POST", body: { password: $("pw").value } }); $("pw").value = ""; start(); }
+  catch (err) { $("loginErr").textContent = err.message; }
+};
+$("logout").onclick = async () => { await api("/logout", { method: "POST" }); showLogin(); };
+
+// ---------- Abas ----------
+const TABS = { orders: renderOrders, products: renderProducts, settings: renderSettings };
+document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => go(b.dataset.tab));
+function go(tab) {
+  document.querySelectorAll("[data-tab]").forEach((b) => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  for (const t of Object.keys(TABS)) $("tab-" + t).hidden = t !== tab;
+  location.hash = tab;
+  TABS[tab]();
+}
+
+// ---------- Pedidos ----------
+const STATUS = {
+  whatsapp: "Pedido via WhatsApp (a confirmar)", aguardando_pagamento: "Aguardando pagamento", pago: "Pago · separar e enviar",
+  verificar_valor: "Pago com valor divergente", enviado: "Enviado", entregue: "Entregue", cancelado: "Cancelado", reembolsado: "Reembolsado",
+};
+const badge = (s) => `<span class="badge s-${esc(s)}">${esc(STATUS[s] || s)}</span>`;
+let orderFilter = { status: "", q: "" };
+
+async function renderOrders() {
+  const el = $("tab-orders");
+  const [sum, orders] = await Promise.all([api("/summary"), api(`/orders?status=${encodeURIComponent(orderFilter.status)}&q=${encodeURIComponent(orderFilter.q)}`)]);
+  el.innerHTML = `
+    ${!sum.online_payment ? '<div class="alert"><b>Pagamento online desligado.</b> Configure MERCADO_PAGO_ACCESS_TOKEN no servidor para ativar Pix e cartão no site. Até lá, os pedidos chegam pelo WhatsApp.</div>' : ""}
+    ${!sum.shipping_quotes ? '<div class="alert">Frete automático desligado (sem MELHOR_ENVIO_TOKEN): no site aparece só a retirada; entregas são combinadas pelo WhatsApp.</div>' : ""}
+    <div class="cards">
+      <div class="card"><span class="muted">Vendas hoje</span><b>${brl(sum.today.total)}</b><span class="muted small">${sum.today.n} pedido(s)</span></div>
+      <div class="card"><span class="muted">Vendas no mês</span><b>${brl(sum.month.total)}</b><span class="muted small">${sum.month.n} pedido(s) pagos</span></div>
+      <div class="card"><span class="muted">Para enviar</span><b>${sum.to_ship}</b><span class="muted small">pagos aguardando envio</span></div>
+      <div class="card"><span class="muted">Pedidos pelo WhatsApp</span><b>${sum.whatsapp_open}</b><span class="muted small">últimos 7 dias</span></div>
+    </div>
+    <div class="bar">
+      <select id="fStatus" aria-label="Filtrar por status"><option value="">Todos os status</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${orderFilter.status === k ? " selected" : ""}>${v}</option>`).join("")}</select>
+      <input id="fQ" type="search" placeholder="Buscar nº, nome, e-mail ou telefone" value="${esc(orderFilter.q)}">
+      <button class="btn" id="fRefresh">Atualizar</button>
+    </div>
+    <table><thead><tr><th>Nº</th><th>Data</th><th class="hide-sm">Cliente</th><th class="hide-sm">Canal</th><th>Total</th><th>Status</th></tr></thead>
+    <tbody>${orders.map((o) => `<tr data-id="${o.id}"><td><b>${esc(o.public_id)}</b></td><td>${when(o.created_at)}</td><td class="hide-sm">${esc(o.customer_name || "—")}</td><td class="hide-sm">${o.channel === "online" ? "Site" : "WhatsApp"}</td><td class="num">${brl(o.total)}</td><td>${badge(o.status)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Nenhum pedido ainda.</td></tr>'}</tbody></table>`;
+  $("fStatus").onchange = (e) => { orderFilter.status = e.target.value; renderOrders(); };
+  $("fQ").onchange = (e) => { orderFilter.q = e.target.value; renderOrders(); };
+  $("fRefresh").onclick = renderOrders;
+  el.querySelectorAll("tbody tr[data-id]").forEach((tr) => tr.onclick = () => openOrder(orders.find((o) => o.id === Number(tr.dataset.id))));
+}
+
+function openOrder(o) {
+  const a = o.address;
+  const phone = String(o.phone || "").replace(/\D/g, "");
+  const waNum = phone.length >= 12 ? phone : phone ? "55" + phone : "";
+  openDrawer(`Pedido ${esc(o.public_id)}`, `
+    <p>${badge(o.status)} <span class="muted small">· ${o.channel === "online" ? "pago pelo site" : "enviado pelo WhatsApp"} · ${when(o.created_at)}</span></p>
+    <h3>Itens</h3>
+    ${o.items.map((i) => `<div class="line"><span>${i.q}× ${esc(i.name)} <span class="muted">(${esc(i.size)})</span></span><span>${brl(i.line)}</span></div>`).join("")}
+    ${o.gift_code !== null ? `<div class="line"><span>Brinde: perfume 15 ml ${esc(o.gift_code || "(fragrância não escolhida)")}</span><span>—</span></div>` : ""}
+    ${o.shipping_name ? `<div class="line"><span>Entrega: ${esc(o.shipping_name)}</span><span>${brl(o.shipping_price)}</span></div>` : ""}
+    <div class="line"><b>Total</b><b>${brl(o.total)}</b></div>
+    ${o.channel === "online" ? `<h3 style="margin-top:20px">Cliente</h3><dl class="kv">
+      <dt>Nome</dt><dd>${esc(o.customer_name)}</dd><dt>E-mail</dt><dd>${esc(o.email)}</dd><dt>Telefone</dt><dd>${esc(o.phone)}</dd>
+      ${a ? `<dt>Endereço</dt><dd>${esc(a.street)}, ${esc(a.number)}${a.complement ? " – " + esc(a.complement) : ""}<br>${esc(a.district)} · ${esc(a.city)}/${esc(a.uf)} · CEP ${esc(o.cep)}</dd>` : ""}
+      <dt>Mercado Pago</dt><dd>${esc(o.mp_status || "sem pagamento ainda")}${o.mp_payment_id ? ` · nº ${esc(o.mp_payment_id)}` : ""}</dd></dl>`
+    : '<p class="muted small">Pedido montado no site e enviado pelo WhatsApp. Confira a conversa para confirmar pagamento e entrega.</p>'}
+    <label class="f" for="oStatus">Status</label>
+    <select id="oStatus">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${o.status === k ? " selected" : ""}>${v}</option>`).join("")}</select>
+    <label class="f" for="oNotes">Anotações internas (código de rastreio, combinados…)</label>
+    <textarea id="oNotes">${esc(o.notes || "")}</textarea>
+    <p class="err" id="oErr"></p>
+    <div class="actions">
+      <button class="btn primary" id="oSave">Salvar</button>
+      ${o.channel === "online" ? '<button class="btn" id="oSync">Reconsultar pagamento</button>' : ""}
+      ${waNum ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${waNum}?text=${encodeURIComponent(`Oi, ${o.customer_name || ""}! Aqui é da FINE Imports, sobre o seu pedido ${o.public_id}.`)}">WhatsApp do cliente ↗</a>` : ""}
+    </div>`);
+  $("oSave").onclick = async () => {
+    try { await api(`/orders/${o.id}`, { method: "PATCH", body: { status: $("oStatus").value, notes: $("oNotes").value } }); toast("Pedido salvo"); $("drawer").close(); renderOrders(); }
+    catch (e) { $("oErr").textContent = e.message; }
+  };
+  const sync = $("oSync");
+  if (sync) sync.onclick = async () => {
+    sync.disabled = true;
+    try { const n = await api(`/orders/${o.id}/sync`, { method: "POST" }); toast("Status: " + (STATUS[n.status] || n.status)); openOrder(n); renderOrders(); }
+    catch (e) { $("oErr").textContent = e.message; sync.disabled = false; }
+  };
+}
+
+// ---------- Produtos ----------
+const CATS = { perfume: "Perfumes", hidratante: "Hidratantes", kit: "Kits", gloss: "Gloss" };
+let prodFilter = { cat: "perfume", q: "" }, products = [], cfg = null;
+
+async function renderProducts() {
+  [products, cfg] = await Promise.all([api("/products"), api("/settings")]);
+  const el = $("tab-products");
+  const q = prodFilter.q.toLowerCase();
+  const list = products.filter((p) => p.category === prodFilter.cat && (!q || (p.code + " " + p.name + " " + (p.brand || "")).toLowerCase().includes(q)));
+  const priceOf = (p) => p.category === "perfume" ? `tabela (${brl(cfg.perfume_prices["15 ML"])}–${brl(cfg.perfume_prices["100 ML"])})` : p.category === "kit" ? `tabela de kits` : brl(p.price);
+  el.innerHTML = `
+    <div class="bar">
+      <div class="chips">${Object.entries(CATS).map(([k, v]) => `<button data-cat="${k}" aria-pressed="${prodFilter.cat === k}">${v}</button>`).join("")}</div>
+      <input id="pQ" type="search" placeholder="Buscar código ou nome" value="${esc(prodFilter.q)}">
+      <button class="btn primary" id="pNew">+ Novo produto</button>
+    </div>
+    <p class="muted small">Os preços de perfumes e kits ficam em Configurações (valem para todos). Clique num produto para editar, trocar a foto ou marcar como esgotado.</p>
+    <table><thead><tr><th></th><th>Código</th><th>Nome</th><th class="hide-sm">Preço</th><th>Situação</th></tr></thead>
+    <tbody>${list.map((p) => `<tr data-code="${esc(p.code)}" class="${p.active ? "" : "off"}"><td><img class="thumb" alt="" src="${esc(p.photo || p.image || "")}" onerror="this.style.visibility='hidden'"></td><td><b>${esc(p.code)}</b></td><td>${esc(p.name)}${p.brand ? ` <span class="muted small">· ${esc(p.brand)}</span>` : ""}</td><td class="hide-sm">${priceOf(p)}</td><td>${p.active ? "À venda" : "Esgotado / oculto"}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Nada encontrado.</td></tr>'}</tbody></table>`;
+  el.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => { prodFilter.cat = b.dataset.cat; renderProducts(); });
+  $("pQ").oninput = (e) => { prodFilter.q = e.target.value; renderProducts.typing = true; clearTimeout(renderProducts.t); renderProducts.t = setTimeout(renderProducts, 250); };
+  $("pNew").onclick = () => openProduct(null);
+  el.querySelectorAll("tbody tr[data-code]").forEach((tr) => tr.onclick = () => openProduct(products.find((p) => p.code === tr.dataset.code)));
+  if (renderProducts.typing) { const i = $("pQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); renderProducts.typing = false; }
+}
+
+function openProduct(p) {
+  const isNew = !p;
+  p = p || { code: "", category: prodFilter.cat, gender: "M", name: "", subtitle: "", brand: "", description: "", size: "", price: "", image: "", photo: "", extra: {}, active: true, sort: 999 };
+  const cat = p.category, e = p.extra || {};
+  const imgField = cat === "perfume" ? "photo" : "image";
+  openDrawer(isNew ? "Novo produto" : `Editar ${esc(p.code)}`, `
+    <div class="grid2">
+      <div><label class="f" for="pCode">Código</label><input id="pCode" value="${esc(p.code)}" ${isNew ? "" : "disabled"} placeholder="${cat === "perfume" ? "ex.: M90 ou F90" : cat === "kit" ? "ex.: K-F44" : cat === "hidratante" ? "ex.: H-novo" : "ex.: L07"}"></div>
+      <div><label class="f" for="pCat">Categoria</label><select id="pCat" ${isNew ? "" : "disabled"}>${Object.entries(CATS).map(([k, v]) => `<option value="${k}"${cat === k ? " selected" : ""}>${v}</option>`).join("")}</select></div>
+    </div>
+    <label class="f" for="pName">Nome</label><input id="pName" value="${esc(p.name)}">
+    ${cat === "perfume" ? `<div class="grid2"><div><label class="f" for="pGender">Linha</label><select id="pGender"><option value="M"${p.gender === "M" ? " selected" : ""}>Masculino</option><option value="F"${p.gender === "F" ? " selected" : ""}>Feminino</option></select></div>
+      <div><label class="f" for="pBrand">Marca de referência</label><input id="pBrand" value="${esc(p.brand)}"></div></div>
+      <label class="f" for="pSub">Família olfativa</label><input id="pSub" value="${esc(p.subtitle)}">` : ""}
+    ${cat === "hidratante" || cat === "gloss" ? `<label class="f" for="pSub">Subtítulo</label><input id="pSub" value="${esc(p.subtitle)}">
+      <div class="grid2"><div><label class="f" for="pSize">Tamanho</label><input id="pSize" value="${esc(p.size)}" placeholder="ex.: 250 G"></div>
+      <div><label class="f" for="pPrice">Preço (R$)</label><input id="pPrice" type="number" step="0.01" min="0" value="${esc(p.price)}"></div></div>` : ""}
+    ${cat === "hidratante" ? `<label class="f" for="pVar">Fragrâncias (códigos dos perfumes, separados por vírgula; vazio = sem escolha)</label><input id="pVar" value="${esc((e.variants || []).join(", "))}">` : ""}
+    ${cat === "gloss" ? `<label class="check"><input type="checkbox" id="pTint"${e.tint ? " checked" : ""}> Foto de lip tint (sem bordas arredondadas)</label>` : ""}
+    ${cat === "kit" ? `<div class="grid2"><div><label class="f" for="pKP">Perfume do kit (código)</label><input id="pKP" value="${esc(e.perfume || "")}"></div>
+      <div><label class="f" for="pKL">Hidratante do kit (código)</label><input id="pKL" value="${esc(e.lotion || "")}" placeholder="H-gold"></div></div>` : ""}
+    <label class="f" for="pDesc">Descrição</label><textarea id="pDesc">${esc(p.description)}</textarea>
+    <label class="f">Foto${cat === "perfume" ? " (foto real; se vazia, usa a ilustração do frasco)" : ""}</label>
+    <div class="imgbox"><img id="pImg" alt="" src="${esc(p[imgField] || p.image || "")}" onerror="this.style.visibility='hidden'" onload="this.style.visibility='visible'">
+      <div><input type="file" id="pFile" accept="image/jpeg,image/png,image/webp"><p class="muted small">JPG, PNG ou WEBP até 5 MB. Formato retrato 3:4 fica melhor.</p></div></div>
+    <div class="grid2"><div><label class="f" for="pSort">Ordem na vitrine</label><input id="pSort" type="number" value="${esc(p.sort)}"></div></div>
+    <label class="check"><input type="checkbox" id="pActive"${p.active ? " checked" : ""}> À venda (desmarque para esgotado / esconder da loja)</label>
+    <p class="err" id="pErr"></p>
+    <div class="actions"><button class="btn primary" id="pSave">Salvar</button>${isNew ? "" : '<button class="btn danger" id="pDel">Excluir</button>'}</div>`);
+
+  let uploaded = p[imgField] || null;
+  $("pFile").onchange = async (ev) => {
+    const f = ev.target.files[0]; if (!f) return;
+    try { const r = await api("/upload", { method: "POST", headers: { "Content-Type": f.type }, body: f }); uploaded = r.url; $("pImg").src = r.url; toast("Foto enviada — clique em Salvar"); }
+    catch (err) { $("pErr").textContent = err.message; }
+  };
+  const val = (id) => ($(id) ? $(id).value.trim() : undefined);
+  $("pSave").onclick = async () => {
+    const category = isNew ? $("pCat").value : p.category;
+    const extra = { ...e };
+    if (category === "hidratante") extra.variants = val("pVar").split(/[\s,;]+/).filter(Boolean).map((s) => s.toUpperCase());
+    if (category === "gloss") extra.tint = $("pTint").checked;
+    if (category === "kit") { extra.perfume = val("pKP").toUpperCase(); extra.lotion = val("pKL"); }
+    const body = {
+      code: isNew ? val("pCode") : p.code, category, name: val("pName"), gender: val("pGender"), brand: val("pBrand"), subtitle: val("pSub"),
+      size: val("pSize"), price: val("pPrice"), description: val("pDesc"), extra, active: $("pActive").checked, sort: val("pSort"),
+      [imgField]: uploaded || "",
+    };
+    try {
+      await api(isNew ? "/products" : `/products/${encodeURIComponent(p.code)}`, { method: isNew ? "POST" : "PUT", body });
+      toast("Produto salvo"); $("drawer").close(); prodFilter.cat = category; renderProducts();
+    } catch (err) { $("pErr").textContent = err.message; }
+  };
+  if (isNew) $("pCat").onchange = () => { prodFilter.cat = $("pCat").value; openProduct(null); };
+  const del = $("pDel");
+  if (del) del.onclick = async () => {
+    if (!confirm(`Excluir ${p.code} definitivamente? Para só esconder da loja, desmarque "À venda".`)) return;
+    await api(`/products/${encodeURIComponent(p.code)}`, { method: "DELETE" }); toast("Produto excluído"); $("drawer").close(); renderProducts();
+  };
+}
+
+// ---------- Configurações ----------
+async function renderSettings() {
+  const s = await api("/settings");
+  const sizes = ["15 ML", "50 ML", "100 ML"];
+  const priceRow = (prefix, table) => `<div class="grid3">${sizes.map((z) => `<div><label class="f" for="${prefix}${z}">${z}</label><input id="${prefix}${z}" type="number" step="0.01" min="0" value="${table[z]}"></div>`).join("")}</div>`;
+  $("tab-settings").innerHTML = `
+    <div class="panel"><h3>Preços dos perfumes</h3><p class="muted small">Valem para todos os perfumes da loja.</p>${priceRow("pp", s.perfume_prices)}</div>
+    <div class="panel"><h3>Preços dos kits (perfume + hidratante 250 g)</h3>${priceRow("kp", s.kit_prices)}</div>
+    <div class="panel"><h3>Brinde</h3><label class="f" for="gift">Compras a partir de (R$) ganham 1 perfume de 15 ml</label><input id="gift" class="w" type="number" step="0.01" min="0" value="${s.gift_threshold}"></div>
+    <div class="panel"><h3>Atendimento e entrega</h3>
+      <label class="f" for="wa">WhatsApp da loja (com 55 e DDD)</label><input id="wa" class="w" value="${esc(s.whatsapp)}">
+      <label class="f" for="cep">CEP de onde saem os envios</label><input id="cep" class="w" value="${esc(s.origin_cep)}">
+      <label class="check"><input type="checkbox" id="pick"${s.pickup_enabled ? " checked" : ""}> Oferecer retirada / entrega local</label>
+      <label class="f" for="pickT">Texto da retirada</label><input id="pickT" class="w" value="${esc(s.pickup_text)}"></div>
+    <div class="panel"><h3>Filtros do catálogo</h3><p class="muted small">Códigos dos perfumes em cada filtro, separados por vírgula.</p>
+      ${Object.entries(s.profiles || {}).map(([k, v]) => `<label class="f">${esc(k)}</label><input class="w" data-prof="${esc(k)}" value="${esc(v.join(", "))}">`).join("")}</div>
+    <p class="err" id="sErr"></p>
+    <button class="btn primary" id="sSave">Salvar configurações</button>`;
+  const table = (prefix) => Object.fromEntries(sizes.map((z) => [z, $(prefix + z).value]));
+  $("sSave").onclick = async () => {
+    const profiles = {};
+    document.querySelectorAll("[data-prof]").forEach((i) => profiles[i.dataset.prof] = i.value.split(/[\s,;]+/).filter(Boolean));
+    try {
+      await api("/settings", { method: "PUT", body: { perfume_prices: table("pp"), kit_prices: table("kp"), gift_threshold: $("gift").value, whatsapp: $("wa").value, origin_cep: $("cep").value, pickup_enabled: $("pick").checked, pickup_text: $("pickT").value, profiles } });
+      toast("Configurações salvas"); $("sErr").textContent = "";
+    } catch (e) { $("sErr").textContent = e.message; }
+  };
+}
+
+// ---------- Início ----------
+async function start() {
+  $("login").hidden = true; $("app").hidden = false;
+  go(TABS[location.hash.slice(1)] ? location.hash.slice(1) : "orders");
+}
+fetch("/api/admin/me").then((r) => r.json()).then((d) => d.admin ? start() : showLogin());

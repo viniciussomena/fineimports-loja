@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Painel · FINE Imports</title>
+<link rel="icon" href="/favicon.ico">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@400;500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <form id="loginForm">
+    <div class="logo">FINE</div>
+    <p class="muted">Painel da loja</p>
+    <label for="pw">Senha</label>
+    <input id="pw" type="password" autocomplete="current-password" required autofocus>
+    <p class="err" id="loginErr" role="alert"></p>
+    <button class="btn primary" type="submit">Entrar</button>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <span class="logo sm">FINE</span>
+    <nav>
+      <button data-tab="orders" aria-current="page">Pedidos</button>
+      <button data-tab="products">Produtos</button>
+      <button data-tab="settings">Configurações</button>
+    </nav>
+    <a class="muted small" href="/" target="_blank" rel="noopener">Ver loja ↗</a>
+    <button id="logout" class="link">Sair</button>
+  </header>
+  <main>
+    <section id="tab-orders"></section>
+    <section id="tab-products" hidden></section>
+    <section id="tab-settings" hidden></section>
+  </main>
+</div>
+
+<dialog id="drawer" class="drawer"><div id="drawerBody"></div></dialog>
+<div id="toast" class="toast" role="status"></div>
+<script src="admin.js"></script>
+</body>
+</html>

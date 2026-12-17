@@ -1,0 +1,306 @@
+"use strict";
+try { process.loadEnvFile?.(".env"); } catch { /* sem .env: usa as variáveis do ambiente */ }
+
+const path = require("path");
+const fs = require("fs");
+const crypto = require("crypto");
+const express = require("express");
+const { db, DATA_DIR, settings, setSetting, rowToProduct, seedIfEmpty } = require("./src/db");
+const { priceCart, quoteShipping, round } = require("./src/shop");
+const mp = require("./src/mercadopago");
+const auth = require("./src/auth");
+
+seedIfEmpty();
+
+const app = express();
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+app.use(express.json({ limit: "200kb" }));
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
+
+const baseUrl = (req) => (process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
+const wrap = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((e) => {
+  if (!e.expose) console.error(e);
+  res.status(e.status || 400).json({ error: e.message || "Erro" });
+});
+const clip = (v, n) => String(v ?? "").trim().slice(0, n);
+
+// Limite simples por IP para rotas públicas que gravam no banco.
+const hits = new Map();
+function throttle(max, windowMs) {
+  return (req, res, next) => {
+    const k = req.path + "|" + req.ip, now = Date.now();
+    const h = (hits.get(k) || []).filter((t) => now - t < windowMs);
+    if (h.length >= max) return res.status(429).json({ error: "Muitas tentativas. Tente de novo em instantes." });
+    h.push(now); hits.set(k, h); next();
+  };
+}
+
+// ---------- Loja (público) ----------
+const PUBLIC_SETTINGS = ["whatsapp", "perfume_prices", "kit_prices", "gift_threshold", "profiles", "pickup_enabled", "pickup_text"];
+
+app.get("/api/catalog", (_req, res) => {
+  const s = settings();
+  const products = db.prepare("SELECT * FROM products WHERE active = 1 ORDER BY sort, code").all().map(rowToProduct);
+  res.setHeader("Cache-Control", "no-cache");
+  res.json({
+    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: mp.enabled(), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN },
+    products: products.map(({ active, sort, ...p }) => p),
+  });
+});
+
+app.post("/api/shipping", throttle(40, 60e3), wrap(async (req, res) => {
+  const { items } = priceCart(req.body?.items);
+  res.json({ options: await quoteShipping(req.body?.cep, items) });
+}));
+
+function newPublicId() {
+  return crypto.randomBytes(5).toString("hex").toUpperCase(); // ex.: 9F3A1C07B2
+}
+const insertOrder = db.prepare(`INSERT INTO orders
+  (public_id, channel, status, customer_name, email, phone, cep, address, shipping_name, shipping_price, subtotal, total, gift_code, items, notes)
+  VALUES (@public_id, @channel, @status, @customer_name, @email, @phone, @cep, @address, @shipping_name, @shipping_price, @subtotal, @total, @gift_code, @items, @notes)`);
+
+app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
+  if (!mp.enabled()) throw new Error("Pagamento online ainda não está disponível. Finalize pelo WhatsApp.");
+  const b = req.body || {};
+  const { items, subtotal, gift } = priceCart(b.items, b.gift);
+  const name = clip(b.name, 80), email = clip(b.email, 120), phone = clip(b.phone, 30).replace(/[^\d+() -]/g, "");
+  if (name.length < 3) throw new Error("Informe seu nome completo");
+  if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Informe um e-mail válido");
+  if (phone.replace(/\D/g, "").length < 10) throw new Error("Informe um telefone com DDD");
+
+  const options = await quoteShipping(b.cep, items);
+  const ship = options.find((o) => o.id === String(b.shipping));
+  if (!ship) throw new Error("Escolha a forma de entrega");
+  const a = b.address || {};
+  const address = ship.id === "pickup" ? null : {
+    street: clip(a.street, 120), number: clip(a.number, 20), complement: clip(a.complement, 60),
+    district: clip(a.district, 60), city: clip(a.city, 60), uf: clip(a.uf, 2).toUpperCase(),
+  };
+  if (address && (!address.street || !address.number || !address.city || !address.uf)) throw new Error("Preencha o endereço de entrega");
+
+  const order = {
+    public_id: newPublicId(), channel: "online", status: "aguardando_pagamento",
+    customer_name: name, email, phone, cep: String(b.cep || "").replace(/\D/g, "") || null,
+    address: address && JSON.stringify(address), shipping_name: ship.name, shipping_price: ship.price,
+    subtotal, total: round(subtotal + ship.price), gift_code: gift, items: JSON.stringify(items), notes: clip(b.notes, 500) || null,
+  };
+  insertOrder.run(order);
+  const pref = await mp.createPreference({ ...order, items }, baseUrl(req));
+  db.prepare("UPDATE orders SET mp_preference = ? WHERE public_id = ?").run(pref.id, order.public_id);
+  res.json({ url: pref.url, order: order.public_id, total: order.total });
+}));
+
+// Pedido enviado pelo WhatsApp: fica registrado no painel como "a confirmar".
+app.post("/api/orders/whatsapp", throttle(20, 60 * 60e3), wrap(async (req, res) => {
+  const { items, subtotal, gift } = priceCart(req.body?.items, req.body?.gift);
+  const id = newPublicId();
+  insertOrder.run({
+    public_id: id, channel: "whatsapp", status: "whatsapp", customer_name: null, email: null, phone: null, cep: null,
+    address: null, shipping_name: null, shipping_price: 0, subtotal, total: subtotal, gift_code: gift, items: JSON.stringify(items), notes: null,
+  });
+  res.json({ order: id });
+}));
+
+app.get("/api/orders/:pid", (req, res) => {
+  const o = db.prepare("SELECT public_id, status, total, created_at, shipping_name FROM orders WHERE public_id = ?").get(String(req.params.pid).toUpperCase());
+  if (!o) return res.status(404).json({ error: "Pedido não encontrado" });
+  res.json(o);
+});
+
+// Mapeia o status do pagamento no Mercado Pago para o status do pedido.
+const MP_STATUS = { approved: "pago", authorized: "pago", rejected: "cancelado", cancelled: "cancelado", refunded: "reembolsado", charged_back: "reembolsado" };
+
+async function applyPayment(paymentId) {
+  const pay = await mp.getPayment(paymentId);
+  const order = db.prepare("SELECT * FROM orders WHERE public_id = ?").get(String(pay.external_reference || ""));
+  if (!order) return null;
+  let status = MP_STATUS[pay.status] || order.status;
+  if (status === "pago" && Math.abs(Number(pay.transaction_amount) - order.total) > 0.01) {
+    console.error(`Valor divergente no pedido ${order.public_id}: pago ${pay.transaction_amount}, esperado ${order.total}`);
+    status = "verificar_valor";
+  }
+  // Não rebaixa pedidos que a loja já marcou como enviados/entregues.
+  if (["enviado", "entregue"].includes(order.status) && status === "pago") status = order.status;
+  // Uma tentativa recusada não cancela um pedido que já foi pago por outro pagamento.
+  if (order.status === "pago" && status === "cancelado") status = order.status;
+  db.prepare("UPDATE orders SET status = ?, mp_payment_id = ?, mp_status = ?, updated_at = datetime('now') WHERE id = ?")
+    .run(status, String(pay.id), pay.status, order.id);
+  return { order: order.public_id, status };
+}
+
+app.post("/api/webhooks/mercadopago", wrap(async (req, res) => {
+  const type = req.body?.type || req.query.type || req.query.topic;
+  const id = req.body?.data?.id || req.query["data.id"] || req.query.id;
+  if (type !== "payment" || !id) return res.sendStatus(200);
+  if (!mp.validSignature(req, req.query["data.id"] || id)) return res.sendStatus(401);
+  await applyPayment(id);
+  res.sendStatus(200);
+}));
+
+// ---------- Painel administrativo ----------
+const admin = express.Router();
+admin.post("/login", throttle(20, 60e3), auth.login);
+admin.post("/logout", auth.logout);
+admin.get("/me", (req, res) => res.json({ admin: auth.isAdmin(req) }));
+admin.use(auth.requireAdmin);
+
+const ORDER_STATUSES = ["whatsapp", "aguardando_pagamento", "pago", "verificar_valor", "enviado", "entregue", "cancelado", "reembolsado"];
+const parseOrder = (o) => o && { ...o, items: JSON.parse(o.items), address: o.address ? JSON.parse(o.address) : null };
+
+admin.get("/summary", (_req, res) => {
+  const paid = "status IN ('pago','enviado','entregue')";
+  const q = (where) => db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(total),0) total FROM orders WHERE ${where}`).get();
+  res.json({
+    today: q(`${paid} AND date(created_at) = date('now')`),
+    month: q(`${paid} AND strftime('%Y-%m', created_at) = strftime('%Y-%m','now')`),
+    to_ship: q("status IN ('pago','verificar_valor')").n,
+    whatsapp_open: q("status = 'whatsapp' AND created_at > datetime('now','-7 days')").n,
+    online_payment: mp.enabled(),
+    shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN,
+  });
+});
+
+admin.get("/orders", (req, res) => {
+  const where = [], args = [];
+  if (ORDER_STATUSES.includes(req.query.status)) { where.push("status = ?"); args.push(req.query.status); }
+  if (req.query.q) { where.push("(public_id LIKE ? OR customer_name LIKE ? OR email LIKE ? OR phone LIKE ?)"); const t = `%${clip(req.query.q, 60)}%`; args.push(t, t, t, t); }
+  const rows = db.prepare(`SELECT * FROM orders ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY id DESC LIMIT 300`).all(...args);
+  res.json(rows.map(parseOrder));
+});
+
+admin.patch("/orders/:id", (req, res) => {
+  const o = db.prepare("SELECT * FROM orders WHERE id = ?").get(Number(req.params.id));
+  if (!o) return res.status(404).json({ error: "Pedido não encontrado" });
+  const status = req.body?.status ?? o.status;
+  if (!ORDER_STATUSES.includes(status)) return res.status(400).json({ error: "Status inválido" });
+  const notes = req.body?.notes !== undefined ? clip(req.body.notes, 2000) : o.notes;
+  db.prepare("UPDATE orders SET status = ?, notes = ?, updated_at = datetime('now') WHERE id = ?").run(status, notes, o.id);
+  res.json(parseOrder(db.prepare("SELECT * FROM orders WHERE id = ?").get(o.id)));
+});
+
+// Reconsulta no Mercado Pago (útil se um aviso de pagamento se perdeu).
+admin.post("/orders/:id/sync", wrap(async (req, res) => {
+  const o = db.prepare("SELECT * FROM orders WHERE id = ?").get(Number(req.params.id));
+  if (!o) return res.status(404).json({ error: "Pedido não encontrado" });
+  if (o.channel !== "online") throw new Error("Pedido feito pelo WhatsApp: não há pagamento online");
+  const token = process.env.MERCADO_PAGO_ACCESS_TOKEN;
+  const r = await fetch(`https://api.mercadopago.com/v1/payments/search?external_reference=${o.public_id}&sort=date_created&criteria=desc`, { headers: { Authorization: `Bearer ${token}` } });
+  const data = await r.json();
+  const pays = data.results || [];
+  if (!pays.length) throw new Error("Nenhum pagamento encontrado no Mercado Pago para este pedido");
+  // Se houver um pagamento aprovado, ele prevalece sobre tentativas recusadas.
+  const pick = pays.find((p) => p.status === "approved") || pays[0];
+  await applyPayment(pick.id);
+  res.json(parseOrder(db.prepare("SELECT * FROM orders WHERE id = ?").get(o.id)));
+}));
+
+admin.get("/products", (_req, res) => {
+  res.json(db.prepare("SELECT * FROM products ORDER BY sort, code").all().map(rowToProduct));
+});
+
+const CATEGORIES = ["perfume", "hidratante", "gloss", "kit"];
+function productFromBody(b, existing = {}) {
+  const p = {
+    code: existing.code || clip(b.code, 20).toUpperCase(),
+    category: existing.category || b.category,
+    gender: (b.gender ?? existing.gender) === "M" || (b.gender ?? existing.gender) === "F" ? (b.gender ?? existing.gender) : null,
+    name: clip(b.name ?? existing.name, 120),
+    subtitle: clip(b.subtitle ?? existing.subtitle, 120) || null,
+    brand: clip(b.brand ?? existing.brand, 80) || null,
+    description: clip(b.description ?? existing.description, 2000) || null,
+    size: clip(b.size ?? existing.size, 30) || null,
+    price: b.price === undefined ? existing.price ?? null : b.price === "" || b.price === null ? null : round(Number(b.price)),
+    image: clip(b.image ?? existing.image, 300) || null,
+    photo: clip(b.photo ?? existing.photo, 300) || null,
+    extra: JSON.stringify(b.extra && typeof b.extra === "object" ? b.extra : existing.extra || {}),
+    active: b.active === undefined ? (existing.active ?? true ? 1 : 0) : b.active ? 1 : 0,
+    sort: Number.isFinite(Number(b.sort)) ? Math.floor(Number(b.sort)) : existing.sort ?? 999,
+  };
+  if (!/^[A-Z0-9-]{2,20}$/.test(p.code)) throw new Error("Código inválido (use letras, números e hífen)");
+  if (!CATEGORIES.includes(p.category)) throw new Error("Categoria inválida");
+  if (!p.name) throw new Error("Informe o nome");
+  if (p.price !== null && !(p.price > 0)) throw new Error("Preço inválido");
+  if ((p.category === "hidratante" || p.category === "gloss") && !p.price) throw new Error("Informe o preço");
+  if (p.category === "perfume" && !p.gender) throw new Error("Escolha masculino ou feminino");
+  for (const u of [p.image, p.photo]) if (u && !/^\/(img|perfumes|uploads)\/[\w.-]+$/.test(u)) throw new Error("Imagem inválida");
+  return p;
+}
+
+admin.post("/products", wrap(async (req, res) => {
+  const p = productFromBody(req.body || {});
+  if (db.prepare("SELECT 1 FROM products WHERE code = ?").get(p.code)) throw new Error("Já existe um produto com esse código");
+  db.prepare(`INSERT INTO products (code, category, gender, name, subtitle, brand, description, size, price, image, photo, extra, active, sort)
+    VALUES (@code, @category, @gender, @name, @subtitle, @brand, @description, @size, @price, @image, @photo, @extra, @active, @sort)`).run(p);
+  res.json(rowToProduct(db.prepare("SELECT * FROM products WHERE code = ?").get(p.code)));
+}));
+
+admin.put("/products/:code", wrap(async (req, res) => {
+  const ex = rowToProduct(db.prepare("SELECT * FROM products WHERE code = ?").get(req.params.code));
+  if (!ex) return res.status(404).json({ error: "Produto não encontrado" });
+  const p = productFromBody(req.body || {}, ex);
+  db.prepare(`UPDATE products SET gender=@gender, name=@name, subtitle=@subtitle, brand=@brand, description=@description, size=@size,
+    price=@price, image=@image, photo=@photo, extra=@extra, active=@active, sort=@sort WHERE code=@code`).run(p);
+  res.json(rowToProduct(db.prepare("SELECT * FROM products WHERE code = ?").get(p.code)));
+}));
+
+admin.delete("/products/:code", (req, res) => {
+  db.prepare("DELETE FROM products WHERE code = ?").run(req.params.code);
+  res.json({ ok: true });
+});
+
+const EDITABLE_SETTINGS = {
+  whatsapp: (v) => { const d = String(v).replace(/\D/g, ""); if (d.length < 12) throw new Error("WhatsApp: use DDI + DDD + número, ex.: 5582993813588"); return d; },
+  perfume_prices: priceTable, kit_prices: priceTable,
+  gift_threshold: (v) => { const n = Number(v); if (!(n >= 0)) throw new Error("Valor do brinde inválido"); return round(n); },
+  origin_cep: (v) => { const d = String(v).replace(/\D/g, ""); if (d.length !== 8) throw new Error("CEP de origem inválido"); return d; },
+  pickup_enabled: (v) => !!v,
+  pickup_text: (v) => clip(v, 120),
+  profiles: (v) => { if (!v || typeof v !== "object") throw new Error("Perfis inválidos"); return Object.fromEntries(Object.entries(v).map(([k, list]) => [clip(k, 30), (Array.isArray(list) ? list : []).map((c) => clip(c, 20).toUpperCase())])); },
+};
+function priceTable(v) {
+  const out = {};
+  for (const size of ["15 ML", "50 ML", "100 ML"]) { const n = round(Number(v?.[size])); if (!(n > 0)) throw new Error(`Preço inválido para ${size}`); out[size] = n; }
+  return out;
+}
+admin.get("/settings", (_req, res) => res.json(settings()));
+admin.put("/settings", wrap(async (req, res) => {
+  const clean = {};
+  for (const [k, v] of Object.entries(req.body || {})) if (EDITABLE_SETTINGS[k]) clean[k] = EDITABLE_SETTINGS[k](v);
+  db.transaction(() => { for (const [k, v] of Object.entries(clean)) setSetting(k, v); })();
+  res.json(settings());
+}));
+
+// Envio de foto: corpo da requisição é a própria imagem (até 5 MB).
+const IMG_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const MAGIC = { jpg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47], webp: [0x52, 0x49, 0x46, 0x46] };
+admin.post("/upload", express.raw({ type: Object.keys(IMG_TYPES), limit: "5mb" }), (req, res) => {
+  const ext = IMG_TYPES[req.get("content-type")];
+  if (!ext || !Buffer.isBuffer(req.body) || !MAGIC[ext].every((b, i) => req.body[i] === b)) return res.status(400).json({ error: "Envie uma imagem JPG, PNG ou WEBP" });
+  const file = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${ext}`;
+  fs.writeFileSync(path.join(DATA_DIR, "uploads", file), req.body);
+  res.json({ url: `/uploads/${file}` });
+});
+
+app.use("/api/admin", admin);
+app.use("/api", (_req, res) => res.status(404).json({ error: "Não encontrado" }));
+
+// ---------- Arquivos ----------
+const longCache = { maxAge: "30d" };
+app.use("/uploads", express.static(path.join(DATA_DIR, "uploads"), longCache));
+app.use("/img", express.static(path.join(__dirname, "public", "img"), longCache));
+app.use("/perfumes", express.static(path.join(__dirname, "public", "perfumes"), longCache));
+app.use("/admin", express.static(path.join(__dirname, "admin"), { maxAge: 0 }));
+app.use(express.static(path.join(__dirname, "public"), { maxAge: "1h" }));
+
+const PORT = Number(process.env.PORT) || 3000;
+if (require.main === module) {
+  app.listen(PORT, () => console.log(`FINE Imports rodando em http://localhost:${PORT}  (painel: /admin)`));
+}
+module.exports = { app, applyPayment };

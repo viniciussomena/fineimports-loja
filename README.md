@@ -1,0 +1,83 @@
+# FINE Imports — loja própria
+
+Loja de perfumes, hidratantes, kits e gloss, migrada do Lovable para um sistema próprio:
+
+- **Loja** (`/`): o mesmo visual do site antigo, com catálogo, busca, filtros, sacola e brinde.
+  O cliente escolhe entre **pagar pelo site** (Pix, cartão ou boleto via Mercado Pago) ou **finalizar pelo WhatsApp**.
+- **Painel** (`/admin`): pedidos (status, anotações, rastreio, link para o WhatsApp do cliente),
+  produtos (preço, foto, descrição, esgotado/à venda, novos produtos) e configurações
+  (tabela de preços, valor do brinde, WhatsApp, retirada, filtros do catálogo).
+- **Banco de dados** SQLite (um arquivo), criado sozinho na primeira execução com os 78 produtos do site antigo.
+
+## Rodar no computador
+
+```bash
+npm install
+cp .env.example .env    # preencha ADMIN_PASSWORD e SESSION_SECRET
+npm start               # http://localhost:3000  ·  painel: http://localhost:3000/admin
+npm test                # testes automáticos da API
+```
+
+## Como o pagamento chega na sua conta bancária
+
+1. Crie (ou use) uma conta **Mercado Pago** no CPF ou CNPJ da loja e cadastre sua **conta bancária** lá
+   (Seu perfil → Transferências / Contas bancárias).
+2. Em <https://www.mercadopago.com.br/developers/panel/app> crie uma aplicação ("Checkout Pro").
+3. Copie o **Access Token de produção** (começa com `APP_USR-`) para a variável `MERCADO_PAGO_ACCESS_TOKEN`
+   da hospedagem. **Nunca** coloque essa chave no código nem envie por chat.
+4. (Recomendado) Em *Webhooks*, cadastre `https://SEU-DOMINIO/api/webhooks/mercadopago` com o evento
+   **Pagamentos** e copie a *assinatura secreta* para `MERCADO_PAGO_WEBHOOK_SECRET`.
+5. Cada venda aprovada cai no saldo do Mercado Pago. Pix e débito ficam disponíveis na hora;
+   cartão de crédito segue o prazo escolhido na sua conta. Você transfere para o banco quando quiser
+   (ou ativa a transferência automática).
+
+Para testar sem dinheiro real, use primeiro o Access Token **de teste** (`TEST-...`) e os cartões de teste do Mercado Pago.
+
+**Segurança:** o navegador só envia códigos e quantidades. Preço, brinde e frete são recalculados no servidor.
+Um pedido só vira "pago" depois que o servidor consulta o pagamento diretamente no Mercado Pago e confere o valor.
+
+## Frete (opcional)
+
+Com `MELHOR_ENVIO_TOKEN` (conta em melhorenvio.com.br), o site cota PAC e SEDEX pelo CEP.
+Sem ele, aparece só a opção de retirada/entrega local, e o resto se combina pelo WhatsApp.
+
+## Publicar com domínio próprio
+
+O sistema precisa de um servidor Node.js com **disco persistente** (para o banco e as fotos enviadas).
+Opções simples:
+
+| Opção | Custo aproximado | Observação |
+|---|---|---|
+| Railway (railway.app) | a partir de US$ 5/mês | conecta no GitHub e publica sozinho; crie um *Volume* montado em `/data` |
+| Render (render.com) | a partir de US$ 7/mês | "Web Service" + "Disk" montado em `/data` |
+| VPS (Hostinger, Contabo etc.) | R$ 25–50/mês | mais controle; rode com Docker (`Dockerfile` incluso) |
+
+Em qualquer uma: defina as variáveis do `.env.example` (com `DATA_DIR=/data` e `PUBLIC_URL=https://seu-dominio`).
+
+### Domínio `.com.br`
+
+1. Registre o domínio em <https://registro.br>.
+2. Na hospedagem, adicione o domínio personalizado. Ela mostra o registro DNS a criar.
+3. No registro.br, em *DNS*, crie o registro indicado (para `www`, normalmente um **CNAME**).
+   Para o domínio sem `www`, o registro.br aceita só registro **A** (IP). Se a hospedagem só fornecer CNAME,
+   use o DNS gratuito da **Cloudflare** (troque os servidores DNS no registro.br para os da Cloudflare).
+4. O HTTPS (cadeado) é emitido automaticamente pela hospedagem em alguns minutos.
+
+## Estrutura
+
+```
+server.js            rotas da loja, checkout, webhook e painel
+src/db.js            banco SQLite e carga inicial (data/seed.json)
+src/shop.js          regras de preço, brinde e frete
+src/mercadopago.js   integração Mercado Pago
+src/auth.js          login do painel
+public/              loja (index.html, imagens, regras e notas olfativas)
+admin/               painel administrativo
+scripts/             script usado para migrar o site do Lovable
+original/            cópia do HTML exportado do Lovable (backup)
+```
+
+## Backup
+
+Tudo o que muda pelo painel fica em `DATA_DIR` (`loja.db` + `uploads/`). Faça cópia dessa pasta regularmente
+(a maioria das hospedagens tem backup automático de volumes).
