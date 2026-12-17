@@ -4,7 +4,7 @@
   function round(amount) { return Math.round((amount + Number.EPSILON) * 100) / 100; }
   function price(amount, kit) { return round(amount); }
 
-  var giftThreshold = 120;
+  var giftThreshold = 140;
   function itemPrice(item) { return price(item.p, item.c === "KIT"); }
   var profiles = {
     Doces: ["F22", "F36", "F44", "F63", "F82", "F39", "M09", "M13", "M08", "M19", "M65", "M68"],
