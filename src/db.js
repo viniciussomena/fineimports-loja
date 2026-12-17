@@ -57,6 +57,15 @@ CREATE TABLE IF NOT EXISTS orders (
 CREATE INDEX IF NOT EXISTS orders_created ON orders(created_at);
 `);
 
+// Migrações simples: adiciona colunas novas em bancos que já existem.
+function addColumn(table, column, def) {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+}
+addColumn("orders", "customer_id", "INTEGER");
+addColumn("orders", "coupon", "TEXT");
+addColumn("orders", "discount", "REAL NOT NULL DEFAULT 0");
+db.exec("CREATE INDEX IF NOT EXISTS orders_customer ON orders(customer_id)");
+
 const getSetting = db.prepare("SELECT value FROM settings WHERE key = ?");
 const putSetting = db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
 
@@ -87,4 +96,4 @@ function seedIfEmpty() {
   console.log(`Catálogo inicial carregado: ${seed.products.length} produtos.`);
 }
 
-module.exports = { db, DATA_DIR, settings, setSetting, rowToProduct, seedIfEmpty };
+module.exports = { db, DATA_DIR, settings, setSetting, rowToProduct, seedIfEmpty, addColumn };

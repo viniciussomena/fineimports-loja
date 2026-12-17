@@ -45,6 +45,28 @@ input::placeholder{color:var(--mute)}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 2px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 30px)}
 @media(min-width:760px){.grid{grid-template-columns:repeat(4,1fr)}}
 .it{text-align:left;display:block;width:100%}
+#vch{border:0;padding:0;width:min(440px,calc(100vw - 32px));max-height:calc(100svh - 32px);overflow:auto;background:#0B1530;color:#fff;text-transform:none;letter-spacing:.01em}
+#vch::backdrop{background:rgba(3,6,15,.72)}
+#vch .vh{position:relative;padding:34px 26px 20px;text-align:center;background:radial-gradient(circle at 50% 0,rgba(201,169,97,.32) 0,rgba(201,169,97,0) 70%)}
+#vch .vs{display:inline-block;border:1px solid var(--gold);color:var(--gold);padding:4px 10px;font:600 10px Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+#vch h2{font:400 clamp(54px,16vw,76px)/1 "Bodoni Moda",Didot,Georgia,serif;margin:14px 0 6px}
+#vch h2 small{font:500 14px Inter,sans-serif;letter-spacing:.2em;display:block;margin-top:6px}
+#vch .vh p{margin:0;color:rgba(255,255,255,.8);font-size:15px}
+#vch .vx{position:absolute;right:6px;top:4px;width:44px;height:44px;font-size:26px;color:#fff;z-index:2}
+#vch .vb{padding:4px 26px 26px}
+#vch label.fl{color:rgba(255,255,255,.7)}
+#vch input:not([type=checkbox]){width:100%;min-height:46px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06);color:#fff;padding:11px 12px;font:400 16px Inter,sans-serif;border-radius:0}
+#vch input::placeholder{color:rgba(255,255,255,.4)}
+#vch .ok{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.8);cursor:pointer}
+#vch .ok input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--gold)}
+#vch .btn2.g{background:var(--gold);border-color:var(--gold);color:#0B1A33;min-height:50px;margin-top:16px}
+#vch .skip{display:block;margin:12px auto 0;color:rgba(255,255,255,.6);font-size:13px;text-decoration:underline;min-height:44px}
+#vch .msg{min-height:18px;margin:8px 0 0;font-size:13.5px;color:#F3C4C4}
+#vch .code{margin:18px 0 8px;border:1px dashed var(--gold);padding:16px;text-align:center;font:600 clamp(22px,7vw,28px) Inter,sans-serif;letter-spacing:.12em;color:var(--gold);user-select:all}
+#vch .vb p{color:rgba(255,255,255,.8);font-size:14px;margin:8px 0 0}
+#vtab{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:4;background:var(--gold);color:#0B1A33;font:600 11px Inter,sans-serif;letter-spacing:.14em;padding:12px 16px;min-height:44px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.pr.off span:last-child{color:#2E7D4F}
+.vlink{display:block;width:100%;text-align:left;margin:10px 0 0;padding:12px;border:1px dashed var(--gold);font:500 12px Inter,sans-serif;letter-spacing:.06em;text-transform:none;color:var(--ink);min-height:44px}
 .club{background:linear-gradient(175deg,#0B1530 0%,#081026 60%,#03060F 100%);color:#fff;margin-top:60px}
 .club .cw{max-width:1000px;margin:0 auto;padding:56px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:36px;align-items:start}
 .club h2{font:400 clamp(34px,7vw,52px)/1.05 "Bodoni Moda",Didot,Georgia,serif;letter-spacing:.01em;text-transform:none;margin:0 0 14px}
@@ -288,6 +310,21 @@ footer .legal{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap}footer .legal
 <footer><span class="notranslate" translate="no" id="legalFoot">FINE Imports</span><span id="phoneFoot"></span>
  <nav class="legal"><a href="/privacidade">Política de privacidade</a><a href="/trocas">Trocas e devoluções</a></nav></footer>
 
+<dialog id="vch" aria-labelledby="vT">
+ <button class="vx" data-vclose aria-label="Fechar">×</button>
+ <div class="vh"><span class="vs">Presente de boas-vindas</span><h2 id="vT"><span id="vPct">10</span>%<small>OFF NA PRIMEIRA COMPRA</small></h2><p>Resgate seu voucher em segundos.</p></div>
+ <div class="vb" id="vBody"><form id="vForm" novalidate>
+  <label class="fl" for="v_name">Nome</label><input id="v_name" autocomplete="name" maxlength="80" required>
+  <label class="fl" for="v_phone">WhatsApp com DDD</label><input id="v_phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(82) 99999-9999" maxlength="20" required>
+  <label class="fl" for="v_email">E-mail</label><input id="v_email" type="email" autocomplete="email" maxlength="120" required>
+  <div class="hp" aria-hidden="true"><label for="v_site">Não preencha</label><input id="v_site" tabindex="-1" autocomplete="off"></div>
+  <label class="ok"><input type="checkbox" id="v_ok"><span id="v_okText">Aceito receber ofertas, lançamentos e novidades da FINE Imports por WhatsApp e e-mail. Posso cancelar quando quiser.</span></label>
+  <p class="msg" id="v_msg" role="alert"></p>
+  <button class="btn2 g" id="v_btn" type="submit">Resgatar meu voucher</button>
+  <button class="skip" type="button" data-vclose>Agora não</button>
+ </form></div>
+</dialog>
+<button id="vtab" type="button" hidden data-voucher>Ganhe 10% OFF</button>
 <dialog id="menu" class="full menu" aria-label="Menu">
  <div class="ph"><span></span><button class="x" data-close aria-label="Fechar">×</button></div>
  <div class="mb">
@@ -456,7 +493,15 @@ function addItem(code,size){
  upd();
 }
 var GIFT="";
-function orderMsg(){return ShopRules.message(BAG,GIFT)}
+function orderMsg(){return ShopRules.message(BAG,GIFT,activeCoupon())}
+function bagOff(){return ShopRules.discount(bagSum(),activeCoupon())}
+function totalsBlock(){
+ var sub=bagSum(),off=bagOff(),c=activeCoupon(),h="";
+ if(off)h+='<div class="pr"><span>Subtotal</span><span>'+brl(sub)+'</span></div><div class="pr off"><span>Cupom '+esc(c.code)+' ('+c.pct+'% off)</span><span>−'+brl(off)+'</span></div>';
+ h+='<div class="pr"><b>TOTAL</b><b>'+brl(sub-off)+'</b></div>';
+ if(!c&&couponPct())h+='<button class="vlink" type="button" data-voucher>Ganhe '+couponPct()+'% OFF nesta compra: resgatar meu voucher →</button>';
+ return h;
+}
 function giftBlock(amount){
  if(ShopRules.gift(amount)){
   var opts='<option value="">Escolha a fragrância do brinde</option>'+M.concat(F).map(function(x){return '<option value="'+x[0]+'"'+(GIFT===x[0]?' selected':'')+'>'+x[0]+' '+esc(x[1])+'</option>'}).join("");
@@ -471,7 +516,7 @@ function renderBag(){
   var perfume=!!perf(x.c),kit=x.c==="KIT";
   var size=perfume||kit?'<select data-size="'+i+'" aria-label="Tamanho de '+esc(x.n)+'">'+Object.keys(PRICE).map(function(z){var selected=perfume?x.s===z:x.s.indexOf(z)===0;return '<option value="'+z+'"'+(selected?' selected':'')+'>'+z.toLowerCase()+(kit?' + hidratante 250 g':'')+'</option>'}).join("")+'</select>':'<span class="obs">'+esc(x.s)+'</span>';
   return '<div class="bi"><div><b>'+(perfume?x.c+' ':'')+esc(x.n)+'</b>'+size+'</div><div class="lp">'+brl(x.q*ShopRules.itemPrice(x))+'</div><div class="qt"><button data-q="'+i+'|-1" aria-label="Diminuir quantidade de '+esc(x.n)+'">−</button><input type="number" min="1" step="1" value="'+x.q+'" data-qty="'+i+'" aria-label="Quantidade de '+esc(x.n)+'"><button data-q="'+i+'|1" aria-label="Aumentar quantidade de '+esc(x.n)+'">+</button><button data-remove="'+i+'" aria-label="Remover '+esc(x.n)+'">×</button></div></div>';
- }).join("")+'<div class="pr"><b>TOTAL</b><b>'+brl(bagSum())+'</b></div>'+giftBlock(bagSum())+(CFG.online_payment?'<button class="btn2 g" id="payOnline">Pagar pelo site · Pix ou cartão</button><div class="or">OU</div>':'')
+ }).join("")+totalsBlock()+giftBlock(bagSum())+(CFG.online_payment?'<button class="btn2 g" id="payOnline">Pagar pelo site · Pix ou cartão</button><div class="or">OU</div>':'')
   +'<a class="btn2'+(CFG.online_payment?'':' g')+'" id="finishWhatsApp" target="_blank" rel="noopener" href="'+wa(orderMsg())+'">Finalizar pelo WhatsApp</a><button class="btn2" data-close2>CONTINUAR COMPRANDO</button>';
  function refresh(){upd();renderBag()}
  b.querySelectorAll("[data-q]").forEach(function(k){k.onclick=function(){var a=k.dataset.q.split("|"),x=BAG[+a[0]];x.q+=+a[1];if(x.q<1)BAG.splice(+a[0],1);refresh()}});
@@ -498,7 +543,7 @@ function saveBag(){try{localStorage.setItem(BAG_KEY,JSON.stringify({bag:BAG,gift
 function loadBag(){try{var d=JSON.parse(localStorage.getItem(BAG_KEY)||"null");if(d&&Array.isArray(d.bag)){BAG=d.bag.filter(function(x){return x&&x.api&&x.api.code&&x.q>0});GIFT=d.gift||""}}catch(e){}}
 function clearBag(){BAG=[];GIFT="";upd()}
 function apiItems(){return BAG.map(function(x){return {code:x.api.code,size:x.api.size,variant:x.api.variant,q:x.q}})}
-function logWhatsApp(){try{navigator.sendBeacon("/api/orders/whatsapp",new Blob([JSON.stringify({items:apiItems(),gift:GIFT})],{type:"application/json"}))}catch(e){}}
+function logWhatsApp(){try{navigator.sendBeacon("/api/orders/whatsapp",new Blob([JSON.stringify({items:apiItems(),gift:GIFT,coupon:COUPON&&COUPON.code||undefined})],{type:"application/json"}))}catch(e){}}
 function postJSON(url,body){return fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||"Erro");return d})})}
 
 // ---- Checkout (pagamento pelo site) ----
@@ -514,6 +559,7 @@ function renderCheckout(){
  var b=$("bb"),sub=bagSum(),ship=chosenShip(),opts=shipOptions();
  var h='<div class="co"><button class="btn2" id="coBack" style="margin-top:0">← VOLTAR PARA A SACOLA</button>';
  h+='<h4>Resumo</h4>'+BAG.map(function(x){return '<div class="pr"><span>'+x.q+'× '+(perf(x.c)?x.c+' ':'')+esc(x.n)+' <small style="color:var(--mute)">('+esc(x.s.toLowerCase())+')</small></span><span>'+brl(x.q*ShopRules.itemPrice(x))+'</span></div>'}).join("");
+ var off=bagOff(),cc=activeCoupon();if(off)h+='<div class="pr off"><span>Cupom '+esc(cc.code)+' ('+cc.pct+'% off)</span><span>−'+brl(off)+'</span></div>';
  if(ShopRules.gift(sub))h+='<div class="pr"><span>Brinde: perfume FINE 15 ml'+(GIFT?' ('+GIFT+')':'')+'</span><span>R$ 0,00</span></div>';
  h+='<h4>Seus dados</h4>'+field("name","Nome completo",'autocomplete="name" required')+field("email","E-mail",'type="email" autocomplete="email" required')+field("phone","Telefone / WhatsApp",'type="tel" autocomplete="tel" required');
  h+='<h4>Entrega</h4>';
@@ -523,7 +569,7 @@ function renderCheckout(){
  if(ship&&ship.id!=="pickup"){
   h+=(CFG.shipping_quotes?'':field("cep","CEP",'inputmode="numeric" maxlength="9"'))+field("street","Rua",'autocomplete="address-line1"')+'<div class="row"><div>'+field("number","Número")+'</div><div>'+field("complement","Complemento")+'</div></div>'+field("district","Bairro")+'<div class="row3"><div>'+field("city","Cidade",'autocomplete="address-level2"')+'</div><div>'+field("uf","UF",'maxlength="2" autocomplete="address-level1"')+'</div></div>';
  }
- h+='<div class="pr" style="margin-top:18px"><b>TOTAL</b><b>'+brl(sub+(ship?ship.price:0))+'</b></div>';
+ h+='<div class="pr" style="margin-top:18px"><b>TOTAL</b><b>'+brl(sub-off+(ship?ship.price:0))+'</b></div>';
  h+='<label class="ok"><input type="checkbox" id="co_mkt"'+(CO.marketing?' checked':'')+'><span>'+esc(CFG.consent_text||"Aceito receber ofertas da FINE Imports por WhatsApp e e-mail.")+' (opcional)</span></label>';
  h+='<div class="err" id="coErr" role="alert"></div><button class="btn2 g" id="coPay">IR PARA O PAGAMENTO</button><p class="obs">Você será levado ao Mercado Pago para pagar com Pix, cartão ou boleto. Ao concluir, volta para cá com a confirmação.</p><p class="obs">Ao continuar, você concorda com a nossa <a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a> e com a política de <a href="/trocas" target="_blank" rel="noopener">Trocas e devoluções</a> (arrependimento em até 7 dias).</p></div>';
  b.innerHTML=h;$("bag").scrollTop=0;
@@ -550,34 +596,97 @@ function lookupCep(c){c=String(c||"").replace(/\D/g,"");if(c.length!==8)return;
 function pay(btn){
  var ship=chosenShip();if(!ship){err("Escolha a forma de entrega.");return}
  btn.disabled=true;btn.textContent="GERANDO PAGAMENTO…";err("");
- postJSON("/api/checkout",{items:apiItems(),gift:GIFT,name:CO.name,email:CO.email,phone:CO.phone,cep:CO.cep,shipping:ship.id,marketing:!!CO.marketing,
+ postJSON("/api/checkout",{items:apiItems(),gift:GIFT,name:CO.name,email:CO.email,phone:CO.phone,cep:CO.cep,shipping:ship.id,marketing:!!CO.marketing,coupon:bagOff()?COUPON.code:undefined,
   address:{street:CO.street,number:CO.number,complement:CO.complement,district:CO.district,city:CO.city,uf:CO.uf}})
   .then(function(d){try{localStorage.setItem("fine_last_order",d.order)}catch(e){}location.href=d.url})
-  .catch(function(e){err(e.message);btn.disabled=false;btn.textContent="IR PARA O PAGAMENTO"});
+  .catch(function(e){
+   // Cupom recusado pelo servidor: tira o desconto da tela e mostra o motivo.
+   if(/cupom/i.test(e.message)&&COUPON){if(/usado/.test(e.message))COUPON.used=true;else COUPON=null;saveCoupon();renderCheckout()}
+   err(e.message);var b2=$("coPay");if(b2){b2.disabled=false;b2.textContent="IR PARA O PAGAMENTO"}});
 }
 
-// ---- Clube FINE (cadastro para ofertas, com aceite) ----
-function clubMsg(m){$("cl_msg").textContent=m||""}
-function clubDone(name){$("clubBox").innerHTML='<div class="done" role="status"><b>Cadastro feito</b>Obrigado, '+esc(name.split(" ")[0])+'! Você vai receber as novidades da FINE Imports. Para cancelar, é só responder SAIR em qualquer mensagem.</div>';try{localStorage.setItem("fine_club","1")}catch(e){}}
-function clubSend(d){
- if(CFG.leads_api)return postJSON("/api/leads",d);
- if(CFG.leads_endpoint)return fetch(CFG.leads_endpoint,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(d)});
- // Sem banco configurado: o cadastro chega pelo WhatsApp da loja.
- var m="Quero entrar no Clube FINE!\nNome: "+d.name+"\nWhatsApp: "+d.phone+(d.email?"\nE-mail: "+d.email:"")+(d.interest?"\nPrefiro: "+d.interest:"")+(d.birth_month?"\nAniversário: mês "+d.birth_month:"")+"\nAceito receber ofertas por WhatsApp e e-mail.";
- window.open(wa(m),"_blank","noopener");return Promise.resolve();
+// ---- Clube FINE e voucher de boas-vindas (cadastro com aceite) ----
+var COUPON=null,CK="fine_coupon_v1",VSKIP="fine_voucher_skip";
+function loadCoupon(){try{COUPON=JSON.parse(localStorage.getItem(CK)||"null")}catch(e){COUPON=null}}
+function saveCoupon(){try{COUPON?localStorage.setItem(CK,JSON.stringify(COUPON)):localStorage.removeItem(CK)}catch(e){}}
+function couponPct(){var n=Number(CFG.welcome_coupon_percent);return n>0&&n<=50?n:0}
+function activeCoupon(){return COUPON&&COUPON.code?{code:COUPON.code,pct:COUPON.pct||couponPct(),used:!!COUPON.used}:null}
+// Código no formato FINE-XXXXXX (só na loja estática; com servidor, quem gera é o servidor).
+function genCode(){var a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",r=new Uint8Array(6),s="";crypto.getRandomValues(r);for(var i=0;i<6;i++)s+=a[r[i]%a.length];return "FINE-"+s}
+function checkLead(d,needEmail){
+ var digits=d.phone.replace(/\D/g,"").replace(/^0+/,"");if(/^55\d{10,11}$/.test(digits))digits=digits.slice(2);
+ if(d.name.length<2)return["name","Informe seu nome."];
+ if(digits.length<10||digits.length>11)return["phone","Informe seu WhatsApp com DDD."];
+ if(needEmail&&!d.email)return["email","Informe seu e-mail."];
+ if(d.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email))return["email","Confira o e-mail."];
+ if(!d.consent)return["ok","Marque o aceite para receber as ofertas."];
 }
+// Envia o cadastro e devolve {coupon, percent}.
+function sendLead(d){
+ var pct=couponPct();d.consent_version=CFG.consent_version||"";
+ if(CFG.leads_api)return postJSON("/api/leads",d).then(function(r){return {coupon:r.coupon,percent:r.percent,used:r.used}});
+ var code=pct?(COUPON&&COUPON.code)||genCode():"";if(code)d.coupon=code;
+ var done={coupon:code,percent:pct};
+ if(CFG.leads_endpoint)return fetch(CFG.leads_endpoint,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(d)}).then(function(){return done});
+ // Sem banco configurado: o cadastro (com o código) chega pelo WhatsApp da loja.
+ var m="Quero entrar no Clube FINE!\nNome: "+d.name+"\nWhatsApp: "+d.phone+(d.email?"\nE-mail: "+d.email:"")+(d.interest?"\nPrefiro: "+d.interest:"")+(d.birth_month?"\nAniversário: mês "+d.birth_month:"")+(code?"\nMeu voucher: "+code+" ("+pct+"% off)":"")+"\nAceito receber ofertas por WhatsApp e e-mail.";
+ window.open(wa(m),"_blank","noopener");return Promise.resolve(done);
+}
+function gotCoupon(r){
+ if(r&&r.coupon){COUPON={code:r.coupon,pct:r.percent||couponPct(),used:!!r.used};saveCoupon()}
+ $("vtab").hidden=true;if($("bag").open)renderBag();
+}
+function voucherHTML(r,name){
+ var first=esc((name||"").split(" ")[0]);
+ if(!r||!r.coupon)return '<p>Obrigado, '+first+'! Cadastro feito.</p>';
+ return (r.used?'<p>'+first+', você já tem um cadastro com a gente. Seu código de cliente é:</p>':'<p>Pronto, '+first+'! Este é o seu voucher de <b>'+(r.percent||couponPct())+'% OFF</b>:</p>')
+  +'<div class="code" id="vCode">'+esc(r.coupon)+'</div>'
+  +(r.used?'<p>O desconto de boas-vindas já foi usado em uma compra anterior.</p>':'<p>Já deixamos o desconto aplicado na sua sacola. Vale para 1 compra, no site ou pelo WhatsApp.</p>')
+  +'<button class="btn2" type="button" id="vCopy">Copiar código</button><button class="btn2 g" type="button" id="vGo">Ver perfumes</button>';
+}
+function bindVoucherButtons(root){
+ var cp=root.querySelector("#vCopy");if(cp)cp.onclick=function(){try{navigator.clipboard.writeText(COUPON.code).then(function(){cp.textContent="Código copiado ✓"},function(){cp.textContent="Selecione o código acima"})}catch(e){cp.textContent="Selecione o código acima"}};
+ var go=root.querySelector("#vGo");if(go)go.onclick=function(){if($("vch").open)$("vch").close();openCat()};
+}
+function openVoucher(){
+ if(!couponPct())return;
+ if(COUPON&&COUPON.code){$("vBody").innerHTML=voucherHTML({coupon:COUPON.code,percent:COUPON.pct,used:COUPON.used},"");bindVoucherButtons($("vBody"))}
+ if(!$("vch").open)$("vch").showModal();
+}
+function closeVoucher(){if($("vch").open)$("vch").close();if(!COUPON)$("vtab").hidden=false;try{localStorage.setItem(VSKIP,String(Date.now()))}catch(e){}}
+function voucherInit(){
+ var pct=couponPct();if(!pct)return;
+ $("vPct").textContent=pct;$("vtab").textContent="Ganhe "+pct+"% OFF";
+ if(CFG.consent_text)$("v_okText").textContent=CFG.consent_text;
+ document.addEventListener("click",function(e){
+  if(e.target.closest("[data-voucher]")){e.preventDefault();if($("bag").open)$("bag").close();openVoucher()}
+  if(e.target.closest("[data-vclose]"))closeVoucher();
+ });
+ $("vch").addEventListener("click",function(e){if(e.target===$("vch"))closeVoucher()});
+ $("vch").addEventListener("cancel",function(e){e.preventDefault();closeVoucher()});
+ $("vForm").addEventListener("submit",function(e){e.preventDefault();$("v_msg").textContent="";
+  var d={name:$("v_name").value.trim().replace(/\s+/g," "),phone:$("v_phone").value.trim(),email:$("v_email").value.trim(),website:$("v_site").value,consent:$("v_ok").checked};
+  var bad=checkLead(d,true);if(bad){$("v_msg").textContent=bad[1];var f=$("v_"+bad[0]);if(f)f.focus();return}
+  var b=$("v_btn");b.disabled=true;b.textContent="Gerando seu voucher…";
+  sendLead(d).then(function(r){gotCoupon(r);$("vBody").innerHTML=voucherHTML(r,d.name);bindVoucherButtons($("vBody"));try{localStorage.setItem("fine_club","1")}catch(e){}})
+   .catch(function(err){$("v_msg").textContent=err.message||"Não foi possível enviar. Tente de novo.";b.disabled=false;b.textContent="Resgatar meu voucher"});
+ });
+ if(COUPON&&COUPON.code)return;
+ var skip=0;try{skip=Number(localStorage.getItem(VSKIP))||0}catch(e){}
+ if(Date.now()-skip<3*864e5||location.search.indexOf("pedido=")>=0){$("vtab").hidden=false;return}
+ // Abre sozinho depois de alguns segundos, sem interromper quem já está vendo um produto.
+ setTimeout(function(){if(COUPON)return;if(document.querySelector("dialog[open]")){$("vtab").hidden=false;return}openVoucher()},4000);
+}
+function clubMsg(m){$("cl_msg").textContent=m||""}
 function clubInit(){
  var f=$("clubForm");if(!f)return;
  if(CFG.consent_text)$("cl_okText").textContent=CFG.consent_text;
  f.addEventListener("submit",function(e){e.preventDefault();clubMsg("");
-  var d={name:$("cl_name").value.trim().replace(/\s+/g," "),phone:$("cl_phone").value.trim(),email:$("cl_email").value.trim(),interest:$("cl_interest").value,birth_month:$("cl_month").value?Number($("cl_month").value):null,website:$("cl_site").value,consent:$("cl_ok").checked,consent_version:CFG.consent_version||""};
-  var digits=d.phone.replace(/\D/g,"").replace(/^0+/,"");if(/^55\d{10,11}$/.test(digits))digits=digits.slice(2);
-  if(d.name.length<2){clubMsg("Informe seu nome.");$("cl_name").focus();return}
-  if(digits.length<10||digits.length>11){clubMsg("Informe seu WhatsApp com DDD.");$("cl_phone").focus();return}
-  if(d.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)){clubMsg("Confira o e-mail.");$("cl_email").focus();return}
-  if(!d.consent){clubMsg("Marque o aceite para receber as ofertas.");return}
+  var d={name:$("cl_name").value.trim().replace(/\s+/g," "),phone:$("cl_phone").value.trim(),email:$("cl_email").value.trim(),interest:$("cl_interest").value,birth_month:$("cl_month").value?Number($("cl_month").value):null,website:$("cl_site").value,consent:$("cl_ok").checked};
+  var bad=checkLead(d,false);if(bad){clubMsg(bad[1]);var fi=$("cl_"+bad[0]);if(fi)fi.focus();return}
   var b=$("cl_btn");b.disabled=true;b.textContent="Enviando…";
-  clubSend(d).then(function(){clubDone(d.name)}).catch(function(err){clubMsg(err.message||"Não foi possível enviar. Tente de novo.");b.disabled=false;b.textContent="Quero participar"});
+  sendLead(d).then(function(r){gotCoupon(r);$("clubBox").innerHTML='<div class="done" role="status"><b>Cadastro feito</b>'+voucherHTML(r,d.name)+'<p class="small">Para cancelar as mensagens, é só responder SAIR.</p></div>';bindVoucherButtons($("clubBox"));try{localStorage.setItem("fine_club","1")}catch(e){}})
+   .catch(function(err){clubMsg(err.message||"Não foi possível enviar. Tente de novo.");b.disabled=false;b.textContent="Quero participar"});
  });
  document.addEventListener("click",function(e){if(e.target.closest("[data-club]")){var m=$("menu");if(m&&m.open)m.close();$("clube").scrollIntoView({behavior:"smooth"})}});
 }
@@ -627,7 +736,7 @@ function boot(){
   $("legalFoot").textContent=[CFG.legal_name||"FINE Imports",CFG.legal_doc?(CFG.legal_doc.length>14?"CNPJ ":"CPF ")+CFG.legal_doc:"",CFG.legal_address||"",CFG.contact_email||""].filter(Boolean).join(" · ");
   if(CFG.online_payment)$("howTo").textContent="Monte sua sacola e pague pelo site, ou envie o pedido pelo WhatsApp.";
   if(CFG.online_payment)$("payInfo").textContent="Pix, cartão de crédito ou boleto pelo site (Mercado Pago), ou combine pelo WhatsApp.";
-  loadBag();upd();preloadPhotos();clubInit();
+  loadCoupon();loadBag();upd();preloadPhotos();clubInit();voucherInit();
   var q=new URLSearchParams(location.search),pid=q.get("pedido");
   if(pid){showStatus(pid,0);history.replaceState(null,"",location.pathname+(/pending|in_process/.test(location.search)?"?status=pending":""))}
  }).catch(function(){document.querySelector(".info").insertAdjacentHTML("beforebegin",'<p style="text-align:center;padding:20px;text-transform:none">Não foi possível carregar o catálogo. Recarregue a página.</p>')});

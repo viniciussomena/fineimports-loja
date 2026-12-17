@@ -265,3 +265,64 @@ test("planilha exporta só quem aceitou e neutraliza fórmulas; descadastro e ex
   const gone = (await (await realFetch(base + "/api/admin/customers?filter=todos&q=ana", { headers: { cookie } })).json()).customers;
   assert.equal(gone.length, 0);
 });
+
+test("voucher de boas-vindas: código único, desconto calculado no servidor, uso único e pedidos ligados ao cliente", async () => {
+  const cookie = await login();
+  const ip = (n) => ({ "X-Forwarded-For": "10.7.7." + n });
+  let r = await post("/api/leads", { name: "Bia Voucher", phone: "82 95555-1234", email: "bia@exemplo.com", consent: true }, ip(1));
+  const lead = await r.json();
+  assert.equal(r.status, 200);
+  assert.match(lead.coupon, /^FINE-[A-HJ-NP-Z2-9]{6}$/);
+  assert.equal(lead.percent, 10);
+  // Cadastrar de novo devolve o mesmo código (não dá para gerar vouchers infinitos).
+  const again = await (await post("/api/leads", { name: "Bia Voucher", phone: "5582955551234", consent: true }, ip(2))).json();
+  assert.equal(again.coupon, lead.coupon);
+
+  // Cupom inexistente é recusado.
+  const items = [{ code: "M51", size: "100 ML", q: 1 }];
+  r = await post("/api/checkout", { ...customer, items, coupon: "FINE-XXXXXX" }, ip(3));
+  assert.equal(r.status, 400);
+  assert.match((await r.json()).error, /Cupom/);
+
+  // Com o cupom: 10% sobre os produtos, frete fora; o Mercado Pago recebe o valor já com desconto.
+  r = await post("/api/checkout", { ...customer, name: "Bia Voucher", email: "bia@exemplo.com", phone: "82 95555-1234", items, coupon: lead.coupon.toLowerCase(), price: 1 }, ip(4));
+  const co = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(co));
+  assert.equal(co.total, 144);
+  const pref = prefs[prefs.length - 1];
+  assert.equal(pref.items.length, 1);
+  assert.equal(pref.items[0].unit_price, 144);
+
+  // Ainda não pago: o cupom continua valendo. Pago: vira "usado" e não serve mais.
+  payments["777"] = { id: 777, status: "approved", external_reference: co.order, transaction_amount: 144 };
+  assert.equal((await post("/api/webhooks/mercadopago", { type: "payment", data: { id: "777" } })).status, 200);
+  r = await post("/api/checkout", { ...customer, items, coupon: lead.coupon }, ip(5));
+  assert.equal(r.status, 400);
+  assert.match((await r.json()).error, /já foi usado/);
+
+  // Pedido pelo WhatsApp de quem tem o código fica ligado à conta (sem desconto, pois já foi usado).
+  await post("/api/orders/whatsapp", { items: [{ code: "L01", q: 2 }], coupon: lead.coupon }, ip(6));
+  const list = (await (await realFetch(base + "/api/admin/customers?filter=compradores&q=bia", { headers: { cookie } })).json()).customers;
+  assert.equal(list.length, 1);
+  assert.equal(list[0].paid_orders, 1);
+  assert.equal(list[0].spent, 144);
+  const ficha = await (await realFetch(base + "/api/admin/customers/" + list[0].id, { headers: { cookie } })).json();
+  assert.equal(ficha.order_list.length, 2);
+  assert.ok(ficha.coupon_used_at);
+  assert.equal(ficha.coupon_order, co.order);
+  const wpp = ficha.order_list.find((o) => o.channel === "whatsapp");
+  assert.equal(wpp.discount, 0);
+  assert.equal(wpp.total, 70);
+});
+
+test("voucher pode ser desligado no painel (0%)", async () => {
+  const cookie = await login();
+  const put = (v) => realFetch(base + "/api/admin/settings", { method: "PUT", headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify({ welcome_coupon_percent: v }) });
+  assert.equal((await put(80)).status, 400);
+  assert.equal((await put(0)).status, 200);
+  assert.equal((await (await realFetch(base + "/api/catalog")).json()).settings.welcome_coupon_percent, 0);
+  const r = await (await post("/api/leads", { name: "Sem Voucher", phone: "82 94444-0000", consent: true }, { "X-Forwarded-For": "10.7.8.1" })).json();
+  assert.equal(r.ok, true);
+  assert.equal(r.coupon, undefined);
+  assert.equal((await put(10)).status, 200);
+});

@@ -2,7 +2,7 @@
 // Cadastro de clientes para campanhas (Clube FINE).
 // Só entra em campanhas quem marcou o consentimento (LGPD, art. 7º, I e art. 8º).
 const crypto = require("crypto");
-const { db } = require("./db");
+const { db, addColumn } = require("./db");
 
 const { CONSENT_VERSION, CONSENT_TEXT } = require("./consent");
 const INTERESTS = ["feminino", "masculino", "ambos"];
@@ -30,6 +30,11 @@ CREATE TABLE IF NOT EXISTS customers (
 );
 CREATE INDEX IF NOT EXISTS customers_created ON customers(created_at);
 `);
+// Cupom de boas-vindas: um código único por cliente, de uso único.
+addColumn("customers", "coupon_code", "TEXT");
+addColumn("customers", "coupon_used_at", "TEXT");
+addColumn("customers", "coupon_order", "TEXT");
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS customers_coupon ON customers(coupon_code)");
 
 const clip = (v, n) => String(v ?? "").trim().slice(0, n);
 
@@ -95,6 +100,42 @@ function upsert(input, { source = "cadastro", consent = false, order = false } =
 }
 const now = () => new Date().toISOString().replace("T", " ").slice(0, 19);
 
+// ---------- Cupom de boas-vindas ----------
+const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem 0/O e 1/I, para não confundir ao digitar
+function newCode() {
+  let s = "";
+  for (const b of crypto.randomBytes(6)) s += ALPHA[b % ALPHA.length];
+  return "FINE-" + s;
+}
+const normCode = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20);
+
+// Devolve o cupom do cliente, criando na primeira vez.
+function ensureCoupon(id) {
+  const c = db.prepare("SELECT coupon_code, coupon_used_at FROM customers WHERE id = ?").get(id);
+  if (!c) throw new Error("Cliente não encontrado");
+  if (c.coupon_code) return { code: c.coupon_code, used: !!c.coupon_used_at };
+  for (let i = 0; i < 5; i++) {
+    const code = newCode();
+    try { db.prepare("UPDATE customers SET coupon_code = ?, updated_at = datetime('now') WHERE id = ?").run(code, id); return { code, used: false }; }
+    catch (e) { if (!/UNIQUE/.test(e.message)) throw e; }
+  }
+  throw new Error("Não foi possível gerar o cupom");
+}
+// Dono do código (para ligar pedidos ao cliente) e se ainda dá desconto.
+function findCoupon(code) {
+  const c = normCode(code);
+  if (!c) return null;
+  const row = db.prepare("SELECT id, name, coupon_code, coupon_used_at FROM customers WHERE coupon_code = ?").get(c);
+  return row ? { customer_id: row.id, code: row.coupon_code, usable: !row.coupon_used_at } : null;
+}
+function markCouponUsed(code, orderPublicId) {
+  return db.prepare("UPDATE customers SET coupon_used_at = datetime('now'), coupon_order = ?, updated_at = datetime('now') WHERE coupon_code = ? AND coupon_used_at IS NULL")
+    .run(orderPublicId, normCode(code)).changes > 0;
+}
+function releaseCoupon(code, orderPublicId) {
+  db.prepare("UPDATE customers SET coupon_used_at = NULL, coupon_order = NULL WHERE coupon_code = ? AND coupon_order = ?").run(normCode(code), orderPublicId);
+}
+
 function unsubscribe(token) {
   if (!/^[a-f0-9]{32}$/.test(String(token || ""))) return false;
   return db.prepare("UPDATE customers SET consent = 0, unsubscribed_at = datetime('now'), updated_at = datetime('now') WHERE token = ? AND consent = 1")
@@ -105,12 +146,27 @@ function unsubscribe(token) {
 function list({ q = "", filter = "ativos", interest = "", limit = 500 } = {}) {
   const where = [], args = [];
   if (filter === "ativos") where.push("consent = 1");
+  if (filter === "compradores") where.push(`EXISTS (SELECT 1 FROM orders o WHERE ${PAID})`);
+  if (filter === "cupom") where.push("coupon_code IS NOT NULL AND coupon_used_at IS NULL");
   if (INTERESTS.includes(interest)) { where.push("interest = ?"); args.push(interest); }
   const t = clip(q, 80).toLowerCase();
   if (t) { where.push("(lower(name) LIKE ? OR email LIKE ? OR phone LIKE ?)"); args.push(`%${t}%`, `%${t}%`, `%${t.replace(/\D/g, "") || t}%`); }
-  const sql = `SELECT * FROM customers ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY created_at DESC LIMIT ?`;
+  const sql = `SELECT c.*, ${PAID_STATS} FROM customers c ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY c.created_at DESC LIMIT ?`;
   return db.prepare(sql).all(...args, Math.min(Number(limit) || 500, 5000));
 }
+const PAID = "o.customer_id = c.id AND o.status IN ('pago','enviado','entregue')";
+const PAID_STATS = `(SELECT COUNT(*) FROM orders o WHERE ${PAID}) AS paid_orders,
+  (SELECT COALESCE(SUM(o.total), 0) FROM orders o WHERE ${PAID}) AS spent,
+  (SELECT MAX(o.created_at) FROM orders o WHERE ${PAID}) AS last_paid_at`;
+
+// Ficha do cliente: dados, cupom e todos os pedidos ligados a ele.
+function get(id) {
+  const c = db.prepare(`SELECT c.*, ${PAID_STATS} FROM customers c WHERE c.id = ?`).get(Number(id));
+  if (!c) return null;
+  c.order_list = db.prepare("SELECT public_id, created_at, channel, status, total, discount, coupon FROM orders WHERE customer_id = ? ORDER BY created_at DESC LIMIT 200").all(c.id);
+  return c;
+}
+
 function stats() {
   const one = (w) => db.prepare(`SELECT COUNT(*) n FROM customers WHERE ${w}`).get().n;
   return {
@@ -118,10 +174,17 @@ function stats() {
     active: one("consent = 1"),
     week: one("consent = 1 AND created_at > datetime('now','-7 days')"),
     birthdays: one(`consent = 1 AND birth_month = ${new Date().getMonth() + 1}`),
+    coupons: one("coupon_code IS NOT NULL"),
+    coupons_used: one("coupon_used_at IS NOT NULL"),
+    buyers: db.prepare("SELECT COUNT(DISTINCT customer_id) n FROM orders WHERE customer_id IS NOT NULL AND status IN ('pago','enviado','entregue')").get().n,
   };
 }
 function remove(id) {
-  return db.prepare("DELETE FROM customers WHERE id = ?").run(Number(id)).changes > 0;
+  // O pedido continua (obrigação fiscal), mas deixa de apontar para a pessoa.
+  return db.transaction(() => {
+    db.prepare("UPDATE orders SET customer_id = NULL WHERE customer_id = ?").run(Number(id));
+    return db.prepare("DELETE FROM customers WHERE id = ?").run(Number(id)).changes > 0;
+  })();
 }
 
 // Exportação para campanhas: só quem aceitou. Protege contra fórmulas no Excel/Planilhas.
@@ -131,9 +194,10 @@ function csv(rows) {
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return /[";\n,]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const head = ["nome", "whatsapp", "email", "interesse", "mes_aniversario", "cidade", "origem", "cadastro_em", "aceite_em", "pedidos", "ultimo_pedido"];
-  const body = rows.map((r) => [r.name, r.phone, r.email, r.interest, r.birth_month, r.city, r.source, r.created_at, r.consent_at, r.orders, r.last_order_at].map(cell).join(";"));
+  const head = ["nome", "whatsapp", "email", "interesse", "mes_aniversario", "cidade", "origem", "cadastro_em", "aceite_em", "cupom", "cupom_usado_em", "compras_pagas", "total_gasto", "ultima_compra"];
+  const body = rows.map((r) => [r.name, r.phone, r.email, r.interest, r.birth_month, r.city, r.source, r.created_at, r.consent_at,
+    r.coupon_code, r.coupon_used_at, r.paid_orders, r.spent != null ? String(r.spent).replace(".", ",") : "", r.last_paid_at].map(cell).join(";"));
   return "\uFEFF" + [head.join(";"), ...body].join("\r\n") + "\r\n";
 }
 
-module.exports = { upsert, unsubscribe, list, stats, remove, csv, normPhone, CONSENT_TEXT, CONSENT_VERSION, INTERESTS };
+module.exports = { upsert, unsubscribe, list, get, stats, remove, csv, normPhone, ensureCoupon, findCoupon, markCouponUsed, releaseCoupon, CONSENT_TEXT, CONSENT_VERSION, INTERESTS };

@@ -9,9 +9,13 @@
  *  4. Copie o link que termina em /exec e coloque em data/seed.json, em "leads_endpoint".
  *
  * Os cadastros entram na aba "Clientes". Um mesmo WhatsApp ou e-mail atualiza a linha que já existe.
+ * A coluna "cupom" tem o voucher de boas-vindas do cliente. Quando ele usar o desconto num pedido,
+ * escreva a data na coluna "cupom_usado": assim ninguém usa o mesmo voucher duas vezes.
+ * Se esta planilha já existia antes do voucher, acrescente à mão os títulos "cupom" e "cupom_usado"
+ * nas colunas M e N da primeira linha.
  */
 var SHEET = "Clientes";
-var HEAD = ["cadastro_em", "nome", "whatsapp", "email", "interesse", "mes_aniversario", "cidade", "aceite", "aceite_em", "versao_aceite", "origem", "atualizado_em"];
+var HEAD = ["cadastro_em", "nome", "whatsapp", "email", "interesse", "mes_aniversario", "cidade", "aceite", "aceite_em", "versao_aceite", "origem", "atualizado_em", "cupom", "cupom_usado"];
 var INTERESTS = ["feminino", "masculino", "ambos"];
 
 function doPost(e) {
@@ -38,7 +42,8 @@ function doPost(e) {
     for (var i = 1; i < data.length; i++) {
       if ((phone && String(data[i][2]) === phone) || (email && String(data[i][3]) === email)) { row = i + 1; break; }
     }
-    var values = [now, safe(name), phone, safe(email), interest, month, safe(city), "sim", now, String(b.consent_version || ""), "site", now];
+    var coupon = /^FINE-[A-Z0-9]{6}$/.test(String(b.coupon || "")) ? b.coupon : "";
+    var values = [now, safe(name), phone, safe(email), interest, month, safe(city), "sim", now, String(b.consent_version || "").slice(0, 20), "site", now, coupon, ""];
     if (row > 0) {
       var old = data[row - 1];
       values[0] = old[0];                                   // mantém a data do primeiro cadastro
@@ -47,11 +52,13 @@ function doPost(e) {
       if (!interest) values[4] = old[4];
       if (!month) values[5] = old[5];
       if (!city) values[6] = old[6];
+      if (old[12]) values[12] = old[12];                    // o cliente mantém o primeiro voucher
+      values[13] = old[13] || "";
       sh.getRange(row, 1, 1, HEAD.length).setValues([values]);
     } else {
       sh.appendRow(values);
     }
-    return out({ ok: true });
+    return out({ ok: true, coupon: values[12] });
   } catch (err) {
     return out({ ok: false, error: "Erro ao salvar" });
   } finally {

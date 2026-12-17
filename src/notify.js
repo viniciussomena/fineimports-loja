@@ -21,6 +21,7 @@ async function sendEmail({ to, subject, html, replyTo }) {
 function itemsTable(o) {
   const rows = o.items.map((i) => `<tr><td>${i.q}× ${esc(i.name)} (${esc(i.size)})</td><td align="right">${money(i.line)}</td></tr>`);
   if (o.gift_code) rows.push(`<tr><td>Brinde: perfume 15 ml ${esc(o.gift_code)}</td><td align="right">—</td></tr>`);
+  if (o.discount > 0) rows.push(`<tr><td>Cupom ${esc(o.coupon || "")}</td><td align="right">−${money(o.discount)}</td></tr>`);
   if (o.shipping_name) rows.push(`<tr><td>Entrega: ${esc(o.shipping_name)}</td><td align="right">${money(o.shipping_price)}</td></tr>`);
   rows.push(`<tr><td><b>Total</b></td><td align="right"><b>${money(o.total)}</b></td></tr>`);
   return `<table cellpadding="6" style="border-collapse:collapse;width:100%;max-width:520px;font:14px Arial,sans-serif">${rows.join("")}</table>`;

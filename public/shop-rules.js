@@ -27,14 +27,23 @@
   function gift(amount) { return amount >= giftThreshold; }
   function giftRemaining(amount) { return round(Math.max(0, giftThreshold - amount)); }
   function money(amount) { return "R$ " + amount.toFixed(2).replace(".", ","); }
-  function message(items, giftCode) {
+  // Desconto do cupom de boas-vindas (o servidor recalcula; aqui é só para mostrar).
+  function discount(amount, coupon) {
+    return coupon && coupon.code && !coupon.used && coupon.pct > 0 ? round(amount * coupon.pct / 100) : 0;
+  }
+  function message(items, giftCode, coupon) {
     var lines = ["Olá! Quero fazer um pedido na FINE Imports:"];
     items.forEach(function (item) {
       var code = /^[FM]\d{2}$/.test(item.c) || /^L\d{2}$/.test(item.c) ? item.c + " " : "";
       lines.push("- " + item.q + "x " + code + item.n + " (" + item.s.toLowerCase() + ") - " + money(round(item.q * itemPrice(item))));
     });
-    var amount = total(items);
-    lines.push("Total: " + money(amount));
+    var amount = total(items), off = discount(amount, coupon);
+    if (off) {
+      lines.push("Subtotal: " + money(amount));
+      lines.push("Cupom " + coupon.code + " (" + coupon.pct + "% off): -" + money(off));
+    }
+    lines.push("Total: " + money(round(amount - off)));
+    if (coupon && coupon.code && !off) lines.push("Meu código de cliente: " + coupon.code);
     if (gift(amount)) lines.push("Brinde: 1 perfume FINE 15 ml" + (giftCode ? " (" + giftCode + ")" : ""));
     return lines.join("\n");
   }
@@ -44,5 +53,5 @@
     if (cfg.gift_threshold != null) { giftThreshold = Number(cfg.gift_threshold); root.ShopRules.giftThreshold = giftThreshold; }
     if (cfg.profiles) profiles = cfg.profiles;
   }
-  root.ShopRules = { regular: regular, price: price, itemPrice: itemPrice, giftThreshold: giftThreshold, giftRemaining: giftRemaining, profiles: profiles, normalize: normalize, matches: matches, total: total, gift: gift, money: money, message: message, configure: configure };
+  root.ShopRules = { regular: regular, price: price, itemPrice: itemPrice, giftThreshold: giftThreshold, giftRemaining: giftRemaining, profiles: profiles, normalize: normalize, matches: matches, total: total, discount: discount, gift: gift, money: money, message: message, configure: configure };
 })(globalThis);

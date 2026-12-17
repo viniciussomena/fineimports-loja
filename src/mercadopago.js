@@ -19,9 +19,12 @@ async function mp(pathname, init = {}) {
 
 /** Cria a preferência de pagamento de um pedido e devolve o link de pagamento. */
 async function createPreference(order, baseUrl) {
-  const items = order.items.map((i) => ({
-    id: i.code, title: `${i.name} (${i.size})`.slice(0, 250), quantity: i.q, unit_price: i.unit, currency_id: "BRL",
-  }));
+  // Com cupom, vai um item só com o valor dos produtos já com desconto (o Mercado Pago não aceita item negativo).
+  const items = order.discount > 0
+    ? [{ id: "pedido", title: `Pedido FINE ${order.public_id} (cupom ${order.coupon})`, quantity: 1, unit_price: Math.round((order.subtotal - order.discount) * 100) / 100, currency_id: "BRL" }]
+    : order.items.map((i) => ({
+      id: i.code, title: `${i.name} (${i.size})`.slice(0, 250), quantity: i.q, unit_price: i.unit, currency_id: "BRL",
+    }));
   if (order.shipping_price > 0) items.push({ id: "frete", title: `Frete ${order.shipping_name}`, quantity: 1, unit_price: order.shipping_price, currency_id: "BRL" });
   const pref = await mp("/checkout/preferences", {
     method: "POST",

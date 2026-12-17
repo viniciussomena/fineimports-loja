@@ -47,7 +47,8 @@
     "pickup_text": "Retirada em Maceió (combinar pelo WhatsApp)",
     "legal_name": "FINE Imports",
     "contact_email": "fineimportsv@gmail.com",
-    "leads_endpoint": ""
+    "leads_endpoint": "",
+    "welcome_coupon_percent": 10
   },
   "products": [
     {

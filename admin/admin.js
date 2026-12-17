@@ -90,6 +90,7 @@ function openOrder(o) {
     <h3>Itens</h3>
     ${o.items.map((i) => `<div class="line"><span>${i.q}× ${esc(i.name)} <span class="muted">(${esc(i.size)})</span></span><span>${brl(i.line)}</span></div>`).join("")}
     ${o.gift_code !== null ? `<div class="line"><span>Brinde: perfume 15 ml ${esc(o.gift_code || "(fragrância não escolhida)")}</span><span>—</span></div>` : ""}
+    ${o.discount > 0 ? `<div class="line"><span>Cupom ${esc(o.coupon || "")}</span><span>−${brl(o.discount)}</span></div>` : ""}
     ${o.shipping_name ? `<div class="line"><span>Entrega: ${esc(o.shipping_name)}</span><span>${brl(o.shipping_price)}</span></div>` : ""}
     <div class="line"><b>Total</b><b>${brl(o.total)}</b></div>
     ${o.channel === "online" ? `<h3 style="margin-top:20px">Cliente</h3><dl class="kv">
@@ -136,22 +137,24 @@ async function renderCustomers() {
       <div class="card"><span class="muted">Novos na semana</span><b>${stats.week}</b><span class="muted small">últimos 7 dias</span></div>
       <div class="card"><span class="muted">Aniversariantes do mês</span><b>${stats.birthdays}</b><span class="muted small">${MONTHS[new Date().getMonth() + 1]}</span></div>
       <div class="card"><span class="muted">Total na base</span><b>${stats.total}</b><span class="muted small">inclui quem não aceitou ou cancelou</span></div>
+      <div class="card"><span class="muted">Vouchers resgatados</span><b>${stats.coupons}</b><span class="muted small">${stats.coupons_used} já usados em compras</span></div>
+      <div class="card"><span class="muted">Clientes que compraram</span><b>${stats.buyers}</b><span class="muted small">com pedido pago ligado ao cadastro</span></div>
     </div>
     <div class="alert">Envie ofertas <b>só para quem está como "Ativo"</b>: são as pessoas que aceitaram (LGPD). Se alguém pedir para sair (por exemplo, respondendo SAIR), abra o cadastro e toque em <b>Cancelar ofertas</b>.</div>
     <div class="bar">
-      <select id="cF" aria-label="Situação"><option value="ativos">Ativos (aceitaram)</option><option value="todos"${custFilter.filter === "todos" ? " selected" : ""}>Todos</option></select>
+      <select id="cF" aria-label="Situação">${[["ativos", "Ativos (aceitaram)"], ["compradores", "Já compraram"], ["cupom", "Voucher ainda não usado"], ["todos", "Todos"]].map(([k, l]) => `<option value="${k}"${custFilter.filter === k ? " selected" : ""}>${l}</option>`).join("")}</select>
       <select id="cI" aria-label="Preferência"><option value="">Todas as preferências</option>${Object.entries(INTEREST).map(([k, v]) => `<option value="${k}"${custFilter.interest === k ? " selected" : ""}>${v}</option>`).join("")}</select>
       <input id="cQ" type="search" placeholder="Buscar nome, e-mail ou WhatsApp" value="${esc(custFilter.q)}">
       <a class="btn" id="cCsv" href="/api/admin/customers.csv?${new URLSearchParams({ interest: custFilter.interest, q: custFilter.q })}">Exportar planilha (ativos)</a>
       <button class="btn primary" id="cNew">Novo cadastro</button>
     </div>
-    <table><thead><tr><th>Nome</th><th>WhatsApp</th><th class="hide-sm">E-mail</th><th class="hide-sm">Prefere</th><th class="hide-sm">Aniversário</th><th class="hide-sm">Origem</th><th>Situação</th></tr></thead>
-    <tbody>${customers.map((c) => `<tr data-id="${c.id}"><td><b>${esc(c.name)}</b><br><span class="muted small">${when(c.created_at)}</span></td><td>${esc(fmtWa(c.phone))}</td><td class="hide-sm">${esc(c.email || "—")}</td><td class="hide-sm">${esc(INTEREST[c.interest] || "—")}</td><td class="hide-sm">${c.birth_month ? esc(MONTHS[c.birth_month]) : "—"}</td><td class="hide-sm">${esc(SOURCE[c.source] || c.source)}${c.orders ? ` · ${c.orders} pedido(s)` : ""}</td><td>${c.consent ? '<span class="badge s-pago">Ativo</span>' : `<span class="badge s-cancelado">${c.unsubscribed_at ? "Cancelou" : "Sem aceite"}</span>`}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">Nenhum cadastro ainda. O formulário "Clube FINE" fica na página inicial da loja.</td></tr>'}</tbody></table>`;
+    <table><thead><tr><th>Nome</th><th>WhatsApp</th><th class="hide-sm">E-mail</th><th class="hide-sm">Prefere</th><th class="hide-sm">Aniversário</th><th class="hide-sm">Voucher</th><th>Compras</th><th>Situação</th></tr></thead>
+    <tbody>${customers.map((c) => `<tr data-id="${c.id}"><td><b>${esc(c.name)}</b><br><span class="muted small">${when(c.created_at)}</span></td><td>${esc(fmtWa(c.phone))}</td><td class="hide-sm">${esc(c.email || "—")}</td><td class="hide-sm">${esc(INTEREST[c.interest] || "—")}</td><td class="hide-sm">${c.birth_month ? esc(MONTHS[c.birth_month]) : "—"}</td><td class="hide-sm">${c.coupon_code ? `${esc(c.coupon_code)}<br><span class="muted small">${c.coupon_used_at ? "usado" : "não usado"}</span>` : "—"}</td><td>${c.paid_orders ? `<b>${c.paid_orders}</b> · ${brl(c.spent)}` : '<span class="muted">—</span>'}</td><td>${c.consent ? '<span class="badge s-pago">Ativo</span>' : `<span class="badge s-cancelado">${c.unsubscribed_at ? "Cancelou" : "Sem aceite"}</span>`}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">Nenhum cadastro ainda. O formulário "Clube FINE" fica na página inicial da loja.</td></tr>'}</tbody></table>`;
   $("cF").onchange = (e) => { custFilter.filter = e.target.value; renderCustomers(); };
   $("cI").onchange = (e) => { custFilter.interest = e.target.value; renderCustomers(); };
   $("cQ").onchange = (e) => { custFilter.q = e.target.value; renderCustomers(); };
   $("cNew").onclick = () => openCustomer(null);
-  el.querySelectorAll("tbody tr[data-id]").forEach((tr) => tr.onclick = () => openCustomer(customers.find((c) => c.id === Number(tr.dataset.id))));
+  el.querySelectorAll("tbody tr[data-id]").forEach((tr) => tr.onclick = async () => openCustomer(await api("/customers/" + tr.dataset.id)));
 }
 
 function openCustomer(c) {
@@ -159,6 +162,14 @@ function openCustomer(c) {
   const phone = c?.phone ? fmtWa(c.phone) : "";
   openDrawer(c ? esc(c.name) : "Novo cadastro", `
     ${c ? `<p class="muted small">Cadastro em ${when(c.created_at)} · origem: ${esc(SOURCE[c.source] || c.source)}${c.consent ? ` · aceite em ${esc(c.consent_at)} (versão ${esc(c.consent_version)})` : c.unsubscribed_at ? ` · cancelou em ${esc(c.unsubscribed_at)}` : " · sem aceite para ofertas"}${c.orders ? ` · ${c.orders} pedido(s), último em ${esc(c.last_order_at)}` : ""}</p>` : ""}
+    ${c ? `<div class="cards" style="margin:4px 0 14px">
+      <div class="card"><span class="muted">Compras pagas</span><b>${c.paid_orders}</b><span class="muted small">${c.last_paid_at ? "última em " + when(c.last_paid_at) : "nenhuma ainda"}</span></div>
+      <div class="card"><span class="muted">Total gasto</span><b>${brl(c.spent)}</b><span class="muted small">${c.paid_orders ? "média " + brl(c.spent / c.paid_orders) : "&nbsp;"}</span></div>
+    </div>
+    ${c.coupon_code ? `<p>Voucher <b>${esc(c.coupon_code)}</b> · ${c.coupon_used_at ? `usado em ${when(c.coupon_used_at)}${c.coupon_order ? ` (pedido ${esc(c.coupon_order)})` : ""}` : "ainda não usado"}</p>` : ""}
+    <h3>Pedidos</h3>
+    ${(c.order_list || []).map((o) => `<div class="line"><span>${esc(o.public_id)} · ${when(o.created_at)} · ${o.channel === "online" ? "Site" : "WhatsApp"}${o.coupon ? ` · cupom −${brl(o.discount)}` : ""}</span><span>${brl(o.total)} ${badge(o.status)}</span></div>`).join("") || '<p class="muted small">Nenhum pedido ligado a este cadastro ainda. Pedidos pelo site e pelo WhatsApp (de quem resgatou o voucher) aparecem aqui.</p>'}
+    <h3 style="margin-top:20px">Dados</h3>` : ""}
     <label class="f" for="kN">Nome</label><input id="kN" value="${v("name")}" maxlength="80">
     <label class="f" for="kP">WhatsApp com DDD</label><input id="kP" type="tel" value="${esc(phone)}" maxlength="20">
     <label class="f" for="kE">E-mail</label><input id="kE" type="email" value="${v("email")}" maxlength="120">
@@ -288,6 +299,7 @@ async function renderSettings() {
     <div class="panel"><h3>Preços dos perfumes</h3><p class="muted small">Valem para todos os perfumes da loja.</p>${priceRow("pp", s.perfume_prices)}</div>
     <div class="panel"><h3>Preços dos kits (perfume + hidratante 250 g)</h3>${priceRow("kp", s.kit_prices)}</div>
     <div class="panel"><h3>Brinde</h3><label class="f" for="gift">Compras a partir de (R$) ganham 1 perfume de 15 ml</label><input id="gift" class="w" type="number" step="0.01" min="0" value="${s.gift_threshold}"></div>
+    <div class="panel"><h3>Voucher de boas-vindas</h3><p class="muted small">Desconto que o cliente ganha ao se cadastrar (pop-up da loja). Um código por cliente, válido para 1 compra. Use 0 para desligar.</p><label class="f" for="vPct">Desconto (%)</label><input id="vPct" class="w" type="number" step="1" min="0" max="50" value="${s.welcome_coupon_percent ?? 10}"></div>
     <div class="panel"><h3>Atendimento e entrega</h3>
       <label class="f" for="wa">WhatsApp da loja (com 55 e DDD)</label><input id="wa" class="w" value="${esc(s.whatsapp)}">
       <label class="f" for="cep">CEP de onde saem os envios</label><input id="cep" class="w" value="${esc(s.origin_cep)}">
@@ -310,7 +322,7 @@ async function renderSettings() {
     const profiles = {};
     document.querySelectorAll("[data-prof]").forEach((i) => profiles[i.dataset.prof] = i.value.split(/[\s,;]+/).filter(Boolean));
     try {
-      await api("/settings", { method: "PUT", body: { perfume_prices: table("pp"), kit_prices: table("kp"), gift_threshold: $("gift").value, whatsapp: $("wa").value, origin_cep: $("cep").value, pickup_enabled: $("pick").checked, pickup_text: $("pickT").value, profiles,
+      await api("/settings", { method: "PUT", body: { perfume_prices: table("pp"), kit_prices: table("kp"), gift_threshold: $("gift").value, welcome_coupon_percent: $("vPct").value, whatsapp: $("wa").value, origin_cep: $("cep").value, pickup_enabled: $("pick").checked, pickup_text: $("pickT").value, profiles,
         legal_name: $("lName").value, legal_doc: $("lDoc").value, legal_address: $("lAddr").value, contact_email: $("lMail").value } });
       toast("Configurações salvas"); $("sErr").textContent = "";
     } catch (e) { $("sErr").textContent = e.message; }

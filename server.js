@@ -67,14 +67,14 @@ setInterval(() => {
 }, 10 * 60e3).unref();
 
 // ---------- Loja (público) ----------
-const PUBLIC_SETTINGS = ["whatsapp", "perfume_prices", "kit_prices", "gift_threshold", "profiles", "pickup_enabled", "pickup_text", "legal_name", "legal_doc", "legal_address", "contact_email"];
+const PUBLIC_SETTINGS = ["welcome_coupon_percent", "whatsapp", "perfume_prices", "kit_prices", "gift_threshold", "profiles", "pickup_enabled", "pickup_text", "legal_name", "legal_doc", "legal_address", "contact_email"];
 
 app.get("/api/catalog", (_req, res) => {
   const s = settings();
   const products = db.prepare("SELECT * FROM products WHERE active = 1 ORDER BY sort, code").all().map(rowToProduct);
   res.setHeader("Cache-Control", "no-cache");
   res.json({
-    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: mp.enabled(), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN, leads_api: true, consent_text: customers.CONSENT_TEXT, consent_version: customers.CONSENT_VERSION },
+    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: mp.enabled(), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN, welcome_coupon_percent: couponPercent(), leads_api: true, consent_text: customers.CONSENT_TEXT, consent_version: customers.CONSENT_VERSION },
     products: products.map(({ active, sort, ...p }) => p),
   });
 });
@@ -88,8 +88,22 @@ function newPublicId() {
   return crypto.randomBytes(5).toString("hex").toUpperCase(); // ex.: 9F3A1C07B2
 }
 const insertOrder = db.prepare(`INSERT INTO orders
-  (public_id, channel, status, customer_name, email, phone, cep, address, shipping_name, shipping_price, subtotal, total, gift_code, items, notes)
-  VALUES (@public_id, @channel, @status, @customer_name, @email, @phone, @cep, @address, @shipping_name, @shipping_price, @subtotal, @total, @gift_code, @items, @notes)`);
+  (public_id, channel, status, customer_name, email, phone, cep, address, shipping_name, shipping_price, subtotal, total, gift_code, items, notes, customer_id, coupon, discount)
+  VALUES (@public_id, @channel, @status, @customer_name, @email, @phone, @cep, @address, @shipping_name, @shipping_price, @subtotal, @total, @gift_code, @items, @notes, @customer_id, @coupon, @discount)`);
+
+// Cupom de boas-vindas: o desconto é sempre calculado aqui, nunca vem do navegador.
+const couponPercent = () => {
+  const v = settings().welcome_coupon_percent;
+  const n = v === undefined ? 10 : Number(v); // padrão: 10% (lojas criadas antes desta opção)
+  return n > 0 && n <= 50 ? n : 0;
+};
+function couponDiscount(code, subtotal, { required = false } = {}) {
+  const pct = couponPercent();
+  const c = code ? customers.findCoupon(code) : null;
+  if (code && required && (!c || !c.usable || !pct)) throw new Error(!c || !pct ? "Cupom inválido" : "Esse cupom já foi usado");
+  if (!c) return { customer_id: null, coupon: null, discount: 0 };
+  return { customer_id: c.customer_id, coupon: c.code, discount: c.usable && pct ? round(subtotal * pct / 100) : 0 };
+}
 
 app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   if (!mp.enabled()) throw new Error("Pagamento online ainda não está disponível. Finalize pelo WhatsApp.");
@@ -110,16 +124,19 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   };
   if (address && (!address.street || !address.number || !address.city || !address.uf)) throw new Error("Preencha o endereço de entrega");
 
+  const cup = couponDiscount(b.coupon, subtotal, { required: !!b.coupon });
+  // Cliente entra no cadastro (a "conta" dele na loja); só recebe campanhas se marcou o aceite.
+  let customerId = cup.customer_id;
+  try { customerId = customers.upsert({ name, phone, email, city: address?.city }, { source: "checkout", consent: b.marketing === true, order: true }).id; }
+  catch (e) { console.error("cadastro no checkout:", e.message); }
   const order = {
     public_id: newPublicId(), channel: "online", status: "aguardando_pagamento",
     customer_name: name, email, phone, cep: String(b.cep || "").replace(/\D/g, "") || null,
     address: address && JSON.stringify(address), shipping_name: ship.name, shipping_price: ship.price,
-    subtotal, total: round(subtotal + ship.price), gift_code: gift, items: JSON.stringify(items), notes: clip(b.notes, 500) || null,
+    subtotal, total: round(subtotal - cup.discount + ship.price), gift_code: gift, items: JSON.stringify(items), notes: clip(b.notes, 500) || null,
+    customer_id: customerId, coupon: cup.discount ? cup.coupon : null, discount: cup.discount,
   };
   insertOrder.run(order);
-  // Cliente entra no cadastro; só recebe campanhas se marcou o aceite no checkout.
-  try { customers.upsert({ name, phone, email, city: address?.city }, { source: "checkout", consent: b.marketing === true, order: true }); }
-  catch (e) { console.error("cadastro no checkout:", e.message); }
   const pref = await mp.createPreference({ ...order, items }, baseUrl(req));
   db.prepare("UPDATE orders SET mp_preference = ? WHERE public_id = ?").run(pref.id, order.public_id);
   res.json({ url: pref.url, order: order.public_id, total: order.total });
@@ -129,9 +146,12 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
 app.post("/api/orders/whatsapp", throttle(20, 60 * 60e3), wrap(async (req, res) => {
   const { items, subtotal, gift } = priceCart(req.body?.items, req.body?.gift);
   const id = newPublicId();
+  // Cliente com cupom: o pedido fica ligado à conta dele (o desconto só vale se o cupom ainda não foi usado).
+  const cup = couponDiscount(req.body?.coupon, subtotal);
   insertOrder.run({
     public_id: id, channel: "whatsapp", status: "whatsapp", customer_name: null, email: null, phone: null, cep: null,
-    address: null, shipping_name: null, shipping_price: 0, subtotal, total: subtotal, gift_code: gift, items: JSON.stringify(items), notes: null,
+    address: null, shipping_name: null, shipping_price: 0, subtotal, total: round(subtotal - cup.discount), gift_code: gift, items: JSON.stringify(items), notes: null,
+    customer_id: cup.customer_id, coupon: cup.discount ? cup.coupon : null, discount: cup.discount,
   });
   res.json({ order: id });
 }));
@@ -141,8 +161,11 @@ app.post("/api/leads", throttle(8, 60 * 60e3), wrap(async (req, res) => {
   const b = req.body || {};
   if (b.website) return res.json({ ok: true }); // campo invisível: preenchido só por robôs
   if (b.consent !== true) throw new Error("Marque o aceite para receber as ofertas");
-  customers.upsert(b, { source: "cadastro", consent: true });
-  res.json({ ok: true });
+  const { id } = customers.upsert(b, { source: "cadastro", consent: true });
+  const pct = couponPercent();
+  if (!pct) return res.json({ ok: true });
+  const c = customers.ensureCoupon(id);
+  res.json({ ok: true, coupon: c.code, percent: pct, used: c.used });
 }));
 
 app.get("/api/orders/:pid", (req, res) => {
@@ -154,6 +177,12 @@ app.get("/api/orders/:pid", (req, res) => {
 // Mapeia o status do pagamento no Mercado Pago para o status do pedido.
 const MP_STATUS = { approved: "pago", authorized: "pago", rejected: "cancelado", cancelled: "cancelado", refunded: "reembolsado", charged_back: "reembolsado" };
 
+// Cupom conta como usado quando o pedido é pago; volta a valer se o pedido for cancelado.
+function syncCoupon(order, status) {
+  if (!order.coupon) return;
+  if (["pago", "verificar_valor", "enviado", "entregue"].includes(status)) customers.markCouponUsed(order.coupon, order.public_id);
+  if (["cancelado", "reembolsado"].includes(status)) customers.releaseCoupon(order.coupon, order.public_id);
+}
 async function applyPayment(paymentId) {
   const pay = await mp.getPayment(paymentId);
   const order = db.prepare("SELECT * FROM orders WHERE public_id = ?").get(String(pay.external_reference || ""));
@@ -169,6 +198,7 @@ async function applyPayment(paymentId) {
   if (order.status === "pago" && status === "cancelado") status = order.status;
   db.prepare("UPDATE orders SET status = ?, mp_payment_id = ?, mp_status = ?, updated_at = datetime('now') WHERE id = ?")
     .run(status, String(pay.id), pay.status, order.id);
+  syncCoupon(order, status);
   // Avisa por e-mail só na primeira vez que o pedido vira "pago".
   if (status === "pago" && order.status !== "pago") notify.orderPaid({ ...order, status }, (process.env.PUBLIC_URL || "").replace(/\/$/, ""));
   return { order: order.public_id, status };
@@ -242,6 +272,7 @@ admin.patch("/orders/:id", (req, res) => {
   if (!ORDER_STATUSES.includes(status)) return res.status(400).json({ error: "Status inválido" });
   const notes = req.body?.notes !== undefined ? clip(req.body.notes, 2000) : o.notes;
   db.prepare("UPDATE orders SET status = ?, notes = ?, updated_at = datetime('now') WHERE id = ?").run(status, notes, o.id);
+  syncCoupon(o, status);
   res.json(parseOrder(db.prepare("SELECT * FROM orders WHERE id = ?").get(o.id)));
 });
 
@@ -314,6 +345,7 @@ const EDITABLE_SETTINGS = {
   gift_threshold: (v) => { const n = Number(v); if (!(n >= 0)) throw new Error("Valor do brinde inválido"); return round(n); },
   origin_cep: (v) => { const d = String(v).replace(/\D/g, ""); if (d.length !== 8) throw new Error("CEP de origem inválido"); return d; },
   pickup_enabled: (v) => !!v,
+  welcome_coupon_percent: (v) => { const n = Number(v); if (!(n >= 0 && n <= 50)) throw new Error("Cupom de boas-vindas: use de 0 a 50%"); return round(n); },
   pickup_text: (v) => clip(v, 120),
   legal_name: (v) => clip(v, 120),
   legal_doc: (v) => {
@@ -356,6 +388,11 @@ admin.get("/customers.csv", (req, res) => {
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="clientes-fineimports-${new Date().toISOString().slice(0, 10)}.csv"`);
   res.send(customers.csv(rows));
+});
+admin.get("/customers/:id", (req, res) => {
+  const c = customers.get(req.params.id);
+  if (!c) return res.status(404).json({ error: "Cliente não encontrado" });
+  res.json(c);
 });
 admin.post("/customers", wrap(async (req, res) => {
   // Cadastro feito pela loja (ex.: cliente do balcão). O aceite precisa ter sido dado pela pessoa.
