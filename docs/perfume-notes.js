@@ -1,0 +1,73 @@
+// Notas olfativas. Edite uma linha por perfume: CÓDIGO|família|topo|coração|fundo|ideal para
+(function (root) {
+  "use strict";
+  var DATA = [
+    "F21|Floral amadeirado|Bergamota e flor de laranjeira|Jasmim, rosa e lírio-do-vale|Sândalo, almíscar e âmbar|Dia e trabalho",
+    "F22|Oriental|Bergamota, algodão-doce e frutas vermelhas|Mel, jasmim e flor de laranjeira|Patchouli, chocolate, baunilha e caramelo|Noite e clima frio",
+    "F29|Oriental fresco|Mandarina e bergamota|Jasmim e gardênia|Baunilha, sândalo e almíscar|Noite e encontros",
+    "F34|Floral oriental|Frutas e bergamota|Rosa, jasmim e ylang-ylang|Baunilha, sândalo e âmbar|Dia a dia",
+    "F35|Floral|Pera, melão, bergamota e magnólia|Jasmim, rosa, tuberosa e lírio-do-vale|Almíscar, baunilha e cedro|Dia e ocasiões especiais",
+    "F36|Floral frutal|Lichia, kiwi e marmelo|Jasmim, orquídea e cupcake|Almíscar e madeiras claras|Dia e passeios",
+    "F39|Floral frutal|Frutas vermelhas e bergamota|Rosa e jasmim|Baunilha e almíscar|Noite e encontros",
+    "F42|Oriental fresco|Laranja, bergamota e toranja|Rosa, jasmim e mimosa|Patchouli, vetiver, baunilha e almíscar|Dia e trabalho",
+    "F44|Floral oriental|Groselha-preta e pera|Íris, jasmim e flor de laranjeira|Patchouli, baunilha, praliné e fava-tonka|Noite e ocasiões especiais",
+    "F49|Floral oriental|Amêndoa, café e bergamota|Jasmim sambac, tuberosa e flor de laranjeira|Fava-tonka, cacau, baunilha e sândalo|Noite e clima frio",
+    "F50|Floral|Cassis|Rosa e frésia|Baunilha, patchouli e madeiras ambaradas|Dia e noite",
+    "F53|Floral chipre|Laranja-sanguínea e mandarina|Mel, gardênia e jasmim|Patchouli, caramelo e cera de abelha|Noite e encontros",
+    "F54|Floral|Peônia, lichia e frésia|Rosa, lírio-do-vale e magnólia|Cedro, âmbar e almíscar|Dia e trabalho",
+    "F56|Floral chipre|Pera, bergamota e pimenta-rosa|Rosa e jasmim|Baunilha, almíscar e cedro|Dia e trabalho",
+    "F57|Floral frutal|Frutas vermelhas|Tuberosa e rosa|Baunilha, cacau e fava-tonka|Noite",
+    "F60|Frutal|Bergamota e frutas|Rosa e flores brancas|Baunilha e madeiras suaves|Dia a dia",
+    "F61|Frutal chipre|Pera|Frésia e rosa|Patchouli e âmbar|Dia e calor",
+    "F62|Floral amadeirado|Hortelã e limão|Jasmim e peônia|Cedro e almíscar|Dia e verão",
+    "F63|Floral oriental|Lichia, framboesa e pera|Rosa e jasmim|Baunilha, caramelo e patchouli|Noite e clima frio",
+    "F64|Floral amadeirado|Champanhe rosé e pimenta-rosa|Rosa e flores brancas|Almíscar e madeiras|Festas e noite",
+    "F66|Floral frutal|Limão-siciliano, maçã e campânula|Jasmim, bambu e rosa-branca|Cedro, almíscar e âmbar|Dia, calor e praia",
+    "F69|Aromático especiado floral|Mandarina e lavanda|Flor de laranjeira e jasmim|Baunilha, almíscar e cedro|Dia e noite",
+    "F72|Amadeirado almiscarado|Manga e bergamota|Jasmim|Baunilha, sândalo e almíscar|Noite e festas",
+    "F73|Ambarado floral|Framboesa e bergamota|Rosa|Baunilha, madeiras e âmbar|Noite",
+    "F74|Floral oriental|Jasmim e açafrão|Madeira ambarada e ambargris|Cedro e resina|Noite e ocasiões especiais",
+    "F75|Floral chipre|Rosa-turca e pimenta-rosa|Rosa e patchouli|Âmbar e almíscar|Noite",
+    "F78|Oriental floral|Neroli, bergamota e pera|Jasmim|Âmbar, almíscar e baunilha|Dia e noite",
+    "F79|Âmbar floral frutal|Pitaya exótica|Peônia-cereja e plumeria vermelha|Baunilha solar|Dia, passeios e noite",
+    "F81|Floral frutada|Ruibarbo, lichia e bergamota|Rosa-turca e peônia|Cashmeran, almíscar e baunilha|Dia e noite",
+    "F82|Floral frutado gourmand|Caramelo e leite|Baunilha e açúcar|Sândalo e almíscar|Noite e clima frio",
+    "F83|Ambarado amadeirado|Especiarias suaves|Âmbar e flores|Madeiras, âmbar e almíscar|Noite e clima frio",
+    "F85|Chipre floral|Pimenta-rosa|Jasmim e íris|Patchouli, almíscar-branco e baunilha|Dia e trabalho",
+    "F87|Âmbar floral|Néroli, bergamota e yuzu|Flor de laranjeira e jasmim-sambac|Baunilha, fava-tonka e âmbar|Noite e encontros",
+    "M01|Amadeirado oriental|Bergamota e limão|Notas florais e especiarias|Âmbar, madeiras e almíscar|Dia e trabalho",
+    "M02|Cítrico amadeirado aromático|Bergamota e toranja|Lavanda e alecrim|Madeiras e almíscar|Dia e trabalho",
+    "M03|Amadeirado transparente|Bergamota e especiarias suaves|Madeiras claras|Almíscar e sândalo|Dia e trabalho",
+    "M05|Aromático fresco|Melão, pepino e mandarina|Manjericão e gerânio|Almíscar e madeiras|Dia e verão",
+    "M06|Amadeirado fresco|Limão e gengibre|Hortelã|Fava-tonka, guaiaco e almíscar|Festas e noite",
+    "M08|Fresco oriental sensual|Mandarina e pimenta|Especiarias|Baunilha, fava-tonka e madeiras|Noite e encontros",
+    "M09|Oriental fresco|Toranja, hortelã e tangerina|Canela, rosa e especiarias|Couro, âmbar e patchouli|Noite e festas",
+    "M13|Fougère oriental|Hortelã, lavanda e bergamota|Flor de laranjeira e canela|Baunilha, fava-tonka e sândalo|Noite e encontros",
+    "M17|Fresco frutal|Cítricos e frutas|Especiarias|Madeiras e almíscar|Dia a dia",
+    "M19|Frutal oriental especiado|Frutas e especiarias|Especiarias quentes|Âmbar, madeiras e almíscar|Dia e noite",
+    "M43|Amadeirado fresco|Toranja, notas marinhas e tangerina|Louro e jasmim|Musgo-de-carvalho, guaiaco e âmbar-cinza|Dia e balada",
+    "M48|Amadeirado especiado|Laranja e notas marinhas|Neroli, pimenta e cedro|Fava-tonka, baunilha e almíscar-branco|Dia, academia e calor",
+    "M51|Fougère oriental|Bergamota-da-calábria e pimenta|Pimenta-de-sichuan, lavanda e gerânio|Ambroxan, cedro e labdanum|Dia e noite",
+    "M52|Amadeirado oriental|Cítricos e especiarias|Especiarias|Madeiras, âmbar e almíscar|Dia e trabalho",
+    "M55|Amadeirado fresco aquático|Toranja, mandarina e notas marinhas|Folha de violeta e jasmim|Almíscar e madeiras|Dia e verão",
+    "M58|Frutal|Abacaxi, bergamota, maçã e groselha-preta|Bétula, jasmim e patchouli|Almíscar, musgo-de-carvalho e baunilha|Dia, trabalho e noite",
+    "M59|Amadeirado fresco aquático|Yuzu, limão e notas marinhas|Noz-moscada e gengibre|Sândalo e cedro|Dia e verão",
+    "M65|Aromático fougère|Absinto e anis|Lavanda e especiarias|Baunilha-preta e madeiras|Noite e balada",
+    "M67|Aromático fougère|Coentro e sálvia-esclareia|Cravo e jasmim|Âmbar, couro e musgo|Noite e clima frio",
+    "M68|Aromático|Limão e lavanda|Notas aromáticas|Baunilha e madeiras|Dia e noite",
+    "M70|Amadeirado especiado|Bergamota e especiarias|Especiarias quentes|Madeiras e âmbar|Noite e clima frio",
+    "M71|Ambarado fougère|Cítricos e especiarias|Especiarias|Âmbar, madeiras e almíscar|Noite",
+    "M76|Couro floral|Cardamomo|Couro e jasmim|Âmbar, musgo e patchouli|Noite e clima frio",
+    "M77|Aromático|Toranja, canela e cardamomo|Lavanda|Alcaçuz, sândalo, âmbar e vetiver|Noite e clima frio",
+    "M80|Aromático aquático|Notas marinhas, bergamota e mandarina-verde|Alecrim e lavanda|Patchouli e âmbar-cinza|Dia e verão",
+    "M84|Amadeirado|Toranja, limão e hortelã|Gengibre, noz-moscada e jasmim|Incenso, cedro e sândalo|Dia e noite",
+    "M86|Cítrico aromático|Cidra, bergamota-da-calábria e laranja-siciliana|Néroli, gengibre e canela|Chá-preto, ambroxan, guaiaco e olíbano|Dia e verão",
+    "M88|Amadeirado aromático|Notas verdes, limão e gengibre|Vetiver, cipreste e coentro|Almíscar-branco, guaiaco e cedro|Dia e trabalho"
+  ];
+  var notes = {};
+  DATA.forEach(function (line) {
+    var p = line.split("|");
+    notes[p[0]] = { family: p[1], top: p[2], heart: p[3], base: p[4], ideal: p[5] };
+  });
+  root.PerfumeNotes = { get: function (code) { return notes[code] || null; } };
+})(globalThis);

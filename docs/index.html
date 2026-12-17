@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="google" content="notranslate">
+<title>FINE Imports</title>
+<meta name="claude:search" content="Loja online FINE Imports, de perfumes importados, hidratantes, kits e gloss. O cliente navega pelo catálogo com busca e filtros, vê as notas olfativas, monta a sacola com brinde e envia o pedido pelo WhatsApp. Visual escuro azul-marinho com dourado, estilo perfumaria de luxo.">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@400;500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0F2D55;--gold:#C9A961;--ink:#0B1A33;--mute:#6B7587;--tile:#EDEFF2;--line:#E1E4EA;
+box-sizing:border-box}
+*{box-sizing:border-box}html{color-scheme:light;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:#fff;color:var(--ink);font:300 13px/1.5 Inter,Helvetica,Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+button{font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.bar{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 16px) 20px 16px;color:#fff}
+.bar .r{display:flex;gap:22px;align-items:center}
+.bar svg{display:block}
+.hero{position:relative;min-height:100svh;background:linear-gradient(175deg,#0B1530 0%,#081026 46%,#03060F 100%);color:#fff;overflow:hidden;display:flex;flex-direction:column;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 26px)}
+.hero:before{content:"";position:absolute;left:50%;top:58%;width:min(110svw,820px);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;z-index:1;background:radial-gradient(circle,rgba(201,169,97,.30) 0,rgba(201,169,97,.11) 40%,transparent 70%)}
+.wm{position:relative;z-index:2;font:400 clamp(110px,34vw,330px)/.9 "Bodoni Moda",Didot,Georgia,serif;letter-spacing:.02em;margin:18vh 0 0;text-align:center;text-transform:none}
+.tag{position:relative;z-index:2;text-align:center;font-size:12px;letter-spacing:.3em;margin-top:14px;opacity:.9}
+.cta{position:relative;z-index:3;margin-top:auto;padding:0 20px;display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.cta a,.cta button{border:1px solid #fff;padding:14px 22px;font-weight:500;letter-spacing:.14em;font-size:12px;background:rgba(255,255,255,.04);color:#fff}
+.cta .g{background:var(--gold);border-color:var(--gold);color:#0B1A33}
+.info{max-width:1000px;margin:0 auto;padding:60px 20px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:36px}
+.info h3{font-weight:500;font-size:12px;letter-spacing:.18em;margin:0 0 10px;border-top:1px solid var(--ink);padding-top:12px}
+.info p{margin:0;color:var(--mute);text-transform:none;letter-spacing:.01em;font-size:14px}
+.sz{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);color:var(--ink)}
+footer{max-width:1000px;margin:0 auto;padding:40px 20px calc(env(safe-area-inset-bottom,0px) + 40px);color:var(--mute);font-size:11px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+/* paineis */
+dialog{border:0;padding:0;background:#fff;color:var(--ink);max-width:none;max-height:none}
+dialog::backdrop{background:rgba(11,26,51,.45)}
+.full{width:100vw;height:100dvh}
+.ph{position:sticky;top:0;z-index:4;background:#fff;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 14px) 20px 14px}
+.tabs{display:flex;gap:22px;font:500 15px "Bodoni Moda",Georgia,serif;letter-spacing:.06em}
+.tabs button{padding-bottom:6px;color:var(--mute)}
+.tabs button[aria-pressed="true"]{color:var(--ink);border-bottom:1px solid var(--ink)}
+.sub{display:flex;gap:14px;align-items:center;padding:0 20px 14px;border-bottom:1px solid var(--line);position:sticky;top:calc(env(safe-area-inset-top,0px) + 52px);background:#fff;z-index:3}
+.sub b{font-weight:600;letter-spacing:.14em}
+input{flex:1;border:0;border-bottom:1px solid var(--line);padding:8px 0;font:300 13px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;background:none;color:var(--ink);border-radius:0}
+input::placeholder{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 2px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 30px)}
+@media(min-width:760px){.grid{grid-template-columns:repeat(4,1fr)}}
+.it{text-align:left;display:block;width:100%}
+.sq{position:relative;aspect-ratio:4/5;background:var(--tile);display:grid;place-items:center}
+.sq svg{width:34%;height:auto;color:var(--navy)}
+.sq i{position:absolute;left:12px;top:12px;font-style:normal;font-size:11px;font-weight:600;letter-spacing:.14em}
+.sq u{position:absolute;right:12px;top:10px;text-decoration:none;font-size:18px;font-weight:300}
+.cap{padding:10px 12px 22px;font-size:12px;line-height:1.5}
+.cap b{display:block;font-weight:400}.cap span{color:var(--mute)}
+.empty{grid-column:1/-1;padding:40px 20px;color:var(--mute)}
+.det{width:min(520px,100vw);height:100dvh;margin-left:auto;margin-right:0;overflow:auto}
+.det .sq{aspect-ratio:1/1}.det .sq svg{width:26%}
+.db{padding:22px 20px calc(env(safe-area-inset-bottom,0px) + 30px)}
+.db h3{font:400 28px/1.15 "Bodoni Moda",Georgia,serif;margin:6px 0 4px;text-transform:none;letter-spacing:.01em}
+.db .fam{color:var(--mute);font-size:11px;letter-spacing:.14em}
+.db p{text-transform:none;letter-spacing:.01em;font-size:14px;margin:14px 0;line-height:1.6}
+.db .l{font-weight:600;font-size:11px;letter-spacing:.18em;margin:26px 0 6px}
+.ord{display:flex;justify-content:space-between;align-items:center;padding:15px 0;border-bottom:1px solid var(--line);font-weight:500;letter-spacing:.1em}
+.ord:hover{color:var(--gold)}
+.ord small{color:var(--mute);font-weight:400;letter-spacing:.06em;margin-left:10px}
+.x{font-size:26px;line-height:1;font-weight:200}
+.menu a,.menu button.mi{display:block;font:400 28px/1.2 "Bodoni Moda",Georgia,serif;text-transform:none;letter-spacing:0;padding:10px 0;text-align:left}
+.menu .sec{font-size:11px;font-weight:600;letter-spacing:.2em;color:var(--mute);margin:34px 0 8px;border-top:1px solid var(--line);padding-top:12px}
+.menu a.w{font:400 15px Inter,sans-serif;letter-spacing:.04em;text-transform:none;border-bottom:1px solid var(--line);padding:13px 0}
+.mb{padding:10px 20px calc(env(safe-area-inset-bottom,0px) + 40px)}
+@media(prefers-reduced-motion:no-preference){.hero .wm{animation:in 1.4s ease .1s both}.hero .tag{animation:in 1.3s ease 1.3s both}.hero .cta{animation:in 1.2s ease 2.2s both}.hero.hasf .hf{animation:in 1.4s ease .6s both}@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}}
+#cat.m,#det.m{--bg:#0F1626;--tile:#18233F;--ink:#F1F3F8;--mute:#9AA6C2;--line:#25335A;--acc:#D6B56C}
+#cat.f,#det.f{--bg:#F8EEF1;--tile:#FFFFFF;--ink:#3A1626;--mute:#8A6A76;--line:#EBD6DD;--acc:#8A2C4F}
+#cat,#det{background:var(--bg);color:var(--ink)}
+#cat .ph,#cat .sub,#det .ph{background:var(--bg)}
+#cat .sub b{color:var(--acc)}
+.tabs button[aria-pressed="true"]{border-bottom-color:var(--acc)}
+.sq i{color:var(--acc)}
+.sq img{width:54%;aspect-ratio:1;object-fit:contain;background:none;display:block;filter:drop-shadow(0 8px 10px rgba(0,0,0,.4))}
+.det .sq{background:var(--tile);aspect-ratio:1/1}.det .sq img{width:min(230px,50%)}
+.ord:hover{color:var(--acc)}
+#det .db .l{color:var(--acc)}
+#cat input{color:var(--ink)}
+#cat.m .sq,#det.m .sq{background:radial-gradient(circle at 50% 42%,#2A3C6E 0,#18233F 72%)}
+#cat.f .sq,#det.f .sq{background:radial-gradient(circle at 50% 42%,#FFFFFF 0,#F4E2E8 100%)}
+#cat.f .sq img,#det.f .sq img{filter:drop-shadow(0 8px 10px rgba(138,44,79,.28))}
+.btn2{display:block;width:100%;text-align:center;border:1px solid var(--ink);padding:14px;font:500 12px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;margin-top:12px;color:var(--ink);background:none}
+.btn2.g{background:var(--navy);border-color:var(--navy);color:#fff}
+.pcard{border:1px solid var(--line);padding:18px;margin:0 0 16px}
+.l2{font-weight:600;font-size:11px;letter-spacing:.18em;color:var(--gold)}
+#pay p{text-transform:none;letter-spacing:.01em;font-size:14px;margin:10px 0}
+.key{font:500 13px ui-monospace,Menlo,monospace;letter-spacing:0;text-transform:none;word-break:break-all;background:var(--tile);padding:12px;margin:10px 0}
+.pr{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.pr.h{color:var(--mute);font-size:11px;letter-spacing:.14em}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 8px}
+.chp{border:1px solid var(--line);padding:9px 12px;font:500 11px Inter,sans-serif;letter-spacing:.08em;color:var(--ink)}
+.chp[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+#pay .obs{color:var(--mute);font-size:12px;line-height:1.55;margin:14px 0 4px}
+#pay{max-width:none}
+.fl{display:block;margin:14px 0 5px;font-size:11px;letter-spacing:.12em;color:var(--mute)}
+#bag input,#bag textarea{width:100%;border:1px solid var(--line);padding:12px;font:400 14px Inter,sans-serif;text-transform:none;letter-spacing:0;background:#fff;color:var(--ink);border-radius:0}
+#bag p.obs{color:var(--mute);font-size:12px;line-height:1.55;margin:12px 0}
+.bi{display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);font-size:13px}
+.qt{display:flex;align-items:center;gap:12px}.qt button{width:28px;height:28px;border:1px solid var(--line);font-size:16px}
+.lp{font-weight:500;min-width:74px;text-align:right}
+.bc{position:absolute;right:-9px;top:-7px;font-size:10px;font-weight:600;background:var(--gold);color:#0B1A33;border-radius:99px;min-width:16px;height:16px;line-height:16px;text-align:center;display:none}.bc.on{display:block}
+.menu .mr{display:grid;grid-template-columns:136px 1fr;gap:8px;padding:30px 0;border-top:1px solid var(--line)}
+.menu .mr:first-child{border-top:0;padding-top:14px}
+.menu .mn{font:400 11px/1.9 Inter,sans-serif;letter-spacing:.14em;color:var(--ink)}
+.menu .mn i{font-style:normal;border-left:1px solid var(--ink);border-right:1px solid var(--ink);padding:0 6px;margin-right:8px}
+.menu .mi,.menu a.w{display:block;width:100%;font:300 13px/1.35 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:9px 0;border:0;text-align:left;color:var(--ink)}
+.menu .mi:hover,.menu a.w:hover{color:var(--gold)}
+.menu .mn{font-weight:700}
+.menu .mn i{font-weight:400}
+.menu .mi,.menu a.w{font-family:Inter,sans-serif;font-weight:300}
+.tabs{font:400 13px Inter,sans-serif;letter-spacing:.16em}
+.db h3{font:400 19px/1.35 Inter,sans-serif;text-transform:uppercase;letter-spacing:.08em;margin:8px 0 6px}
+dialog:focus{outline:none}
+.it{display:flex;flex-direction:column;align-items:stretch;height:100%}
+.cap{display:block;padding:12px 16px 24px;font-size:10.5px;letter-spacing:.06em;line-height:1.45}
+.cap b{font-size:10.5px}
+.cap span{font-size:10px}
+.sq i{font-size:17px;left:14px;top:12px;letter-spacing:.08em}
+.sq u{right:14px}
+.sub b{font-size:10px;letter-spacing:.12em;white-space:nowrap}
+
+.tabs{gap:14px;font-size:10.5px;letter-spacing:.1em;overflow-x:auto;white-space:nowrap;max-width:calc(100vw - 70px);scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+#cat.h,#det.h{--bg:#F6F1E8;--tile:#EFEAE1;--ink:#1B2A44;--mute:#7C7466;--line:#E4DACB;--acc:#9A7B2F}
+#cat.k,#det.k{--bg:#0B1A33;--tile:#14305A;--ink:#F1F3F8;--mute:#9AA6C2;--line:#25335A;--acc:#D6B56C}
+#cat.h .sq,#det.h .sq,#cat.k .sq,#det.k .sq{background:var(--tile)}
+.sq.b{display:block;overflow:hidden}
+.sq.b img,.det .sq.b img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;aspect-ratio:auto;filter:none;background:none}
+.det .sq.b{aspect-ratio:1/1}
+.sq.b i,.sq.b u{z-index:1}
+#det.k .chp[aria-pressed="true"],#det.k .btn2.g{background:var(--acc);border-color:var(--acc);color:#0B1A33}
+#det.k .btn2{border-color:var(--ink)}
+.rec{border:1px solid var(--line);padding:16px;margin:22px 0 0;font-size:13px;line-height:1.55;letter-spacing:.02em;text-transform:none}
+.rec b{display:block;font-weight:600;letter-spacing:.16em;font-size:11px;color:var(--acc);text-transform:uppercase;margin-bottom:6px}
+.ord s{color:var(--mute);font-weight:400;margin-right:8px}
+.vlab{font-size:12px;letter-spacing:.04em;text-transform:none;color:var(--mute);margin:2px 0 4px}
+
+#cat.gl,#det.gl{--bg:#0B1A33;--tile:#14305A;--ink:#F1F3F8;--mute:#9AA6C2;--line:#25335A;--acc:#D6B56C}
+#cat.gl .sq,#det.gl .sq{background:radial-gradient(circle at 50% 42%,#1F4377 0,#14305A 75%)}
+#cat .sq.b.lp img,#det .sq.b.lp img{position:absolute;inset:0;margin:auto;width:auto;height:82%;max-width:86%;object-fit:contain;border-radius:6px;filter:drop-shadow(0 8px 10px rgba(0,0,0,.4))}
+#cat .sq.b.lp img.tint,#det .sq.b.lp img.tint{border-radius:0;height:80%}
+#det.gl .chp[aria-pressed="true"],#det.gl .btn2.g{background:var(--acc);border-color:var(--acc);color:#0B1A33}
+#det.gl .btn2{border-color:var(--ink)}
+/* Catalog controls and editable bag reuse the existing palette. */
+.catalog-filters{padding:0 20px 14px;margin:0;border-bottom:1px solid var(--line)}
+.catalog-filters[hidden]{display:none}
+.catalog-filters .chp{min-height:44px;letter-spacing:0;border-radius:0}
+#cat .catalog-filters .chp[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#cat .sub{flex-wrap:wrap;gap:6px 14px}#cat .sub input{min-width:160px;width:100%;letter-spacing:0}
+#bag .bi{grid-template-columns:minmax(0,1fr) auto;gap:10px;letter-spacing:0}
+#bag .bi b{overflow-wrap:anywhere}#bag .bi .lp{grid-column:2;grid-row:1;text-align:right}
+#bag .bi .qt{grid-column:1/-1;flex-wrap:wrap}#bag .qt button{width:44px;height:44px}
+#bag .qt input{flex:none;width:64px;height:44px;padding:8px;text-align:center}
+#bag select{display:block;max-width:100%;min-height:44px;margin-top:8px;padding:8px;border:1px solid var(--line);background:var(--tile);color:var(--ink);font:inherit;letter-spacing:0}
+#bag .bi .obs{display:block;margin-top:4px}
+#bag .old-price{display:block;color:var(--mute);font-weight:400;font-size:12px}
+.sale-price s{color:var(--mute);margin-right:8px;font-size:.9em}.sale-price{display:inline-block;letter-spacing:0}
+.gift-reward{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:20px 0 14px;padding:24px;background:var(--gold);color:var(--ink);letter-spacing:0;min-height:160px}.gift-reward .seal{display:inline-block;border:1px solid currentColor;padding:4px 10px;font-size:10px;font-weight:600}.gift-reward h3{font-size:18px;line-height:1.3;margin:12px 0 8px}.gift-reward p{margin:0;text-transform:none;font-size:15px}.gift-reward img{height:120px;width:80px;object-fit:contain;flex:none}.gift-reward select{display:block;width:100%;margin-top:12px;padding:10px 12px;min-height:44px;border:1px solid currentColor;border-radius:0;background:transparent;color:inherit;font:inherit;font-size:14px;letter-spacing:0;text-transform:none}.gift-reward select option{color:#000}.gift-progress{margin:20px 0 14px;letter-spacing:0;text-transform:none;color:var(--mute)}.gift-progress p{margin:0 0 8px}.gift-progress progress{display:block;width:100%;height:5px;accent-color:var(--gold);border:0;background:var(--line)}.gift-progress progress::-webkit-progress-bar{background:var(--line)}.gift-progress progress::-webkit-progress-value{background:var(--gold)}
+.campaign-note,.gift-note{color:var(--acc,var(--navy));text-transform:none;letter-spacing:0}
+.empty{text-transform:none;letter-spacing:0}
+.wmc{position:relative;z-index:2;display:flex;flex-direction:column}
+.hf{position:relative;z-index:3;flex:1 1 auto;min-height:0;display:none;align-items:flex-end;justify-content:center;margin-top:2svh;pointer-events:none}
+.hero.hasf .hf{display:flex}
+.hero.hasf{height:100svh}
+.hero.hasf .wm{margin-top:8svh;font-size:clamp(80px,24vw,250px)}
+.hf img{position:relative;z-index:1;height:100%;max-height:55svh;width:auto;display:block;object-fit:contain;filter:drop-shadow(0 18px 24px rgba(0,0,0,.45))}
+.hf:before{content:"";position:absolute;left:50%;top:45%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(214,181,108,.42) 0,rgba(214,181,108,.12) 40%,transparent 68%);z-index:0}
+.hf:after{content:"";position:absolute;left:50%;bottom:-14px;width:85%;height:26px;transform:translateX(-50%);background:radial-gradient(ellipse,rgba(0,0,0,.55) 0,transparent 70%);z-index:0}
+@media(min-width:760px){
+.hero.hasf{flex-direction:row;flex-wrap:wrap;align-items:center;padding:0 4vw calc(env(safe-area-inset-bottom,0px) + 26px)}
+.hero.hasf .wmc{flex:1 1 52%}
+.hero.hasf .wm{margin-top:0;font-size:clamp(90px,18vw,250px);text-align:left}
+.hero.hasf .tag{text-align:left;margin-top:10px}
+.hero.hasf .hf{flex:0 0 auto;margin-top:0}
+.hero.hasf .hf img{height:70svh;max-height:70svh}
+.hero.hasf .cta{flex:1 1 100%}
+.hero.hasf:before{left:86%;top:50%}
+}
+.sq img.pf,.det .sq img.pf{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom;aspect-ratio:auto;filter:none;background:none;opacity:0}
+#cat.f .sq img.pf,#det.f .sq img.pf{filter:none}
+#cat .sq.ph,#det .sq.ph{background:none}.sq.ph img.pf{opacity:1}.sq.ph img:not(.pf){visibility:hidden}.sq.ph i,.sq.ph u{z-index:1}
+.notes{margin:22px 0 4px;border-top:1px solid var(--line);padding-top:14px}
+.notes .nr{display:grid;grid-template-columns:92px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.notes .nr b{font-size:11px;letter-spacing:.14em;color:var(--acc);font-weight:600}
+.notes small{display:block;margin-top:10px;font-size:10.5px;color:var(--mute);line-height:1.4}
+#legalFoot{text-transform:none;letter-spacing:.02em}
+footer .legal{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap}footer .legal a{text-decoration:underline;text-underline-offset:3px}
+.co .obs a{text-decoration:underline}
+/* checkout e status do pedido */
+.co{text-transform:none;letter-spacing:0}
+.co h4{font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;margin:26px 0 4px;color:var(--gold)}
+.co .row{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.co .row3{display:grid;grid-template-columns:2fr 1fr;gap:0 12px}
+.ship{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);padding:14px;margin:8px 0;cursor:pointer;font-size:14px}
+#bag .ship input{flex:none;width:18px;height:18px;padding:0;border:0;margin:2px 0 0;accent-color:var(--navy)}
+.ship b{font-weight:500;display:block}.ship small{color:var(--mute)}
+.ship .sp{margin-left:auto;font-weight:500;white-space:nowrap}
+.err{color:#A3263B;font-size:13px;margin:12px 0;text-transform:none;letter-spacing:0}
+.btn2[disabled]{opacity:.55;cursor:wait}
+.or{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:11px;margin:16px 0 4px}.or:before,.or:after{content:"";flex:1;border-top:1px solid var(--line)}
+.stbox{text-transform:none;letter-spacing:0;font-size:15px;line-height:1.6}
+.stbox .big{font:400 26px/1.25 "Bodoni Moda",Georgia,serif;margin:10px 0 14px}
+.stbox .code{font:500 13px ui-monospace,Menlo,monospace;background:var(--tile);padding:10px 12px;display:inline-block;margin:6px 0}
+</style>
+</head>
+<body>
+<header class="bar">
+ <button id="mb" aria-label="Menu"><svg width="30" height="12" viewBox="0 0 30 12"><path d="M0 1h30M0 11h30" stroke="currentColor" stroke-width="1.4"/></svg></button>
+ <div class="r">
+  <button id="sb" aria-label="Buscar perfume"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="9.5" cy="9.5" r="7"/><path d="M15 15l6 6"/></svg></button>
+  <button id="bg" aria-label="Sacola" data-bag style="position:relative"><svg width="22" height="24" viewBox="0 0 22 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 7h16l1 15H2zM7 7a4 4 0 0 1 8 0"/></svg><span class="bn bc">0</span></button>
+  <a id="wa1" href="#" target="_blank" rel="noopener" aria-label="WhatsApp"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 21l1.6-4.6A9 9 0 1 1 8 19.6z"/></svg></a>
+ </div>
+</header>
+
+<section class="hero">
+ <div class="wmc">
+   <h1 class="wm notranslate" translate="no">FINE</h1>
+   <div class="tag notranslate" translate="no">IMPORTS · EAU DE PARFUM</div>
+ </div>
+  <div class="cta">
+  <button id="ro" class="g">Referências olfativas</button>
+  <button id="rk">Kits com hidratante</button>
+  <a id="wa2" href="#" target="_blank" rel="noopener">Falar no WhatsApp</a>
+ </div>
+</section>
+
+<section class="info">
+ <div><h3>Frascos</h3>
+  <div class="sz"><span>15 ML</span><span data-pp="15 ML"></span></div>
+  <div class="sz"><span>50 ML</span><span data-pp="50 ML"></span></div>
+  <div class="sz"><span>100 ML</span><span data-pp="100 ML"></span></div></div>
+ <div><h3>Hidratantes e kits</h3>
+  <div class="sz"><span>SKIN GOLD / BLACK 250 G</span><span data-prod="H-gold"></span></div>
+  <div class="sz"><span>KIT 15 ML + HIDRATANTE</span><span data-kp="15 ML"></span></div>
+  <div class="sz"><span>KIT 50 ML + HIDRATANTE</span><span data-kp="50 ML"></span></div>
+  <div class="sz"><span>KIT 100 ML + HIDRATANTE</span><span data-kp="100 ML"></span></div></div>
+ <div><h3>Gloss</h3>
+  <div class="sz"><span>LIP TINT STUDIO PRO 5 G</span><span data-prod="L05"></span></div>
+  <div class="sz"><span>HIDRATANTE LABIAL 15 G</span><span data-prod="L01"></span></div></div>
+ <div><h3>Como pedir</h3><p>Monte sua sacola e pague pelo site, ou envie o pedido pelo WhatsApp.</p></div>
+ <div><h3>Atendimento</h3><p>Maceió, Alagoas. Tire dúvidas sobre notas, fixação, presentes e entrega direto com a nossa equipe.</p></div>
+ <div><h3>Pagamento</h3><p id="payInfo">Combine o pagamento com a nossa equipe pelo WhatsApp.</p><button class="btn2" data-pay style="margin-top:14px">Formas de pagamento</button></div>
+</section>
+<footer><span class="notranslate" translate="no" id="legalFoot">FINE Imports</span><span id="phoneFoot"></span>
+ <nav class="legal"><a href="privacidade.html">Política de privacidade</a><a href="trocas.html">Trocas e devoluções</a></nav></footer>
+
+<dialog id="menu" class="full menu" aria-label="Menu">
+ <div class="ph"><span></span><button class="x" data-close aria-label="Fechar">×</button></div>
+ <div class="mb">
+  <div class="mr"><span class="mn"><i>01</i>REFERÊNCIAS</span><div class="ml"><button class="mi" data-open="M">Masculinas</button><button class="mi" data-open="F">Femininas</button></div></div>
+  <div class="mr"><span class="mn"><i>02</i>CUIDADOS</span><div class="ml"><button class="mi" data-open="H">Hidratantes</button><button class="mi" data-open="K">Kits perfume + hidratante</button><button class="mi" data-open="G">Gloss</button></div></div>
+  <div class="mr"><span class="mn"><i>03</i>PEDIDO</span><div class="ml"><button class="mi" data-bag>Sacola</button><button class="mi" data-pay>Formas de pagamento</button></div></div>
+  <div class="mr"><span class="mn"><i>04</i>ATENDIMENTO</span><div class="ml">
+   <a class="w" data-msg="g" target="_blank" rel="noopener" href="#">Quero ver as opções</a>
+   <a class="w" data-msg="p" target="_blank" rel="noopener" href="#">Procuro um presente</a>
+   <a class="w" data-msg="e" target="_blank" rel="noopener" href="#">Entrega e pagamento</a></div></div>
+ </div>
+</dialog>
+
+<dialog id="cat" class="full m" aria-label="Referências olfativas">
+ <div class="ph">
+  <div class="tabs" role="group" aria-label="Catálogo"><button data-g="M" aria-pressed="true">MASCULINO</button><button data-g="F" aria-pressed="false">FEMININO</button><button data-g="H" aria-pressed="false">HIDRATANTES</button><button data-g="K" aria-pressed="false">KITS</button><button data-g="G" aria-pressed="false">GLOSS</button></div>
+  <button class="x" data-close aria-label="Fechar">×</button>
+ </div>
+ <div class="sub"><b>REFERÊNCIAS OLFATIVAS</b><input id="q" type="search" placeholder="Buscar por nome ou código" aria-label="Buscar perfume"></div>
+ <div id="catalogFilters" class="chips catalog-filters" role="group" aria-label="Filtros de perfumes">
+  <button class="chp" data-filter="Feminino" aria-pressed="false">Feminino</button><button class="chp" data-filter="Masculino" aria-pressed="false">Masculino</button><button class="chp" data-filter="Doces" aria-pressed="false">Doces</button><button class="chp" data-filter="Frescos" aria-pressed="false">Frescos</button>
+ </div>
+ <div class="grid" id="grid" aria-live="polite"></div>
+</dialog>
+
+<dialog id="det" class="det" aria-label="Detalhes do perfume">
+ <div class="ph"><span></span><button class="x" data-close aria-label="Fechar">×</button></div>
+ <div id="db"></div>
+</dialog>
+
+<dialog id="pay" class="full" aria-label="Formas de pagamento">
+ <div class="ph"><b style="letter-spacing:.18em;font-weight:600">PAGAMENTO</b><button class="x" data-close aria-label="Fechar">×</button></div>
+ <div class="mb" id="pb"></div>
+</dialog>
+
+<dialog id="bag" class="full" aria-label="Sacola">
+ <div class="ph"><b style="letter-spacing:.18em;font-weight:600">SACOLA</b><button class="x" data-close aria-label="Fechar">×</button></div>
+ <div class="mb" id="bb"></div>
+</dialog>
+
+<dialog id="st" class="full" aria-label="Seu pedido">
+ <div class="ph"><b style="letter-spacing:.18em;font-weight:600">SEU PEDIDO</b><button class="x" data-close aria-label="Fechar">×</button></div>
+ <div class="mb stbox" id="stb"></div>
+</dialog>
+
+<script>
+(function(){var real=window.fetch.bind(window);
+window.fetch=function(u,o){u=String(u);if(u==="/api/catalog")return real("catalog.json");return real(u,o)};
+try{navigator.sendBeacon=function(){return true}}catch(e){}
+})();
+</script><script src="shop-rules.js"></script>
+<script src="perfume-notes.js"></script>
+<script>
+var WHATSAPP="",IMG={},PHOTO={},M=[],F=[],HIMG={},KIMG={},HID=[],LIMG={},LIP=[],KP={},KITS=[],CFG={};
+
+
+var MSG={
+ g:"Oii! Vim pelo site da FINE Imports e gostaria de ver as opções de perfumes. Pode me ajudar a escolher uma fragrância?",
+ p:"Oii! Vim pelo site da FINE Imports e estou procurando um perfume para presente. Pode me indicar algumas opções?",
+ e:"Oii! Vim pelo site da FINE Imports e gostaria de saber sobre formas de pagamento e entrega."};
+function wa(m){return "https://wa.me/"+WHATSAPP+"?text="+encodeURIComponent(m)}
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}
+
+
+function lipOf(c){return LIP.filter(function(x){return x[0]===c})[0]}
+function openL(c){
+ var i=lipOf(c);
+ $("db").innerHTML='<div class="sq b lp"><img class="'+i[6]+'" src="'+LIMG[c]+'" alt="'+esc(i[2])+' '+esc(i[1])+'"></div><div class="db"><span class="fam">GLOSS · '+i[0]+' · '+i[3]+'</span><h3>'+esc(i[1])+'</h3><span class="fam">'+esc(i[2]).toUpperCase()+'</span><p>'+esc(i[5])+'</p><div class="l">COMPRAR</div>'
+  +'<button class="ord" data-addl="'+c+'" style="width:100%;text-align:left"><span>'+i[3]+'</span><span>'+salePrice(i[4])+'<small>ADICIONAR À SACOLA +</small></span></button>'
+  +'<button class="btn2 g" data-bag>VER SACOLA (<span class="bn">0</span>)</button><button class="ord" data-pay style="width:100%;text-align:left"><span>FORMAS DE PAGAMENTO</span><span>PIX · CARTÃO →</span></button></div>';
+ $("det").className="det gl";if(!$("det").open)$("det").showModal();$("det").scrollTop=0;upd();
+}
+document.addEventListener("click",function(e){var a;
+ if(a=e.target.closest("[data-addl]")){var i=lipOf(a.dataset.addl);addX({c:i[0],n:i[2]+" "+i[1],s:i[3].replace(/\s*G$/," g"),p:i[4],api:{code:i[0]}});var sp=a.querySelector("small"),o=sp.textContent;sp.textContent="ADICIONADO ✓";setTimeout(function(){sp.textContent=o},1500)}
+});
+var HSEL={gold:"F44",black:"M19"};
+function perf(code){return M.concat(F).filter(function(x){return x[0]===code})[0]}
+function kitOf(code){return KITS.filter(function(x){return x[0]===code})[0]}
+function hidOf(id){return HID.filter(function(x){return x[0]===id})[0]}
+function brl2(v){return ShopRules.money(v)}
+function salePrice(base,kit){return '<span class="sale-price">'+brl2(ShopRules.price(base,kit))+'</span>'}
+function recBlock(code){var k=kitOf(code);if(!k)return"";return '<div class="rec"><b>Combina com</b>Hidratante '+k[1]+' '+code+', com o mesmo aroma deste perfume. Leve os dois no kit e economize.<button class="btn2" data-openk="'+code+'">VER KIT PERFUME + HIDRATANTE</button></div>'}
+function addX(o){var f=BAG.filter(function(b){return b.c===o.c&&b.n===o.n&&b.s===o.s})[0];if(f){f.q=Math.min(20,f.q+1)}else BAG.push({c:o.c,n:o.n,s:o.s,p:o.p,q:1,api:o.api});upd()}
+function renderX(){
+ var t=term,list,h="";
+ if(g==="G"){list=LIP.filter(function(i){return (i[0]+" "+i[1]+" "+i[2]).toLowerCase().indexOf(t)>-1});
+  h=list.map(function(i){return '<button class="it" data-l="'+i[0]+'"><span class="sq b lp"><i>'+i[0]+'</i><u>+</u><img class="'+i[6]+'" src="'+LIMG[i[0]]+'" alt="'+esc(i[2])+' '+esc(i[1])+'"></span><span class="cap"><b>'+esc(i[1])+'</b><span>'+esc(i[2]).toUpperCase().replace("HIDRATANTE LABIAL VELVETKISS","HID. LABIAL")+' · '+salePrice(i[4])+'</span></span></button>'}).join("")}
+ else if(g==="H"){list=HID.filter(function(i){return (i[1]+" "+i[2]).toLowerCase().indexOf(t)>-1});
+  h=list.map(function(i){return '<button class="it" data-h="'+i[0]+'"><span class="sq b"><i>'+i[3]+'</i><u>+</u><img src="'+HIMG[i[0]]+'" alt="'+esc(i[1])+'"></span><span class="cap"><b>'+esc(i[1])+'</b><span>'+salePrice(i[4])+'</span></span></button>'}).join("")}
+ else{list=KITS.filter(function(k){var p=perf(k[0]);return (k[0]+" "+p[1]+" "+k[1]).toLowerCase().indexOf(t)>-1});
+  h=list.map(function(k){var p=perf(k[0]);return '<button class="it" data-k="'+k[0]+'"><span class="sq b"><i>'+k[0]+'</i><u>+</u><img src="'+KIMG[k[0]]+'" alt="Kit '+esc(p[1])+' e '+k[1]+'"></span><span class="cap"><b>'+k[0]+' '+esc(p[1])+' + '+k[1]+'</b><span>A PARTIR DE '+brl2(Math.min.apply(null,Object.values(KP)))+'</span></span></button>'}).join("")}
+ $("grid").innerHTML=h||'<div class="empty">Nenhum produto encontrado.</div>';
+}
+function recSel(id){var v=HSEL[id];if(!v)return"";var p=perf(v);return '<div class="vlab">Mesmo aroma do perfume '+v+' · '+esc(p[1])+' ('+esc(p[2])+')</div>'}
+function openH(id){
+ var i=hidOf(id),chips="";
+ if(i[6].length){chips='<div class="l">FRAGRÂNCIA</div><div class="chips">'+i[6].map(function(v){return '<button class="chp" data-hv="'+id+'|'+v+'" aria-pressed="'+(HSEL[id]===v)+'">'+v+' · '+esc(perf(v)[1])+'</button>'}).join("")+'</div>'+recSel(id)}
+ var sel=i[6].length?HSEL[id]:"";
+ $("db").innerHTML='<div class="sq b"><img src="'+HIMG[id]+'" alt="'+esc(i[1])+'"></div><div class="db"><span class="fam">HIDRATANTE · '+i[3]+'</span><h3>'+esc(i[1])+'</h3><span class="fam">'+esc(i[2]).toUpperCase()+'</span><p>'+esc(i[5])+'</p>'+chips
+  +'<div class="l">COMPRAR</div><button class="ord" data-addh="'+id+'" style="width:100%;text-align:left"><span>'+i[3]+'</span><span>'+salePrice(i[4])+'<small>ADICIONAR À SACOLA +</small></span></button>'
+  +(sel?'<button class="ord" data-openk="'+sel+'" style="width:100%;text-align:left"><span>MONTAR KIT COM O PERFUME '+sel+'</span><span>KIT DESDE '+brl2(Math.min.apply(null,Object.values(KP)))+' →</span></button>':'')
+  +'<button class="btn2 g" data-bag>VER SACOLA (<span class="bn">0</span>)</button><button class="ord" data-pay style="width:100%;text-align:left"><span>FORMAS DE PAGAMENTO</span><span>PIX · CARTÃO →</span></button></div>';
+ $("det").className="det h";if(!$("det").open)$("det").showModal();$("det").scrollTop=0;upd();
+}
+function openK(code){
+ var k=kitOf(code),p=perf(code),h=hidOf(k[2]);
+ $("db").innerHTML='<div class="sq b"><img src="'+KIMG[code]+'" alt="Kit '+esc(p[1])+' e '+k[1]+'"></div><div class="db"><span class="fam">KIT · '+code+' · MESMO AROMA</span><h3>Perfume '+code+' + Hidratante '+k[1]+'</h3><span class="fam">'+esc(p[1]).toUpperCase()+' · '+esc(p[2]).toUpperCase()+'</span><p>Leve o perfume e o hidratante corporal de 250 g na mesma fragrância: pele hidratada e perfumada com o mesmo aroma, do banho ao fim do dia.</p><div class="l">ESCOLHA O TAMANHO DO PERFUME</div>'
+  +Object.keys(KP).map(function(z){return '<button class="ord" data-addk="'+code+'|'+z+'" style="width:100%;text-align:left"><span>'+z+' + HIDRATANTE</span><span>'+brl2(KP[z])+'<small>ADICIONAR À SACOLA +</small></span></button>'}).join("")
+  +'<button class="btn2 g" data-bag>VER SACOLA (<span class="bn">0</span>)</button><button class="ord" data-pay style="width:100%;text-align:left"><span>FORMAS DE PAGAMENTO</span><span>PIX · CARTÃO →</span></button></div>';
+ $("det").className="det k";if(!$("det").open)$("det").showModal();$("det").scrollTop=0;upd();
+}
+document.addEventListener("click",function(e){
+ var a;
+ if(a=e.target.closest("[data-hv]")){var q=a.dataset.hv.split("|");HSEL[q[0]]=q[1];openH(q[0]);return}
+ if(a=e.target.closest("[data-addh]")){var id=a.dataset.addh,i=hidOf(id),v=i[6].length?HSEL[id]:"";addX({c:"HIDRATANTE",n:i[1]+(v?" · "+v:""),s:i[3].replace(/\s*G$/," g"),p:i[4],api:{code:"H-"+id,variant:v||undefined}});var sp=a.querySelector("small"),o=sp.textContent;sp.textContent="ADICIONADO ✓";setTimeout(function(){sp.textContent=o},1500);return}
+ if(a=e.target.closest("[data-addk]")){var q2=a.dataset.addk.split("|"),k=kitOf(q2[0]),p=perf(q2[0]);addX({c:"KIT",n:q2[0]+" "+p[1]+" + "+k[1]+" "+q2[0],s:q2[1]+" + hidratante 250 g",p:KP[q2[1]],api:{code:"K-"+q2[0],size:q2[1]}});var sp2=a.querySelector("small"),o2=sp2.textContent;sp2.textContent="ADICIONADO ✓";setTimeout(function(){sp2.textContent=o2},1500);return}
+ if(a=e.target.closest("[data-openk]")){openK(a.dataset.openk);return}
+});
+
+var PRICE=ShopRules.regular;
+var g="M",term="",filters=[],SZ=Object.keys(PRICE).map(function(size){return [size]});
+var BT='<svg viewBox="0 0 40 70" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><rect x="14" y="2" width="12" height="10" fill="currentColor" stroke="none"/><rect x="2" y="14" width="36" height="54"/><rect x="2" y="42" width="36" height="26" fill="#C9A961" stroke="none" opacity=".75"/></svg>';
+var $=function(i){return document.getElementById(i)};
+function theme(){$("cat").className="full "+(g==="G"?"gl":g.toLowerCase());document.querySelector("#cat .sub b").textContent=g==="H"?"HIDRATANTES":g==="K"?"KITS · MESMO AROMA":g==="G"?"GLOSS":"REFERÊNCIAS OLFATIVAS"}
+function render(){theme();var extra=g==="H"||g==="K"||g==="G";$("catalogFilters").hidden=extra;
+ document.querySelectorAll("[data-filter]").forEach(function(b){b.setAttribute("aria-pressed",String(filters.indexOf(b.dataset.filter)>=0))});
+ if(extra){renderX();return}
+ var source=(term||filters.length)?M.concat(F):(g==="M"?M:F);
+ var list=source.filter(function(i){return ShopRules.matches(i,term,filters)});
+ $("grid").innerHTML=list.length?list.map(function(i){return '<button class="it" data-c="'+i[0]+'"><span class="sq"><i>'+i[0]+'</i><u>+</u>'+(IMG[i[0]]?'<img src="'+IMG[i[0]]+'" alt="'+esc(i[1])+'">':'')+pf(i[0],i[1])+'</span><span class="cap"><b>'+esc(i[1])+'</b><span>A PARTIR DE '+salePrice(PRICE['15 ML'])+'</span></span></button>'}).join(""):'<div class="empty">Nenhum perfume encontrado, chame a gente no <a href="'+wa(MSG.g)+'" target="_blank" rel="noopener">WhatsApp</a></div>';
+}
+function openCat(x){if(x){g=x;filters=[];term="";$("q").value="";document.querySelectorAll(".tabs button").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.g===g))})}render();["menu"].forEach(function(i){if($(i).open)$(i).close()});if(!$("cat").open)$("cat").showModal()}
+$("ro").onclick=function(){openCat()};
+$("rk").onclick=function(){openCat("K")};
+$("sb").onclick=function(){openCat();setTimeout(function(){$("q").focus()},50)};
+$("mb").onclick=function(){$("menu").showModal()};
+document.querySelectorAll("[data-open]").forEach(function(b){b.onclick=function(){openCat(b.dataset.open)}});
+document.querySelectorAll("[data-close]").forEach(function(b){b.onclick=function(){b.closest("dialog").close()}});
+document.querySelectorAll(".tabs button").forEach(function(b){b.onclick=function(){g=b.dataset.g;filters=[];term="";$("q").value="";document.querySelectorAll(".tabs button").forEach(function(x){x.setAttribute("aria-pressed",String(x===b))});render()}});
+$("q").oninput=function(e){term=ShopRules.normalize(e.target.value);render()};
+$("catalogFilters").onclick=function(e){var b=e.target.closest("[data-filter]");if(!b)return;var v=b.dataset.filter,pos=filters.indexOf(v);if(pos<0)filters.push(v);else filters.splice(pos,1);render()};
+$("grid").onclick=function(e){
+ var b=e.target.closest(".it");if(!b)return;if(b.dataset.l){openL(b.dataset.l);return}if(b.dataset.h){openH(b.dataset.h);return}if(b.dataset.k){openK(b.dataset.k);return}
+ var i=M.concat(F).filter(function(x){return x[0]===b.dataset.c})[0];
+ $("db").innerHTML='<div class="sq">'+(IMG[i[0]]?'<img src="'+IMG[i[0]]+'" alt="'+esc(i[1])+'">':'')+pf(i[0],i[1])+'</div><div class="db"><span class="fam">'+i[0]+(i[3]?' · '+esc(i[3]):'')+'</span><h3>'+esc(i[1])+'</h3><span class="fam">'+esc(i[2])+'</span><p>'+esc(i[4])+'</p>'+notesBlock(i[0])+'<div class="l">COMPRAR</div>'+SZ.map(function(z){return '<button class="ord" data-add="'+i[0]+'|'+z[0]+'" style="width:100%;text-align:left"><span>'+z[0]+'</span><span>'+salePrice(PRICE[z[0]])+'<small>ADICIONAR À SACOLA +</small></span></button>'}).join("")+recBlock(i[0])+'<button class="btn2 g" data-bag>VER SACOLA (<span class="bn">0</span>)</button>'+'<button class="ord" data-pay style="width:100%;text-align:left"><span>FORMAS DE PAGAMENTO</span><span>PIX · CARTÃO →</span></button></div>';
+ $("det").className="det "+(i[0].charAt(0)==="F"?"f":"m");$("det").showModal();$("det").scrollTop=0;
+};
+["cat","det","menu"].forEach(function(i){$(i).addEventListener("click",function(e){if(e.target===$(i)&&i==="det")$(i).close()})});
+
+function brl(v){return ShopRules.money(v)}
+function pf(c,n){return PHOTO[c]?'<img class="pf" alt="'+esc(n)+'" decoding="async" src="'+PHOTO[c]+'" onload="this.parentNode.classList.add(\'ph\')" onerror="this.remove()">':''}
+function preloadPhotos(){Object.keys(PHOTO).forEach(function(c){new Image().src=PHOTO[c]})}
+function notesBlock(c){var n=window.PerfumeNotes&&PerfumeNotes.get(c);if(!n)return"";
+ return '<div class="notes"><div class="l">NOTAS OLFATIVAS</div><div class="nr"><b>FAMÍLIA</b><span>'+esc(n.family)+'</span></div><div class="nr"><b>TOPO</b><span>'+esc(n.top)+'</span></div><div class="nr"><b>CORAÇÃO</b><span>'+esc(n.heart)+'</span></div><div class="nr"><b>FUNDO</b><span>'+esc(n.base)+'</span></div><div class="nr"><b>IDEAL PARA</b><span>'+esc(n.ideal)+'</span></div><small>Baseado nos perfis das fragrâncias de referência. Pode haver pequenas diferenças.</small></div>'}
+function openPay(){
+ $("pb").innerHTML=(CFG.online_payment?'<div class="pcard"><div class="l2">PAGUE PELO SITE</div><p>Pix, cartão de crédito (com parcelamento) ou boleto, em ambiente seguro do Mercado Pago. O pedido é confirmado na hora em que o pagamento é aprovado.</p><button class="btn2 g" data-bag>IR PARA A SACOLA</button></div>':'')
+  +'<div class="pcard"><div class="l2">PELO WHATSAPP</div><p>Prefere falar com a gente? Envie o pedido pelo WhatsApp e combine pagamento e entrega com a nossa equipe.</p><a class="btn2'+(CFG.online_payment?'':' g')+'" href="'+wa(MSG.e)+'" target="_blank" rel="noopener">COMBINAR PELO WHATSAPP</a></div>';
+ if($("menu").open)$("menu").close();if(!$("pay").open)$("pay").showModal();
+}
+document.addEventListener("click",function(e){if(e.target.closest("[data-pay]"))openPay()});
+
+var BAG=[];
+function bagQty(){return BAG.reduce(function(a,b){return a+b.q},0)}
+function bagSum(){return ShopRules.total(BAG)}
+function upd(){var n=bagQty();document.querySelectorAll(".bn").forEach(function(e){e.textContent=n});$("bg").querySelector(".bc").classList.toggle("on",n>0);saveBag()}
+function addItem(code,size){
+ var it=perf(code);if(!it||!Object.prototype.hasOwnProperty.call(PRICE,size))return;
+ var f=BAG.filter(function(b){return b.c===code&&b.s===size})[0];
+ if(f){f.q=Math.min(20,f.q+1)}else BAG.push({c:code,n:it[1],s:size,p:PRICE[size],q:1,api:{code:code,size:size}});
+ upd();
+}
+var GIFT="";
+function orderMsg(){return ShopRules.message(BAG,GIFT)}
+function giftBlock(amount){
+ if(ShopRules.gift(amount)){
+  var opts='<option value="">Escolha a fragrância do brinde</option>'+M.concat(F).map(function(x){return '<option value="'+x[0]+'"'+(GIFT===x[0]?' selected':'')+'>'+x[0]+' '+esc(x[1])+'</option>'}).join("");
+  return '<section class="gift-reward" aria-label="Brinde"><div><span class="seal">BRINDE</span><h3>VOCÊ GANHOU DE BRINDE</h3><p class="notranslate" translate="no">1 perfume FINE de 15 ml</p><select id="giftChoice" aria-label="Escolha a fragrância do brinde">'+opts+'</select></div><img src="brinde-15ml.png" alt="Frasco FINE de 15 ml" onerror="this.remove()"></section>';
+ }
+ return '<div class="gift-progress"><p>Faltam '+brl(ShopRules.giftRemaining(amount))+' para ganhar um perfume de 15 ml de brinde</p><progress value="'+amount+'" max="'+ShopRules.giftThreshold+'" aria-label="Progresso para ganhar o brinde"></progress></div>';
+}
+function renderBag(){
+ var b=$("bb");
+ if(!BAG.length){b.innerHTML='<p class="obs">Sua sacola está vazia.</p><button class="btn2 g" data-close2>VER REFERÊNCIAS</button>';b.querySelector("[data-close2]").onclick=function(){$("bag").close();if($("det").open)$("det").close();openCat()};return}
+ b.innerHTML=BAG.map(function(x,i){
+  var perfume=!!perf(x.c),kit=x.c==="KIT";
+  var size=perfume||kit?'<select data-size="'+i+'" aria-label="Tamanho de '+esc(x.n)+'">'+Object.keys(PRICE).map(function(z){var selected=perfume?x.s===z:x.s.indexOf(z)===0;return '<option value="'+z+'"'+(selected?' selected':'')+'>'+z.toLowerCase()+(kit?' + hidratante 250 g':'')+'</option>'}).join("")+'</select>':'<span class="obs">'+esc(x.s)+'</span>';
+  return '<div class="bi"><div><b>'+(perfume?x.c+' ':'')+esc(x.n)+'</b>'+size+'</div><div class="lp">'+brl(x.q*ShopRules.itemPrice(x))+'</div><div class="qt"><button data-q="'+i+'|-1" aria-label="Diminuir quantidade de '+esc(x.n)+'">−</button><input type="number" min="1" step="1" value="'+x.q+'" data-qty="'+i+'" aria-label="Quantidade de '+esc(x.n)+'"><button data-q="'+i+'|1" aria-label="Aumentar quantidade de '+esc(x.n)+'">+</button><button data-remove="'+i+'" aria-label="Remover '+esc(x.n)+'">×</button></div></div>';
+ }).join("")+'<div class="pr"><b>TOTAL</b><b>'+brl(bagSum())+'</b></div>'+giftBlock(bagSum())+(CFG.online_payment?'<button class="btn2 g" id="payOnline">Pagar pelo site · Pix ou cartão</button><div class="or">OU</div>':'')
+  +'<a class="btn2'+(CFG.online_payment?'':' g')+'" id="finishWhatsApp" target="_blank" rel="noopener" href="'+wa(orderMsg())+'">Finalizar pelo WhatsApp</a><button class="btn2" data-close2>CONTINUAR COMPRANDO</button>';
+ function refresh(){upd();renderBag()}
+ b.querySelectorAll("[data-q]").forEach(function(k){k.onclick=function(){var a=k.dataset.q.split("|"),x=BAG[+a[0]];x.q+=+a[1];if(x.q<1)BAG.splice(+a[0],1);refresh()}});
+ b.querySelectorAll("[data-qty]").forEach(function(k){k.onchange=function(){var q=Number(k.value);if(!Number.isSafeInteger(q)||q<1){k.value=BAG[+k.dataset.qty].q;return}BAG[+k.dataset.qty].q=q;refresh()}});
+ b.querySelectorAll("[data-remove]").forEach(function(k){k.onclick=function(){BAG.splice(+k.dataset.remove,1);refresh()}});
+ b.querySelectorAll("[data-size]").forEach(function(k){k.onchange=function(){var x=BAG[+k.dataset.size];x.s=k.value+(x.c==="KIT"?' + hidratante 250 g':'');x.p=x.c==="KIT"?KP[k.value]:PRICE[k.value];x.api.size=k.value;var same=BAG.find(function(y){return y!==x&&y.c===x.c&&y.n===x.n&&y.s===x.s});if(same){same.q+=x.q;BAG.splice(+k.dataset.size,1)}refresh()}});
+ var gc=b.querySelector("#giftChoice");if(gc)gc.onchange=function(){GIFT=gc.value;var a=$("finishWhatsApp");if(a)a.href=wa(orderMsg())};
+ b.querySelector("[data-close2]").onclick=function(){$("bag").close()};
+ var po=b.querySelector("#payOnline");if(po)po.onclick=renderCheckout;
+ b.querySelector("#finishWhatsApp").addEventListener("click",function(){logWhatsApp()});
+}
+function openBag(){renderBag();if(!$("bag").open)$("bag").showModal();$("bag").scrollTop=0}
+document.addEventListener("click",function(e){
+ var a=e.target.closest("[data-add]");
+ if(a){var q=a.dataset.add.split("|");addItem(q[0],q[1]);var sp=a.querySelector("small"),o=sp.textContent;sp.textContent="ADICIONADO ✓";setTimeout(function(){sp.textContent=o},1500);return}
+ if(e.target.closest("[data-bag]"))openBag();
+});
+
+document.querySelectorAll("dialog").forEach(function(d){d.setAttribute("tabindex","-1");d.setAttribute("autofocus","")});
+document.addEventListener("click",function(e){if(e.target.closest("#menu [data-bag]")&&$("menu").open)$("menu").close()});
+// ---- Sacola salva no aparelho (sobrevive à ida e volta do Mercado Pago) ----
+var BAG_KEY="fine_bag_v1";
+function saveBag(){try{localStorage.setItem(BAG_KEY,JSON.stringify({bag:BAG,gift:GIFT}))}catch(e){}}
+function loadBag(){try{var d=JSON.parse(localStorage.getItem(BAG_KEY)||"null");if(d&&Array.isArray(d.bag)){BAG=d.bag.filter(function(x){return x&&x.api&&x.api.code&&x.q>0});GIFT=d.gift||""}}catch(e){}}
+function clearBag(){BAG=[];GIFT="";upd()}
+function apiItems(){return BAG.map(function(x){return {code:x.api.code,size:x.api.size,variant:x.api.variant,q:x.q}})}
+function logWhatsApp(){try{navigator.sendBeacon("/api/orders/whatsapp",new Blob([JSON.stringify({items:apiItems(),gift:GIFT})],{type:"application/json"}))}catch(e){}}
+function postJSON(url,body){return fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||"Erro");return d})})}
+
+// ---- Checkout (pagamento pelo site) ----
+var CO={name:"",email:"",phone:"",cep:"",street:"",number:"",complement:"",district:"",city:"",uf:"",ship:"",options:null};
+function field(id,label,attrs){return '<label class="fl" for="co_'+id+'">'+label+'</label><input id="co_'+id+'" data-co="'+id+'" value="'+esc(CO[id]||"")+'" '+(attrs||"")+'>'}
+function shipOptions(){
+ var o=CO.options;
+ if(!o){o=CFG.pickup_enabled?[{id:"pickup",name:CFG.pickup_text||"Retirada",price:0,days:null}]:[]}
+ return o;
+}
+function chosenShip(){return shipOptions().filter(function(o){return o.id===CO.ship})[0]}
+function renderCheckout(){
+ var b=$("bb"),sub=bagSum(),ship=chosenShip(),opts=shipOptions();
+ var h='<div class="co"><button class="btn2" id="coBack" style="margin-top:0">← VOLTAR PARA A SACOLA</button>';
+ h+='<h4>Resumo</h4>'+BAG.map(function(x){return '<div class="pr"><span>'+x.q+'× '+(perf(x.c)?x.c+' ':'')+esc(x.n)+' <small style="color:var(--mute)">('+esc(x.s.toLowerCase())+')</small></span><span>'+brl(x.q*ShopRules.itemPrice(x))+'</span></div>'}).join("");
+ if(ShopRules.gift(sub))h+='<div class="pr"><span>Brinde: perfume FINE 15 ml'+(GIFT?' ('+GIFT+')':'')+'</span><span>R$ 0,00</span></div>';
+ h+='<h4>Seus dados</h4>'+field("name","Nome completo",'autocomplete="name" required')+field("email","E-mail",'type="email" autocomplete="email" required')+field("phone","Telefone / WhatsApp",'type="tel" autocomplete="tel" required');
+ h+='<h4>Entrega</h4>';
+ if(CFG.shipping_quotes){h+='<div class="row3"><div>'+field("cep","CEP",'inputmode="numeric" autocomplete="postal-code" maxlength="9"')+'</div><div><label class="fl">&nbsp;</label><button class="btn2" id="coQuote" style="margin-top:0;padding:12px">CALCULAR</button></div></div>'}
+ h+=opts.map(function(o){return '<label class="ship"><input type="radio" name="ship" value="'+esc(o.id)+'"'+(o.id===CO.ship?' checked':'')+'><span><b>'+esc(o.name)+'</b>'+(o.days?'<small>até '+o.days+' dias úteis</small>':'')+'</span><span class="sp">'+(o.price?brl(o.price):'Grátis')+'</span></label>'}).join("");
+ if(!CFG.shipping_quotes)h+='<p class="obs">Entrega fora de Maceió: finalize pelo WhatsApp para combinar o frete.</p>';
+ if(ship&&ship.id!=="pickup"){
+  h+=(CFG.shipping_quotes?'':field("cep","CEP",'inputmode="numeric" maxlength="9"'))+field("street","Rua",'autocomplete="address-line1"')+'<div class="row"><div>'+field("number","Número")+'</div><div>'+field("complement","Complemento")+'</div></div>'+field("district","Bairro")+'<div class="row3"><div>'+field("city","Cidade",'autocomplete="address-level2"')+'</div><div>'+field("uf","UF",'maxlength="2" autocomplete="address-level1"')+'</div></div>';
+ }
+ h+='<div class="pr" style="margin-top:18px"><b>TOTAL</b><b>'+brl(sub+(ship?ship.price:0))+'</b></div>';
+ h+='<div class="err" id="coErr" role="alert"></div><button class="btn2 g" id="coPay">IR PARA O PAGAMENTO</button><p class="obs">Você será levado ao Mercado Pago para pagar com Pix, cartão ou boleto. Ao concluir, volta para cá com a confirmação.</p><p class="obs">Ao continuar, você concorda com a nossa <a href="privacidade.html" target="_blank" rel="noopener">Política de privacidade</a> e com a política de <a href="trocas.html" target="_blank" rel="noopener">Trocas e devoluções</a> (arrependimento em até 7 dias).</p></div>';
+ b.innerHTML=h;$("bag").scrollTop=0;
+ b.querySelectorAll("[data-co]").forEach(function(i){i.oninput=function(){CO[i.dataset.co]=i.value}});
+ $("coBack").onclick=renderBag;
+ b.querySelectorAll('input[name="ship"]').forEach(function(r){r.onchange=function(){CO.ship=r.value;renderCheckout()}});
+ var cep=$("co_cep");if(cep)cep.onchange=function(){lookupCep(CO.cep)};
+ var qb=$("coQuote");if(qb)qb.onclick=function(){quote(qb)};
+ $("coPay").onclick=function(){pay($("coPay"))};
+}
+function err(m){var e=$("coErr");if(e)e.textContent=m||""}
+function quote(btn){
+ var c=String(CO.cep||"").replace(/\D/g,"");if(c.length!==8){err("Digite um CEP válido.");return}
+ btn.disabled=true;err("");
+ postJSON("/api/shipping",{cep:c,items:apiItems()}).then(function(d){CO.options=d.options;if(!chosenShip())CO.ship="";lookupCep(c);renderCheckout();if(d.options.length<=(CFG.pickup_enabled?1:0))err("Não encontramos frete para esse CEP. Fale com a gente no WhatsApp.")})
+  .catch(function(e){err(e.message)}).then(function(){btn.disabled=false});
+}
+// Preenche o endereço pelo CEP (ViaCEP, serviço público e gratuito).
+function lookupCep(c){c=String(c||"").replace(/\D/g,"");if(c.length!==8)return;
+ fetch("https://viacep.com.br/ws/"+c+"/json/").then(function(r){return r.json()}).then(function(d){if(d.erro)return;
+  CO.street=CO.street||d.logradouro||"";CO.district=CO.district||d.bairro||"";CO.city=d.localidade||CO.city;CO.uf=d.uf||CO.uf;
+  ["street","district","city","uf"].forEach(function(k){var i=$("co_"+k);if(i)i.value=CO[k]})}).catch(function(){})}
+function pay(btn){
+ var ship=chosenShip();if(!ship){err("Escolha a forma de entrega.");return}
+ btn.disabled=true;btn.textContent="GERANDO PAGAMENTO…";err("");
+ postJSON("/api/checkout",{items:apiItems(),gift:GIFT,name:CO.name,email:CO.email,phone:CO.phone,cep:CO.cep,shipping:ship.id,
+  address:{street:CO.street,number:CO.number,complement:CO.complement,district:CO.district,city:CO.city,uf:CO.uf}})
+  .then(function(d){try{localStorage.setItem("fine_last_order",d.order)}catch(e){}location.href=d.url})
+  .catch(function(e){err(e.message);btn.disabled=false;btn.textContent="IR PARA O PAGAMENTO"});
+}
+
+// ---- Status do pedido ao voltar do Mercado Pago ----
+var ST_TXT={
+ pago:["Pagamento aprovado!","Recebemos seu pagamento. Vamos separar seu pedido e falar com você pelo WhatsApp sobre a entrega."],
+ aguardando_pagamento:["Aguardando pagamento","Se você pagou com Pix, a confirmação costuma chegar em instantes. Boleto pode levar até 2 dias úteis."],
+ cancelado:["Pagamento não aprovado","O pagamento foi recusado ou cancelado. Sua sacola continua salva: você pode tentar de novo ou finalizar pelo WhatsApp."],
+ verificar_valor:["Pagamento em análise","Recebemos um pagamento e estamos conferindo. Vamos falar com você pelo WhatsApp."],
+ enviado:["Pedido enviado","Seu pedido já está a caminho."],entregue:["Pedido entregue","Obrigado por comprar com a FINE Imports!"],
+ reembolsado:["Pagamento reembolsado","Este pagamento foi devolvido."]};
+function showStatus(id,tries){
+ fetch("/api/orders/"+encodeURIComponent(id)).then(function(r){return r.json()}).then(function(o){
+  if(!o.status){$("stb").innerHTML='<p>Pedido não encontrado.</p>';return}
+  var t=ST_TXT[o.status]||[o.status,""];
+  if(o.status==="pago"||(o.status==="aguardando_pagamento"&&/pending|in_process/.test(location.search)))clearBag();
+  $("stb").innerHTML='<div class="big">'+t[0]+'</div><p>'+t[1]+'</p><p>Número do pedido:<br><span class="code">'+esc(o.public_id)+'</span></p><p>Total: <b>'+brl(o.total)+'</b></p><a class="btn2 g" target="_blank" rel="noopener" href="'+wa("Oii! Fiz o pedido "+o.public_id+" no site da FINE Imports.")+'">FALAR NO WHATSAPP SOBRE O PEDIDO</a>';
+  if(!$("st").open)$("st").showModal();
+  if(o.status==="aguardando_pagamento"&&(tries||0)<24)setTimeout(function(){if($("st").open)showStatus(id,(tries||0)+1)},5000);
+ }).catch(function(){});
+}
+
+// ---- Inicialização: catálogo, preços e configurações vêm do servidor ----
+function fmtPhone(d){return d.length>=12?"+"+d.slice(0,2)+" "+d.slice(2,4)+" "+d.slice(4,-4)+"-"+d.slice(-4):d}
+function boot(){
+ fetch("/api/catalog").then(function(r){if(!r.ok)throw new Error();return r.json()}).then(function(d){
+  CFG=d.settings;WHATSAPP=CFG.whatsapp;ShopRules.configure(CFG);KP=CFG.kit_prices;PRICE=ShopRules.regular;
+  SZ=Object.keys(PRICE).map(function(size){return [size]});
+  var by={};d.products.forEach(function(p){by[p.code]=p});
+  d.products.forEach(function(p){
+   if(p.category==="perfume"){(p.gender==="F"?F:M).push([p.code,p.name,p.subtitle||"",p.brand||"",p.description||""]);if(p.image)IMG[p.code]=p.image;if(p.photo)PHOTO[p.code]=p.photo}
+  });
+  d.products.forEach(function(p){
+   var e=p.extra||{};
+   if(p.category==="hidratante"){var id=p.code.replace(/^H-/,"");HID.push([id,p.name,p.subtitle||"",p.size||"",p.price,p.description||"",(e.variants||[]).filter(function(v){return perf(v)})]);if(p.image)HIMG[id]=p.image}
+   if(p.category==="gloss"){LIP.push([p.code,p.name,p.subtitle||"",p.size||"",p.price,p.description||"",e.tint?"tint":""]);if(p.image)LIMG[p.code]=p.image}
+   if(p.category==="kit"&&e.perfume&&perf(e.perfume)&&by[e.lotion]){KITS.push([e.perfume,by[e.lotion].name,e.lotion.replace(/^H-/,"")]);if(p.image)KIMG[e.perfume]=p.image}
+  });
+  HID.forEach(function(h){if(h[6].length&&h[6].indexOf(HSEL[h[0]])<0)HSEL[h[0]]=h[6][0]});
+  ["wa1","wa2"].forEach(function(i){$(i).href=wa(MSG.g)});
+  document.querySelectorAll("[data-msg]").forEach(function(a){a.href=wa(MSG[a.dataset.msg])});
+  document.querySelectorAll("[data-pp]").forEach(function(el){el.innerHTML=salePrice(PRICE[el.dataset.pp])});
+  document.querySelectorAll("[data-kp]").forEach(function(el){el.innerHTML=salePrice(KP[el.dataset.kp])});
+  document.querySelectorAll("[data-prod]").forEach(function(el){var p=by[el.dataset.prod];if(p&&p.price)el.innerHTML=salePrice(p.price);else el.closest(".sz").remove()});
+  $("phoneFoot").textContent=fmtPhone(WHATSAPP);
+  $("legalFoot").textContent=[CFG.legal_name||"FINE Imports",CFG.legal_doc?(CFG.legal_doc.length>14?"CNPJ ":"CPF ")+CFG.legal_doc:"",CFG.legal_address||"",CFG.contact_email||""].filter(Boolean).join(" · ");
+  if(CFG.online_payment)$("payInfo").textContent="Pix, cartão de crédito ou boleto pelo site (Mercado Pago), ou combine pelo WhatsApp.";
+  loadBag();upd();preloadPhotos();
+  var q=new URLSearchParams(location.search),pid=q.get("pedido");
+  if(pid){showStatus(pid,0);history.replaceState(null,"",location.pathname+(/pending|in_process/.test(location.search)?"?status=pending":""))}
+ }).catch(function(){document.querySelector(".info").insertAdjacentHTML("beforebegin",'<p style="text-align:center;padding:20px;text-transform:none">Não foi possível carregar o catálogo. Recarregue a página.</p>')});
+}
+boot();
+</script>
+</body>
+</html>

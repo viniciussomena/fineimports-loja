@@ -1,0 +1,48 @@
+(function (root) {
+  "use strict";
+  var regular = { "15 ML": 40, "50 ML": 120, "100 ML": 160 };
+  function round(amount) { return Math.round((amount + Number.EPSILON) * 100) / 100; }
+  function price(amount, kit) { return round(amount); }
+
+  var giftThreshold = 140;
+  function itemPrice(item) { return price(item.p, item.c === "KIT"); }
+  var profiles = {
+    Doces: ["F22", "F36", "F44", "F63", "F82", "F39", "M09", "M13", "M08", "M19", "M65", "M68"],
+    Frescos: ["F61", "F62", "F66", "F42", "F54", "F56", "M05", "M48", "M55", "M59", "M80", "M01"]
+  };
+  function normalize(value) {
+    return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  }
+  function matches(item, query, filters) {
+    if (normalize(item[0] + " " + item[1]).indexOf(normalize(query)) < 0) return false;
+    return filters.every(function (filter) {
+      if (filter === "Feminino") return item[0].charAt(0) === "F";
+      if (filter === "Masculino") return item[0].charAt(0) === "M";
+      return (profiles[filter] || []).indexOf(item[0]) >= 0;
+    });
+  }
+  function total(items) {
+    return round(items.reduce(function (sum, item) { return sum + item.q * itemPrice(item); }, 0));
+  }
+  function gift(amount) { return amount >= giftThreshold; }
+  function giftRemaining(amount) { return round(Math.max(0, giftThreshold - amount)); }
+  function money(amount) { return "R$ " + amount.toFixed(2).replace(".", ","); }
+  function message(items, giftCode) {
+    var lines = ["Olá! Quero fazer um pedido na FINE Imports:"];
+    items.forEach(function (item) {
+      var code = /^[FM]\d{2}$/.test(item.c) || /^L\d{2}$/.test(item.c) ? item.c + " " : "";
+      lines.push("- " + item.q + "x " + code + item.n + " (" + item.s.toLowerCase() + ") - " + money(round(item.q * itemPrice(item))));
+    });
+    var amount = total(items);
+    lines.push("Total: " + money(amount));
+    if (gift(amount)) lines.push("Brinde: 1 perfume FINE 15 ml" + (giftCode ? " (" + giftCode + ")" : ""));
+    return lines.join("\n");
+  }
+  // Preços, brinde e perfis vêm do servidor (painel administrativo) via /api/catalog.
+  function configure(cfg) {
+    if (cfg.perfume_prices) { Object.keys(regular).forEach(function (k) { delete regular[k]; }); Object.assign(regular, cfg.perfume_prices); }
+    if (cfg.gift_threshold != null) { giftThreshold = Number(cfg.gift_threshold); root.ShopRules.giftThreshold = giftThreshold; }
+    if (cfg.profiles) profiles = cfg.profiles;
+  }
+  root.ShopRules = { regular: regular, price: price, itemPrice: itemPrice, giftThreshold: giftThreshold, giftRemaining: giftRemaining, profiles: profiles, normalize: normalize, matches: matches, total: total, gift: gift, money: money, message: message, configure: configure };
+})(globalThis);
