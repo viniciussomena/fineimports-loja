@@ -36,6 +36,25 @@ Para testar sem dinheiro real, use primeiro o Access Token **de teste** (`TEST-.
 **Segurança:** o navegador só envia códigos e quantidades. Preço, brinde e frete são recalculados no servidor.
 Um pedido só vira "pago" depois que o servidor consulta o pagamento diretamente no Mercado Pago e confere o valor.
 
+## Segurança e operação
+
+- **Produção (`NODE_ENV=production`)**: o servidor não sobe se `ADMIN_PASSWORD` tiver menos de 12 caracteres,
+  `SESSION_SECRET` menos de 32 ou `PUBLIC_URL` não for `https://`.
+- **Webhook assinado**: em produção, avisos do Mercado Pago só são aceitos com assinatura válida
+  (`MERCADO_PAGO_WEBHOOK_SECRET`). Além disso, todo pagamento é reconsultado na API do Mercado Pago e o valor é conferido.
+- **Conciliação automática**: a cada 10 minutos o servidor reconsulta pedidos aguardando pagamento (últimos 3 dias).
+  Se um aviso se perder, o pedido mesmo assim vira "pago".
+- **Cabeçalhos de segurança**: HSTS (força HTTPS), proteção contra embutir o site em outra página, entre outros.
+  O painel não é indexado por buscadores nem guardado em cache.
+- **Backup diário** automático em `DATA_DIR/backups` (14 dias) e botão "Baixar cópia do banco" em Configurações.
+- **Aviso por e-mail** para a loja e para o cliente quando um pedido é pago (opcional, via Resend).
+
+## Páginas legais
+
+`/privacidade` (LGPD) e `/trocas` (CDC: arrependimento de 7 dias e defeitos) usam os dados da loja preenchidos em
+**Painel → Configurações → Dados da loja** (nome/razão social, CPF/CNPJ, endereço e e-mail). Esses dados também aparecem
+no rodapé, como exige o Decreto 7.962/2013. Os textos são um modelo: vale uma revisão por advogado.
+
 ## Frete (opcional)
 
 Com `MELHOR_ENVIO_TOKEN` (conta em melhorenvio.com.br), o site cota PAC e SEDEX pelo CEP.
@@ -71,6 +90,9 @@ src/db.js            banco SQLite e carga inicial (data/seed.json)
 src/shop.js          regras de preço, brinde e frete
 src/mercadopago.js   integração Mercado Pago
 src/auth.js          login do painel
+src/legal.js         páginas de privacidade e trocas
+src/backup.js        backup diário do banco
+src/notify.js        avisos por e-mail (Resend)
 public/              loja (index.html, imagens, regras e notas olfativas)
 admin/               painel administrativo
 scripts/             script usado para migrar o site do Lovable

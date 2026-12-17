@@ -9,23 +9,42 @@ const { db, DATA_DIR, settings, setSetting, rowToProduct, seedIfEmpty } = requir
 const { priceCart, quoteShipping, round } = require("./src/shop");
 const mp = require("./src/mercadopago");
 const auth = require("./src/auth");
+const legal = require("./src/legal");
+const backup = require("./src/backup");
+const notify = require("./src/notify");
+
+// Em produção, o servidor se recusa a subir com configuração insegura.
+const IS_PROD = process.env.NODE_ENV === "production";
+if (IS_PROD) {
+  const problems = [];
+  if ((process.env.SESSION_SECRET || "").length < 32) problems.push("SESSION_SECRET precisa ter pelo menos 32 caracteres aleatórios");
+  if ((process.env.ADMIN_PASSWORD || "").length < 12) problems.push("ADMIN_PASSWORD precisa ter pelo menos 12 caracteres");
+  if (!/^https:\/\//.test(process.env.PUBLIC_URL || "")) problems.push("PUBLIC_URL precisa começar com https://");
+  if (problems.length) { console.error("Configuração insegura:\n - " + problems.join("\n - ")); process.exit(1); }
+  if (mp.enabled() && !mp.webhookSecured()) console.warn("MERCADO_PAGO_WEBHOOK_SECRET ausente: avisos do Mercado Pago serão recusados; a conciliação automática confirma os pagamentos.");
+}
 
 seedIfEmpty();
 
 const app = express();
-app.set("trust proxy", 1);
+// Quantos proxies confiáveis ficam na frente do app (a hospedagem normalmente tem 1). Use 0 sem proxy.
+app.set("trust proxy", /^\d+$/.test(process.env.TRUST_PROXY || "") ? Number(process.env.TRUST_PROXY) : 1);
 app.disable("x-powered-by");
 app.use(express.json({ limit: "200kb" }));
 app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  if (_req.secure) res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   next();
 });
 
 const baseUrl = (req) => (process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
 const wrap = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((e) => {
-  if (!e.expose) console.error(e);
+  // Erros de validação (Error simples) são respostas normais ao cliente; só falhas inesperadas vão para o log.
+  if (e.constructor !== Error || (e.status || 400) >= 500) console.error(e);
   res.status(e.status || 400).json({ error: e.message || "Erro" });
 });
 const clip = (v, n) => String(v ?? "").trim().slice(0, n);
@@ -40,9 +59,14 @@ function throttle(max, windowMs) {
     h.push(now); hits.set(k, h); next();
   };
 }
+// Limpa registros antigos do limitador para a memória não crescer sem limite.
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, h] of hits) if (!h.length || now - h[h.length - 1] > 3600e3) hits.delete(k);
+}, 10 * 60e3).unref();
 
 // ---------- Loja (público) ----------
-const PUBLIC_SETTINGS = ["whatsapp", "perfume_prices", "kit_prices", "gift_threshold", "profiles", "pickup_enabled", "pickup_text"];
+const PUBLIC_SETTINGS = ["whatsapp", "perfume_prices", "kit_prices", "gift_threshold", "profiles", "pickup_enabled", "pickup_text", "legal_name", "legal_doc", "legal_address", "contact_email"];
 
 app.get("/api/catalog", (_req, res) => {
   const s = settings();
@@ -132,7 +156,27 @@ async function applyPayment(paymentId) {
   if (order.status === "pago" && status === "cancelado") status = order.status;
   db.prepare("UPDATE orders SET status = ?, mp_payment_id = ?, mp_status = ?, updated_at = datetime('now') WHERE id = ?")
     .run(status, String(pay.id), pay.status, order.id);
+  // Avisa por e-mail só na primeira vez que o pedido vira "pago".
+  if (status === "pago" && order.status !== "pago") notify.orderPaid({ ...order, status }, (process.env.PUBLIC_URL || "").replace(/\/$/, ""));
   return { order: order.public_id, status };
+}
+
+// Escolhe o pagamento que vale para o pedido: um aprovado prevalece sobre tentativas recusadas.
+async function syncOrder(publicId) {
+  const pays = await mp.searchPayments(publicId);
+  if (!pays.length) return null;
+  const pick = pays.find((p) => p.status === "approved") || pays[0];
+  return applyPayment(pick.id);
+}
+
+// Conciliação automática: a cada 10 minutos reconsulta pedidos aguardando pagamento (últimos 3 dias),
+// para nenhum pagamento ficar sem baixa se um aviso do Mercado Pago se perder.
+async function reconcilePending() {
+  if (!mp.enabled()) return;
+  const pending = db.prepare("SELECT public_id FROM orders WHERE channel = 'online' AND status = 'aguardando_pagamento' AND created_at > datetime('now','-3 days')").all();
+  for (const { public_id } of pending) {
+    try { await syncOrder(public_id); } catch (e) { console.error("conciliação", public_id, e.message); }
+  }
 }
 
 app.post("/api/webhooks/mercadopago", wrap(async (req, res) => {
@@ -164,6 +208,9 @@ admin.get("/summary", (_req, res) => {
     whatsapp_open: q("status = 'whatsapp' AND created_at > datetime('now','-7 days')").n,
     online_payment: mp.enabled(),
     shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN,
+    webhook_secured: mp.webhookSecured(),
+    email_notifications: notify.enabled() && !!process.env.NOTIFY_EMAIL,
+    legal_missing: legal.missingLegal(settings()),
   });
 });
 
@@ -190,14 +237,7 @@ admin.post("/orders/:id/sync", wrap(async (req, res) => {
   const o = db.prepare("SELECT * FROM orders WHERE id = ?").get(Number(req.params.id));
   if (!o) return res.status(404).json({ error: "Pedido não encontrado" });
   if (o.channel !== "online") throw new Error("Pedido feito pelo WhatsApp: não há pagamento online");
-  const token = process.env.MERCADO_PAGO_ACCESS_TOKEN;
-  const r = await fetch(`https://api.mercadopago.com/v1/payments/search?external_reference=${o.public_id}&sort=date_created&criteria=desc`, { headers: { Authorization: `Bearer ${token}` } });
-  const data = await r.json();
-  const pays = data.results || [];
-  if (!pays.length) throw new Error("Nenhum pagamento encontrado no Mercado Pago para este pedido");
-  // Se houver um pagamento aprovado, ele prevalece sobre tentativas recusadas.
-  const pick = pays.find((p) => p.status === "approved") || pays[0];
-  await applyPayment(pick.id);
+  if (!(await syncOrder(o.public_id))) throw new Error("Nenhum pagamento encontrado no Mercado Pago para este pedido");
   res.json(parseOrder(db.prepare("SELECT * FROM orders WHERE id = ?").get(o.id)));
 }));
 
@@ -262,6 +302,14 @@ const EDITABLE_SETTINGS = {
   origin_cep: (v) => { const d = String(v).replace(/\D/g, ""); if (d.length !== 8) throw new Error("CEP de origem inválido"); return d; },
   pickup_enabled: (v) => !!v,
   pickup_text: (v) => clip(v, 120),
+  legal_name: (v) => clip(v, 120),
+  legal_doc: (v) => {
+    const d = String(v || "").replace(/\D/g, "");
+    if (d && d.length !== 11 && d.length !== 14) throw new Error("CPF deve ter 11 dígitos e CNPJ 14 dígitos");
+    return d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : d.length === 11 ? d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4") : "";
+  },
+  legal_address: (v) => clip(v, 200),
+  contact_email: (v) => { const e = clip(v, 120); if (e && !/^\S+@\S+\.\S+$/.test(e)) throw new Error("E-mail de contato inválido"); return e; },
   profiles: (v) => { if (!v || typeof v !== "object") throw new Error("Perfis inválidos"); return Object.fromEntries(Object.entries(v).map(([k, list]) => [clip(k, 30), (Array.isArray(list) ? list : []).map((c) => clip(c, 20).toUpperCase())])); },
 };
 function priceTable(v) {
@@ -288,10 +336,21 @@ admin.post("/upload", express.raw({ type: Object.keys(IMG_TYPES), limit: "5mb" }
   res.json({ url: `/uploads/${file}` });
 });
 
+// Download de uma cópia do banco de dados (pedidos, produtos e configurações).
+admin.get("/backup", wrap(async (_req, res) => {
+  const file = await backup.snapshot();
+  res.download(file, `fineimports-${new Date().toISOString().slice(0, 10)}.db`, () => fs.rm(file, { force: true }, () => {}));
+}));
+
+app.use("/api/admin", (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
 app.use("/api/admin", admin);
 app.use("/api", (_req, res) => res.status(404).json({ error: "Não encontrado" }));
 
 // ---------- Arquivos ----------
+// Páginas legais (dados editáveis no painel > Configurações).
+app.get("/privacidade", (_req, res) => res.type("html").send(legal.privacy(settings())));
+app.get("/trocas", (_req, res) => res.type("html").send(legal.returns(settings())));
+
 const longCache = { maxAge: "30d" };
 app.use("/uploads", express.static(path.join(DATA_DIR, "uploads"), longCache));
 app.use("/img", express.static(path.join(__dirname, "public", "img"), longCache));
@@ -302,5 +361,7 @@ app.use(express.static(path.join(__dirname, "public"), { maxAge: "1h" }));
 const PORT = Number(process.env.PORT) || 3000;
 if (require.main === module) {
   app.listen(PORT, () => console.log(`FINE Imports rodando em http://localhost:${PORT}  (painel: /admin)`));
+  backup.schedule();
+  setInterval(() => reconcilePending().catch((e) => console.error("conciliação:", e.message)), 10 * 60e3).unref();
 }
-module.exports = { app, applyPayment };
+module.exports = { app, applyPayment, reconcilePending };

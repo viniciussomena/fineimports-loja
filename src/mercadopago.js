@@ -49,13 +49,23 @@ async function createPreference(order, baseUrl) {
 
 const getPayment = (id) => mp(`/v1/payments/${encodeURIComponent(id)}`);
 
+/** Pagamentos de um pedido (busca pela referência externa), do mais recente ao mais antigo. */
+async function searchPayments(ref) {
+  const d = await mp(`/v1/payments/search?external_reference=${encodeURIComponent(ref)}&sort=date_created&criteria=desc`);
+  return d.results || [];
+}
+
+const isProd = () => process.env.NODE_ENV === "production";
+
 /**
- * Confere a assinatura x-signature do webhook (opcional: só se MERCADO_PAGO_WEBHOOK_SECRET estiver definido).
- * Mesmo sem ela, o pagamento é sempre reconsultado direto na API do Mercado Pago antes de mudar o pedido.
+ * Confere a assinatura x-signature do webhook com MERCADO_PAGO_WEBHOOK_SECRET.
+ * Em produção a assinatura é obrigatória: sem o segredo configurado, todo aviso é recusado
+ * (a conciliação automática continua confirmando os pagamentos a cada poucos minutos).
+ * Além disso, o pagamento é sempre reconsultado direto na API do Mercado Pago antes de mudar o pedido.
  */
 function validSignature(req, dataId) {
   const secret = process.env.MERCADO_PAGO_WEBHOOK_SECRET;
-  if (!secret) return true;
+  if (!secret) return !isProd();
   const parts = Object.fromEntries(String(req.get("x-signature") || "").split(",").map((p) => p.trim().split("=")));
   if (!parts.ts || !parts.v1) return false;
   const manifest = `id:${String(dataId).toLowerCase()};request-id:${req.get("x-request-id") || ""};ts:${parts.ts};`;
@@ -63,4 +73,8 @@ function validSignature(req, dataId) {
   return expected.length === parts.v1.length && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(parts.v1));
 }
 
-module.exports = { createPreference, getPayment, validSignature, enabled: () => !!token() };
+module.exports = {
+  createPreference, getPayment, searchPayments, validSignature,
+  enabled: () => !!token(),
+  webhookSecured: () => !!process.env.MERCADO_PAGO_WEBHOOK_SECRET,
+};

@@ -186,6 +186,9 @@ dialog:focus{outline:none}
 .notes .nr{display:grid;grid-template-columns:92px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
 .notes .nr b{font-size:11px;letter-spacing:.14em;color:var(--acc);font-weight:600}
 .notes small{display:block;margin-top:10px;font-size:10.5px;color:var(--mute);line-height:1.4}
+#legalFoot{text-transform:none;letter-spacing:.02em}
+footer .legal{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap}footer .legal a{text-decoration:underline;text-underline-offset:3px}
+.co .obs a{text-decoration:underline}
 /* checkout e status do pedido */
 .co{text-transform:none;letter-spacing:0}
 .co h4{font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;margin:26px 0 4px;color:var(--gold)}
@@ -243,7 +246,8 @@ dialog:focus{outline:none}
  <div><h3>Atendimento</h3><p>Maceió, Alagoas. Tire dúvidas sobre notas, fixação, presentes e entrega direto com a nossa equipe.</p></div>
  <div><h3>Pagamento</h3><p id="payInfo">Combine o pagamento com a nossa equipe pelo WhatsApp.</p><button class="btn2" data-pay style="margin-top:14px">Formas de pagamento</button></div>
 </section>
-<footer><span class="notranslate" translate="no">FINE Imports</span><span id="phoneFoot"></span></footer>
+<footer><span class="notranslate" translate="no" id="legalFoot">FINE Imports</span><span id="phoneFoot"></span>
+ <nav class="legal"><a href="/privacidade">Política de privacidade</a><a href="/trocas">Trocas e devoluções</a></nav></footer>
 
 <dialog id="menu" class="full menu" aria-label="Menu">
  <div class="ph"><span></span><button class="x" data-close aria-label="Fechar">×</button></div>
@@ -480,7 +484,7 @@ function renderCheckout(){
   h+=(CFG.shipping_quotes?'':field("cep","CEP",'inputmode="numeric" maxlength="9"'))+field("street","Rua",'autocomplete="address-line1"')+'<div class="row"><div>'+field("number","Número")+'</div><div>'+field("complement","Complemento")+'</div></div>'+field("district","Bairro")+'<div class="row3"><div>'+field("city","Cidade",'autocomplete="address-level2"')+'</div><div>'+field("uf","UF",'maxlength="2" autocomplete="address-level1"')+'</div></div>';
  }
  h+='<div class="pr" style="margin-top:18px"><b>TOTAL</b><b>'+brl(sub+(ship?ship.price:0))+'</b></div>';
- h+='<div class="err" id="coErr" role="alert"></div><button class="btn2 g" id="coPay">IR PARA O PAGAMENTO</button><p class="obs">Você será levado ao Mercado Pago para pagar com Pix, cartão ou boleto. Ao concluir, volta para cá com a confirmação.</p></div>';
+ h+='<div class="err" id="coErr" role="alert"></div><button class="btn2 g" id="coPay">IR PARA O PAGAMENTO</button><p class="obs">Você será levado ao Mercado Pago para pagar com Pix, cartão ou boleto. Ao concluir, volta para cá com a confirmação.</p><p class="obs">Ao continuar, você concorda com a nossa <a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a> e com a política de <a href="/trocas" target="_blank" rel="noopener">Trocas e devoluções</a> (arrependimento em até 7 dias).</p></div>';
  b.innerHTML=h;$("bag").scrollTop=0;
  b.querySelectorAll("[data-co]").forEach(function(i){i.oninput=function(){CO[i.dataset.co]=i.value}});
  $("coBack").onclick=renderBag;
@@ -552,6 +556,7 @@ function boot(){
   document.querySelectorAll("[data-kp]").forEach(function(el){el.innerHTML=salePrice(KP[el.dataset.kp])});
   document.querySelectorAll("[data-prod]").forEach(function(el){var p=by[el.dataset.prod];if(p&&p.price)el.innerHTML=salePrice(p.price);else el.closest(".sz").remove()});
   $("phoneFoot").textContent=fmtPhone(WHATSAPP);
+  $("legalFoot").textContent=[CFG.legal_name||"FINE Imports",CFG.legal_doc?(CFG.legal_doc.length>14?"CNPJ ":"CPF ")+CFG.legal_doc:"",CFG.legal_address||"",CFG.contact_email||""].filter(Boolean).join(" · ");
   if(CFG.online_payment)$("payInfo").textContent="Pix, cartão de crédito ou boleto pelo site (Mercado Pago), ou combine pelo WhatsApp.";
   loadBag();upd();preloadPhotos();
   var q=new URLSearchParams(location.search),pid=q.get("pedido");

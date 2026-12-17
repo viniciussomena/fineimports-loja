@@ -57,6 +57,9 @@ async function renderOrders() {
   const [sum, orders] = await Promise.all([api("/summary"), api(`/orders?status=${encodeURIComponent(orderFilter.status)}&q=${encodeURIComponent(orderFilter.q)}`)]);
   el.innerHTML = `
     ${!sum.online_payment ? '<div class="alert"><b>Pagamento online desligado.</b> Configure MERCADO_PAGO_ACCESS_TOKEN no servidor para ativar Pix e cartão no site. Até lá, os pedidos chegam pelo WhatsApp.</div>' : ""}
+    ${sum.legal_missing ? '<div class="alert"><b>Faltam os dados da loja</b> (nome, CPF/CNPJ, endereço e e-mail) exigidos por lei para venda online. Preencha em <a href="#settings" data-go="settings">Configurações</a>.</div>' : ""}
+    ${sum.online_payment && !sum.webhook_secured ? '<div class="alert"><b>Webhook do Mercado Pago sem assinatura.</b> Defina MERCADO_PAGO_WEBHOOK_SECRET. Enquanto isso, os pagamentos são confirmados pela conciliação automática (a cada 10 minutos).</div>' : ""}
+    ${!sum.email_notifications ? '<div class="alert">Aviso por e-mail de pedido pago desligado (defina RESEND_API_KEY, EMAIL_FROM e NOTIFY_EMAIL). Confira os pedidos aqui no painel.</div>' : ""}
     ${!sum.shipping_quotes ? '<div class="alert">Frete automático desligado (sem MELHOR_ENVIO_TOKEN): no site aparece só a retirada; entregas são combinadas pelo WhatsApp.</div>' : ""}
     <div class="cards">
       <div class="card"><span class="muted">Vendas hoje</span><b>${brl(sum.today.total)}</b><span class="muted small">${sum.today.n} pedido(s)</span></div>
@@ -74,6 +77,7 @@ async function renderOrders() {
   $("fStatus").onchange = (e) => { orderFilter.status = e.target.value; renderOrders(); };
   $("fQ").onchange = (e) => { orderFilter.q = e.target.value; renderOrders(); };
   $("fRefresh").onclick = renderOrders;
+  el.querySelectorAll("[data-go]").forEach((a) => a.onclick = (e) => { e.preventDefault(); go(a.dataset.go); });
   el.querySelectorAll("tbody tr[data-id]").forEach((tr) => tr.onclick = () => openOrder(orders.find((o) => o.id === Number(tr.dataset.id))));
 }
 
@@ -216,16 +220,25 @@ async function renderSettings() {
       <label class="f" for="cep">CEP de onde saem os envios</label><input id="cep" class="w" value="${esc(s.origin_cep)}">
       <label class="check"><input type="checkbox" id="pick"${s.pickup_enabled ? " checked" : ""}> Oferecer retirada / entrega local</label>
       <label class="f" for="pickT">Texto da retirada</label><input id="pickT" class="w" value="${esc(s.pickup_text)}"></div>
+    <div class="panel"><h3>Dados da loja (aparecem no rodapé e nas páginas legais)</h3>
+      <p class="muted small">Exigidos para venda online (Decreto 7.962/2013). Veja as páginas <a href="/privacidade" target="_blank">Privacidade</a> e <a href="/trocas" target="_blank">Trocas</a>.</p>
+      <label class="f" for="lName">Nome ou razão social</label><input id="lName" class="w" value="${esc(s.legal_name || "")}" placeholder="ex.: FINE Imports Comércio de Perfumes Ltda">
+      <label class="f" for="lDoc">CPF ou CNPJ</label><input id="lDoc" class="w" value="${esc(s.legal_doc || "")}" inputmode="numeric">
+      <label class="f" for="lAddr">Endereço</label><input id="lAddr" class="w" value="${esc(s.legal_address || "")}" placeholder="Rua, número, bairro, Maceió/AL, CEP">
+      <label class="f" for="lMail">E-mail de contato</label><input id="lMail" class="w" type="email" value="${esc(s.contact_email || "")}"></div>
     <div class="panel"><h3>Filtros do catálogo</h3><p class="muted small">Códigos dos perfumes em cada filtro, separados por vírgula.</p>
       ${Object.entries(s.profiles || {}).map(([k, v]) => `<label class="f">${esc(k)}</label><input class="w" data-prof="${esc(k)}" value="${esc(v.join(", "))}">`).join("")}</div>
     <p class="err" id="sErr"></p>
-    <button class="btn primary" id="sSave">Salvar configurações</button>`;
+    <button class="btn primary" id="sSave">Salvar configurações</button>
+    <div class="panel" style="margin-top:24px"><h3>Backup</h3><p class="muted small">O servidor guarda uma cópia automática por dia (últimos 14 dias). Você também pode baixar uma cópia agora e guardar no seu computador.</p>
+      <a class="btn" href="/api/admin/backup" download>Baixar cópia do banco de dados</a></div>`;
   const table = (prefix) => Object.fromEntries(sizes.map((z) => [z, $(prefix + z).value]));
   $("sSave").onclick = async () => {
     const profiles = {};
     document.querySelectorAll("[data-prof]").forEach((i) => profiles[i.dataset.prof] = i.value.split(/[\s,;]+/).filter(Boolean));
     try {
-      await api("/settings", { method: "PUT", body: { perfume_prices: table("pp"), kit_prices: table("kp"), gift_threshold: $("gift").value, whatsapp: $("wa").value, origin_cep: $("cep").value, pickup_enabled: $("pick").checked, pickup_text: $("pickT").value, profiles } });
+      await api("/settings", { method: "PUT", body: { perfume_prices: table("pp"), kit_prices: table("kp"), gift_threshold: $("gift").value, whatsapp: $("wa").value, origin_cep: $("cep").value, pickup_enabled: $("pick").checked, pickup_text: $("pickT").value, profiles,
+        legal_name: $("lName").value, legal_doc: $("lDoc").value, legal_address: $("lAddr").value, contact_email: $("lMail").value } });
       toast("Configurações salvas"); $("sErr").textContent = "";
     } catch (e) { $("sErr").textContent = e.message; }
   };
