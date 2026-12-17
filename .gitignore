@@ -4,3 +4,4 @@ data/*.db
 data/*.db-*
 data/uploads/
 demo-build/
+site-build/
