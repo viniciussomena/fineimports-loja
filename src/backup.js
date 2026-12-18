@@ -2,7 +2,7 @@
 // Cópia de segurança diária de todas as tabelas (produtos, configurações, clientes e pedidos)
 // em DATA_DIR/backups, num arquivo .json.gz. Mantém os últimos BACKUP_KEEP dias (padrão 14).
 // É uma segunda cópia, no servidor da loja, além dos backups automáticos da própria Supabase.
-// As fotos enviadas pelo painel ficam em DATA_DIR/uploads (inclua essa pasta ao trocar de servidor).
+// As fotos enviadas pelo painel ficam na tabela uploads do banco (Supabase), fora deste backup em JSON.
 const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");

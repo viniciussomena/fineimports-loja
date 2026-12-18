@@ -538,3 +538,21 @@ test("entrega por motoboy só para CEP de Maceió, com preço do painel", async 
   d = await (await post("/api/shipping", { cep: "57035-000", items })).json();
   assert.equal(d.options.find((o) => o.id === "local").price, 12.5);
 });
+
+test("cookie corrompido não quebra a loja nem o painel", async () => {
+  const name = (await login()).split("=")[0];
+  const cookie = name + "=%E0%A4%A";
+  const cat = await realFetch(base + "/api/catalog", { headers: { cookie } });
+  assert.equal(cat.status, 200);
+  const adm = await realFetch(base + "/api/admin/orders", { headers: { cookie } });
+  assert.equal(adm.status, 401);
+});
+
+test("robots.txt aponta para o sitemap.xml", async () => {
+  const r = await (await realFetch(base + "/robots.txt")).text();
+  assert.match(r, /Disallow: \/admin/);
+  assert.match(r, /Sitemap: http.*\/sitemap\.xml/);
+  const sm = await realFetch(base + "/sitemap.xml");
+  assert.equal(sm.status, 200);
+  assert.match(await sm.text(), /<loc>http[^<]*\/privacidade<\/loc>/);
+});

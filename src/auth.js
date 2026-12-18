@@ -17,7 +17,9 @@ const safeEq = (a, b) => {
 function readCookie(req) {
   const m = new RegExp(`(?:^|; )${COOKIE}=([^;]+)`).exec(req.headers.cookie || "");
   if (!m) return false;
-  const [exp, sig] = decodeURIComponent(m[1]).split(".");
+  let raw;
+  try { raw = decodeURIComponent(m[1]); } catch { return false; } // cookie corrompido: só não está logado
+  const [exp, sig] = raw.split(".");
   return !!exp && !!sig && safeEq(sig, sign(exp)) && Number(exp) > Date.now();
 }
 

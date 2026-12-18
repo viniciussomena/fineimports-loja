@@ -47,6 +47,7 @@ const baseUrl = (req) => (process.env.PUBLIC_URL || `${req.protocol}://${req.get
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((e) => {
   // Erros de validação (Error simples) são respostas normais ao cliente; só falhas inesperadas vão para o log.
   if (e.constructor !== Error || (e.status || 400) >= 500) console.error(e);
+  if (res.headersSent) return console.error(e); // já respondeu: só registra (responder de novo derrubaria o processo)
   res.status(e.status || 400).json({ error: e.message || "Erro" });
 });
 const clip = (v, n) => String(v ?? "").trim().slice(0, n);
@@ -55,7 +56,9 @@ const clip = (v, n) => String(v ?? "").trim().slice(0, n);
 const hits = new Map();
 function throttle(max, windowMs) {
   return (req, res, next) => {
-    const k = req.path + "|" + req.ip, now = Date.now();
+    // Chave pela rota (ex.: /api/pagamento-teste/:pid), não pelo caminho: trocar o id não zera o limite.
+    const route = req.route ? req.baseUrl + req.route.path : req.path;
+    const k = route + "|" + req.ip, now = Date.now();
     const h = (hits.get(k) || []).filter((t) => now - t < windowMs);
     if (h.length >= max) return res.status(429).json({ error: "Muitas tentativas. Tente de novo em instantes." });
     h.push(now); hits.set(k, h); next();
@@ -167,8 +170,11 @@ app.post("/api/orders/whatsapp", throttle(20, 60 * 60e3), wrap(async (req, res) 
   await insertOrder(order);
   res.json({ order: id });
   // Aviso por e-mail para a loja (depois de responder: o cliente não espera pelo e-mail).
-  const buyer = cup.customer_id ? await one("SELECT name, phone, email FROM customers WHERE id = ?", cup.customer_id) : null;
-  notify.orderWhatsApp(order, buyer, baseUrl(req));
+  // Já respondemos: qualquer erro daqui em diante só vai para o log (não pode derrubar o servidor).
+  try {
+    const buyer = cup.customer_id ? await one("SELECT name, phone, email FROM customers WHERE id = ?", cup.customer_id) : null;
+    notify.orderWhatsApp(order, buyer, baseUrl(req));
+  } catch (e) { console.error("aviso do pedido pelo WhatsApp falhou:", e.message); }
 }));
 
 // Cadastro do Clube FINE (formulário da loja). Exige o aceite explícito.
@@ -495,6 +501,14 @@ app.use("/api", (_req, res) => res.status(404).json({ error: "Não encontrado" }
 // Páginas legais (dados editáveis no painel > Configurações).
 app.get("/privacidade", (_req, res) => res.type("html").send(legal.privacy(settings())));
 app.get("/trocas", (_req, res) => res.type("html").send(legal.returns(settings())));
+// SEO: robots.txt e sitemap.xml usam o endereço atual (funcionam igual depois de trocar para o domínio próprio).
+app.get("/robots.txt", (req, res) => res.type("text/plain").send(
+  `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /pagamento-teste\n\nSitemap: ${baseUrl(req)}/sitemap.xml\n`));
+app.get("/sitemap.xml", (req, res) => {
+  const b = baseUrl(req);
+  const urls = ["/", "/privacidade", "/trocas"].map((u) => `<url><loc>${b}${u}</loc></url>`).join("");
+  res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
+});
 app.get("/descadastrar", wrap(async (req, res) => {
   const ok = await customers.unsubscribe(req.query.t);
   res.status(ok ? 200 : 404).type("html").send(legal.unsubscribed(settings(), ok));
