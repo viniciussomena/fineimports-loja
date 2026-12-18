@@ -584,14 +584,14 @@ function renderBag(){
  b.innerHTML=BAG.map(function(x,i){
   var perfume=!!perf(x.c),kit=x.c==="KIT";
   var size=perfume||kit?'<select data-size="'+i+'" aria-label="Tamanho de '+esc(x.n)+'">'+Object.keys(PRICE).map(function(z){var selected=perfume?x.s===z:x.s.indexOf(z)===0;return '<option value="'+z+'"'+(selected?' selected':'')+'>'+z.toLowerCase()+(kit?' + hidratante 250 g':'')+'</option>'}).join("")+'</select>':'<span class="obs">'+esc(x.s)+'</span>';
-  return '<div class="bi"><div><b>'+(perfume?x.c+' ':'')+esc(x.n)+'</b>'+size+'</div><div class="lp">'+brl(x.q*ShopRules.itemPrice(x))+'</div><div class="qt"><button data-q="'+i+'|-1" aria-label="Diminuir quantidade de '+esc(x.n)+'">−</button><input type="number" min="1" step="1" value="'+x.q+'" data-qty="'+i+'" aria-label="Quantidade de '+esc(x.n)+'"><button data-q="'+i+'|1" aria-label="Aumentar quantidade de '+esc(x.n)+'">+</button><button data-remove="'+i+'" aria-label="Remover '+esc(x.n)+'">×</button></div></div>';
+  return '<div class="bi"><div><b>'+(perfume?x.c+' ':'')+esc(x.n)+'</b>'+size+'</div><div class="lp">'+brl(x.q*ShopRules.itemPrice(x))+'</div><div class="qt"><button data-q="'+i+'|-1" aria-label="Diminuir quantidade de '+esc(x.n)+'">−</button><input type="number" min="1" max="20" step="1" value="'+x.q+'" data-qty="'+i+'" aria-label="Quantidade de '+esc(x.n)+'"><button data-q="'+i+'|1" aria-label="Aumentar quantidade de '+esc(x.n)+'">+</button><button data-remove="'+i+'" aria-label="Remover '+esc(x.n)+'">×</button></div></div>';
  }).join("")+totalsBlock()+giftBlock(bagSum())+(CFG.online_payment?'<button class="btn2 g" id="payOnline">Pagar pelo site · Pix ou cartão</button><div class="or">OU</div>':'')
   +'<a class="btn2'+(CFG.online_payment?'':' g')+'" id="finishWhatsApp" target="_blank" rel="noopener" href="'+wa(orderMsg())+'">Finalizar pelo WhatsApp</a><button class="btn2" data-close2>CONTINUAR COMPRANDO</button><button class="btn2 hold" type="button" data-hold data-hold-ms="1100" aria-label="Esvaziar sacola: mantenha pressionado">SEGURE PARA ESVAZIAR A SACOLA</button>';
  function refresh(){upd();renderBag()}
- b.querySelectorAll("[data-q]").forEach(function(k){k.onclick=function(){var a=k.dataset.q.split("|"),x=BAG[+a[0]];x.q+=+a[1];if(x.q<1)BAG.splice(+a[0],1);refresh()}});
- b.querySelectorAll("[data-qty]").forEach(function(k){k.onchange=function(){var q=Number(k.value);if(!Number.isSafeInteger(q)||q<1){k.value=BAG[+k.dataset.qty].q;return}BAG[+k.dataset.qty].q=q;refresh()}});
+ b.querySelectorAll("[data-q]").forEach(function(k){k.onclick=function(){var a=k.dataset.q.split("|"),x=BAG[+a[0]];x.q=Math.min(20,x.q+(+a[1]));if(x.q<1)BAG.splice(+a[0],1);refresh()}});
+ b.querySelectorAll("[data-qty]").forEach(function(k){k.onchange=function(){var q=Number(k.value);if(!Number.isSafeInteger(q)||q<1){k.value=BAG[+k.dataset.qty].q;return}BAG[+k.dataset.qty].q=Math.min(20,q);refresh()}});
  b.querySelectorAll("[data-remove]").forEach(function(k){k.onclick=function(){BAG.splice(+k.dataset.remove,1);refresh()}});
- b.querySelectorAll("[data-size]").forEach(function(k){k.onchange=function(){var x=BAG[+k.dataset.size];x.s=k.value+(x.c==="KIT"?' + hidratante 250 g':'');x.p=x.c==="KIT"?KP[k.value]:PRICE[k.value];x.api.size=k.value;var same=BAG.find(function(y){return y!==x&&y.c===x.c&&y.n===x.n&&y.s===x.s});if(same){same.q+=x.q;BAG.splice(+k.dataset.size,1)}refresh()}});
+ b.querySelectorAll("[data-size]").forEach(function(k){k.onchange=function(){var x=BAG[+k.dataset.size];x.s=k.value+(x.c==="KIT"?' + hidratante 250 g':'');x.p=x.c==="KIT"?KP[k.value]:PRICE[k.value];x.api.size=k.value;var same=BAG.find(function(y){return y!==x&&y.c===x.c&&y.n===x.n&&y.s===x.s});if(same){same.q=Math.min(20,same.q+x.q);BAG.splice(+k.dataset.size,1)}refresh()}});
  var gc=b.querySelector("#giftChoice");if(gc)gc.onchange=function(){GIFT=gc.value;var a=$("finishWhatsApp");if(a)a.href=wa(orderMsg())};
  b.querySelector("[data-close2]").onclick=function(){$("bag").close()};
  var hc=b.querySelector("[data-hold]");if(hc)hc.addEventListener("hold",function(){clearBag();renderBag();if(window.balloon)balloon("Sacola esvaziada")});
@@ -610,7 +610,16 @@ document.addEventListener("click",function(e){if(e.target.closest("#menu [data-b
 // ---- Sacola salva no aparelho (sobrevive à ida e volta do Mercado Pago) ----
 var BAG_KEY="fine_bag_v1";
 function saveBag(){try{localStorage.setItem(BAG_KEY,JSON.stringify({bag:BAG,gift:GIFT}))}catch(e){}}
-function loadBag(){try{var d=JSON.parse(localStorage.getItem(BAG_KEY)||"null");if(d&&Array.isArray(d.bag)){BAG=d.bag.filter(function(x){return x&&x.api&&x.api.code&&x.q>0});GIFT=d.gift||""}}catch(e){}}
+function loadBag(){try{var d=JSON.parse(localStorage.getItem(BAG_KEY)||"null");if(d&&Array.isArray(d.bag)){BAG=d.bag.filter(function(x){return x&&x.api&&x.api.code&&x.q>0}).filter(repriceItem);GIFT=d.gift&&perf(d.gift)?d.gift:""}}catch(e){}}
+// Sacola salva no aparelho: confere com o catálogo atual (preço novo do painel; tira o que saiu de linha).
+function repriceItem(x){
+ var c=x.api.code,sz=x.api.size,h,l;
+ if(perf(c)){if(!Object.prototype.hasOwnProperty.call(PRICE,sz))return false;x.p=PRICE[sz]}
+ else if(/^K-/.test(c)){if(!kitOf(c.slice(2))||!KP||!Object.prototype.hasOwnProperty.call(KP,sz))return false;x.p=KP[sz]}
+ else if(/^H-/.test(c)){h=hidOf(c.slice(2));if(!h||!(h[4]>0)||(x.api.variant&&h[6].indexOf(x.api.variant)<0))return false;x.p=h[4]}
+ else{l=lipOf(c);if(!l||!(l[4]>0))return false;x.p=l[4]}
+ x.q=Math.min(20,Math.max(1,Math.floor(x.q)||1));return true;
+}
 function clearBag(){BAG=[];GIFT="";upd()}
 function apiItems(){return BAG.map(function(x){return {code:x.api.code,size:x.api.size,variant:x.api.variant,q:x.q}})}
 function logWhatsApp(){try{navigator.sendBeacon("/api/orders/whatsapp",new Blob([JSON.stringify({items:apiItems(),gift:GIFT,coupon:COUPON&&COUPON.code||undefined})],{type:"application/json"}))}catch(e){}}

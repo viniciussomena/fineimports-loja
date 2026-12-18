@@ -59,7 +59,7 @@ function privacy(s) {
 <ul>
 <li><b>Ao comprar pelo site:</b> nome, e-mail, telefone, CEP e endereço de entrega, e os produtos do pedido.</li>
 <li><b>Ao pagar:</b> o pagamento é feito no ambiente do Mercado Pago. <b>Não recebemos nem guardamos</b> números de cartão; recebemos apenas a confirmação e o número do pagamento.</li>
-<li><b>Ao pedir pelo WhatsApp:</b> registramos os produtos da sacola (sem nome ou telefone) e a conversa fica no WhatsApp.</li>
+<li><b>Ao pedir pelo WhatsApp:</b> registramos os produtos da sacola e a conversa fica no WhatsApp. Se você usar o seu código do Clube FINE, o pedido fica ligado ao seu cadastro.</li>
 <li><b>Ao se cadastrar no Clube FINE:</b> nome, WhatsApp, e-mail e, se você quiser informar, preferência (feminino, masculino ou ambos), mês de aniversário e cidade. Guardamos também a data e a versão do aceite.</li>
 <li><b>No seu aparelho:</b> a sacola de compras fica salva no armazenamento local do navegador para você não perdê-la. Não usamos cookies de propaganda nem de rastreamento.</li>
 </ul>
@@ -76,7 +76,7 @@ function privacy(s) {
 <li><b>Mercado Pago</b>, para processar o pagamento.</li>
 <li><b>Correios / Melhor Envio</b>, quando há entrega, para calcular o frete e enviar o pedido.</li>
 <li><b>ViaCEP</b>, serviço público consultado com o CEP digitado para preencher o endereço.</li>
-<li>Serviços de hospedagem, de planilha e de envio de e-mail e mensagens que mantêm o site e o cadastro funcionando.</li>
+<li>Serviços de hospedagem, de banco de dados e de envio de e-mail e mensagens que mantêm o site e o cadastro funcionando.</li>
 </ul>
 <p>Não vendemos nem alugamos seus dados.</p>
 <h2>Por quanto tempo guardamos</h2>

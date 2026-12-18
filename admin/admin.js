@@ -61,7 +61,7 @@ async function renderOrders() {
     ${sum.legal_missing ? '<div class="alert"><b>Faltam os dados da loja</b> (nome, CPF/CNPJ, endereço e e-mail) exigidos por lei para venda online. Preencha em <a href="#settings" data-go="settings">Configurações</a>.</div>' : ""}
     ${sum.online_payment && !sum.webhook_secured ? '<div class="alert"><b>Webhook do Mercado Pago sem assinatura.</b> Defina MERCADO_PAGO_WEBHOOK_SECRET. Enquanto isso, os pagamentos são confirmados pela conciliação automática (a cada 10 minutos).</div>' : ""}
     ${!sum.email_notifications ? '<div class="alert">Aviso por e-mail de pedido pago desligado (defina RESEND_API_KEY, EMAIL_FROM e NOTIFY_EMAIL). Confira os pedidos aqui no painel.</div>' : ""}
-    ${!sum.shipping_quotes ? '<div class="alert">Frete automático desligado (sem MELHOR_ENVIO_TOKEN): no site aparece só a retirada; entregas são combinadas pelo WhatsApp.</div>' : ""}
+    ${!sum.shipping_quotes ? '<div class="alert">Frete automático dos Correios desligado (sem MELHOR_ENVIO_TOKEN): no site aparecem a retirada e o motoboy em Maceió (se ligados em Configurações); entregas para outras cidades são combinadas pelo WhatsApp.</div>' : ""}
     <div class="cards">
       <div class="card"><span class="muted">Vendas hoje</span><b>${brl(sum.today.total)}</b><span class="muted small">${sum.today.n} pedido(s)</span></div>
       <div class="card"><span class="muted">Vendas no mês</span><b>${brl(sum.month.total)}</b><span class="muted small">${sum.month.n} pedido(s) pagos</span></div>
