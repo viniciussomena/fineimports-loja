@@ -445,6 +445,9 @@ admin.delete("/customers/:id", wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Botão "Enviar e-mail de teste": mostra no painel o motivo exato se o aviso de pedido não chega.
+admin.post("/test-email", throttle(6, 60 * 60e3), wrap(async (_req, res) => res.json(await notify.testEmail())));
+
 admin.get("/backup", wrap(async (_req, res) => {
   const file = await backup.snapshot();
   res.download(file, `fineimports-${new Date().toISOString().slice(0, 10)}.json.gz`, () => fs.rm(file, { force: true }, () => {}));

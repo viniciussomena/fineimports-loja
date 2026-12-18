@@ -159,6 +159,22 @@ test("pedido pelo WhatsApp avisa a loja por e-mail (e não o cliente)", async ()
   assert.match(sent[0].html, /F44/);
 });
 
+test("botão de e-mail de teste envia para a loja e explica quando falta configurar", async () => {
+  const cookie = await login();
+  const call = async () => (await realFetch(base + "/api/admin/test-email", { method: "POST", headers: { cookie } })).json();
+  const before = emails.length;
+  let r = await call();
+  assert.equal(r.ok, true, r.message);
+  assert.equal(emails[before].to[0], "dono@loja.exemplo");
+  const key = process.env.RESEND_API_KEY;
+  process.env.RESEND_API_KEY = "depois";
+  r = await call();
+  process.env.RESEND_API_KEY = key;
+  assert.equal(r.ok, false);
+  assert.match(r.message, /RESEND_API_KEY/);
+  assert.equal((await realFetch(base + "/api/admin/test-email", { method: "POST" })).status, 401);
+});
+
 test("conciliação automática dá baixa em pagamento cujo aviso se perdeu", async () => {
   const { order, total } = await (await post("/api/checkout", { ...customer, items: [{ code: "F35", size: "15 ML", q: 1 }] })).json();
   payments["444"] = { id: 444, status: "approved", external_reference: order, transaction_amount: total };

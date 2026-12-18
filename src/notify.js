@@ -66,4 +66,26 @@ async function orderWhatsApp(order, buyer, baseUrl) {
   } catch (e) { console.error("aviso de pedido pelo WhatsApp falhou:", e.message); }
 }
 
-module.exports = { sendEmail, orderPaid, orderWhatsApp, enabled };
+/** Botão "Enviar e-mail de teste" do painel: tenta enviar e explica o problema, se houver. */
+async function testEmail() {
+  const to = process.env.NOTIFY_EMAIL || "";
+  const key = process.env.RESEND_API_KEY || "";
+  if (!key || !/^re_/.test(key)) return { ok: false, message: "A chave do Resend não está configurada. No Render, em Environment, coloque em RESEND_API_KEY a chave que começa com re_." };
+  if (!process.env.EMAIL_FROM) return { ok: false, message: "Falta o remetente (EMAIL_FROM). No Render, em Environment, coloque: FINE Imports <onboarding@resend.dev>" };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, message: "O e-mail que recebe os avisos (NOTIFY_EMAIL) está vazio ou inválido. Coloque no Render o mesmo e-mail da sua conta Resend." };
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [to], subject: "FINE Imports – e-mail de teste", html: "<p>Funcionou! Os avisos de novos pedidos vão chegar neste e-mail.</p>" }),
+    });
+    if (res.ok) return { ok: true, message: `E-mail de teste enviado para ${to}. Confira a caixa de entrada e o Spam.` };
+    const body = await res.json().catch(() => ({}));
+    const detail = String(body.message || body.error || "").slice(0, 300);
+    if (res.status === 401 || res.status === 400 && /api key/i.test(detail)) return { ok: false, message: "A chave do Resend está errada ou foi apagada. Crie outra em resend.com > API Keys e troque RESEND_API_KEY no Render." };
+    if (res.status === 403) return { ok: false, message: `O Resend só entrega no e-mail da própria conta enquanto não há domínio próprio. Coloque em NOTIFY_EMAIL exatamente o e-mail da conta Resend. (Resend: ${detail})` };
+    return { ok: false, message: `O Resend recusou (código ${res.status}): ${detail}` };
+  } catch (e) { return { ok: false, message: "Não foi possível falar com o Resend: " + e.message }; }
+}
+
+module.exports = { sendEmail, orderPaid, orderWhatsApp, testEmail, enabled };

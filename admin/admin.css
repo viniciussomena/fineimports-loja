@@ -66,3 +66,4 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--in
 .btn.hold{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 .btn.hold::before{content:"";position:absolute;inset:0;background:rgba(190,40,60,.22);transform:scaleX(0);transform-origin:left;transition:transform .2s;pointer-events:none}
 .btn.hold.holding::before{transform:scaleX(1);transition:transform var(--hold,1.2s) linear}
+.ok{color:var(--ok,#3fb27f)}

@@ -316,7 +316,15 @@ async function renderSettings() {
     <p class="err" id="sErr"></p>
     <button class="btn primary" id="sSave">Salvar configurações</button>
     <div class="panel" style="margin-top:24px"><h3>Backup</h3><p class="muted small">O servidor guarda uma cópia automática por dia (últimos 14 dias). Você também pode baixar uma cópia agora e guardar no seu computador.</p>
-      <a class="btn" href="/api/admin/backup" download>Baixar cópia dos dados (pedidos, clientes, produtos)</a></div>`;
+      <a class="btn" href="/api/admin/backup" download>Baixar cópia dos dados (pedidos, clientes, produtos)</a></div>
+    <div class="panel"><h3>Aviso de pedidos por e-mail</h3><p class="muted small">A cada pedido você recebe um e-mail. Se não estiver chegando, toque no botão: ele mostra o que falta configurar.</p>
+      <button class="btn" id="tMail">Enviar e-mail de teste</button><p class="small" id="tMailMsg"></p></div>`;
+  $("tMail").onclick = async () => {
+    const b = $("tMail"), m = $("tMailMsg"); b.disabled = true; m.textContent = "Enviando…"; m.className = "small";
+    try { const r = await api("/test-email", { method: "POST" }); m.textContent = r.message; m.className = "small " + (r.ok ? "ok" : "err"); }
+    catch (e) { m.textContent = e.message; m.className = "small err"; }
+    b.disabled = false;
+  };
   const table = (prefix) => Object.fromEntries(sizes.map((z) => [z, $(prefix + z).value]));
   $("sSave").onclick = async () => {
     const profiles = {};
