@@ -274,9 +274,12 @@ admin.get("/summary", (_req, res) => {
 
 admin.get("/orders", (req, res) => {
   const where = [], args = [];
-  if (ORDER_STATUSES.includes(req.query.status)) { where.push("status = ?"); args.push(req.query.status); }
-  if (req.query.q) { where.push("(public_id LIKE ? OR customer_name LIKE ? OR email LIKE ? OR phone LIKE ?)"); const t = `%${clip(req.query.q, 60)}%`; args.push(t, t, t, t); }
-  const rows = db.prepare(`SELECT * FROM orders ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY id DESC LIMIT 300`).all(...args);
+  if (ORDER_STATUSES.includes(req.query.status)) { where.push("o.status = ?"); args.push(req.query.status); }
+  if (req.query.q) { where.push("(o.public_id LIKE ? OR o.customer_name LIKE ? OR o.email LIKE ? OR o.phone LIKE ? OR c.name LIKE ? OR c.phone LIKE ?)"); const t = `%${clip(req.query.q, 60)}%`; args.push(t, t, t, t, t, t); }
+  // Pedido pelo WhatsApp não traz nome/contato; se veio de um cliente com voucher, mostra os dados do cadastro.
+  const rows = db.prepare(`SELECT o.*, coalesce(o.customer_name, c.name) AS customer_name, coalesce(o.email, c.email) AS email,
+      coalesce(o.phone, c.phone) AS phone FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
+    ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY o.id DESC LIMIT 300`).all(...args);
   res.json(rows.map(parseOrder));
 });
 
