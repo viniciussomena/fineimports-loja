@@ -391,6 +391,21 @@ test("voucher vale só na primeira compra e só para o dono do cadastro", async 
   assert.equal(await usable(eva.coupon), true);
 });
 
+test("foto enviada pelo painel fica guardada no banco e é servida pela loja", async () => {
+  const cookie = await login();
+  const png = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4c80000000049454e44ae426082", "hex");
+  let r = await realFetch(base + "/api/admin/upload", { method: "POST", headers: { cookie, "Content-Type": "image/png" }, body: png });
+  const { url } = await r.json();
+  assert.match(url, /^\/uploads\/[\w.-]+\.png$/);
+  r = await realFetch(base + url);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-type"), "image/png");
+  assert.deepEqual(Buffer.from(await r.arrayBuffer()), png);
+  assert.equal((await realFetch(base + "/uploads/nao-existe.png")).status, 404);
+  r = await realFetch(base + "/api/admin/upload", { method: "POST", headers: { cookie, "Content-Type": "image/png" }, body: Buffer.from("nao sou imagem") });
+  assert.equal(r.status, 400);
+});
+
 test("voucher pode ser desligado no painel (0%)", async () => {
   const cookie = await login();
   const put = (v) => realFetch(base + "/api/admin/settings", { method: "PUT", headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify({ welcome_coupon_percent: v }) });

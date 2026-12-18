@@ -79,6 +79,16 @@ CREATE INDEX IF NOT EXISTS orders_created ON orders (created_at);
 CREATE INDEX IF NOT EXISTS orders_customer ON orders (customer_id);
 CREATE INDEX IF NOT EXISTS orders_status ON orders (status);
 
+-- Fotos enviadas pelo painel: ficam no banco, para o site poder rodar em qualquer hospedagem
+-- (inclusive as que apagam o disco a cada reinício).
+CREATE TABLE IF NOT EXISTS uploads (
+  name       text PRIMARY KEY,
+  type       text NOT NULL,
+  data       bytea NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE uploads   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE products  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE settings  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE customers ENABLE ROW LEVEL SECURITY;
@@ -88,6 +98,6 @@ ALTER TABLE orders    ENABLE ROW LEVEL SECURITY;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
-    REVOKE ALL ON TABLE products, settings, customers, orders FROM anon, authenticated;
+    REVOKE ALL ON TABLE products, settings, customers, orders, uploads FROM anon, authenticated;
   END IF;
 END $$;

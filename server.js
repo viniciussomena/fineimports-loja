@@ -15,6 +15,8 @@ const notify = require("./src/notify");
 const customers = require("./src/customers");
 
 // Em produção, o servidor se recusa a subir com configuração insegura.
+// Render informa o endereço público sozinho; vale como PUBLIC_URL se ela não foi preenchida.
+if (!process.env.PUBLIC_URL && process.env.RENDER_EXTERNAL_URL) process.env.PUBLIC_URL = process.env.RENDER_EXTERNAL_URL;
 const IS_PROD = process.env.NODE_ENV === "production";
 if (IS_PROD) {
   const problems = [];
@@ -42,7 +44,7 @@ app.use((_req, res, next) => {
 });
 
 const baseUrl = (req) => (process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
-const wrap = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((e) => {
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((e) => {
   // Erros de validação (Error simples) são respostas normais ao cliente; só falhas inesperadas vão para o log.
   if (e.constructor !== Error || (e.status || 400) >= 500) console.error(e);
   res.status(e.status || 400).json({ error: e.message || "Erro" });
@@ -408,13 +410,14 @@ admin.put("/settings", wrap(async (req, res) => {
 // Envio de foto: corpo da requisição é a própria imagem (até 5 MB).
 const IMG_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const MAGIC = { jpg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47], webp: [0x52, 0x49, 0x46, 0x46] };
-admin.post("/upload", express.raw({ type: Object.keys(IMG_TYPES), limit: "5mb" }), (req, res) => {
-  const ext = IMG_TYPES[req.get("content-type")];
+admin.post("/upload", express.raw({ type: Object.keys(IMG_TYPES), limit: "5mb" }), wrap(async (req, res) => {
+  const type = req.get("content-type"), ext = IMG_TYPES[type];
   if (!ext || !Buffer.isBuffer(req.body) || !MAGIC[ext].every((b, i) => req.body[i] === b)) return res.status(400).json({ error: "Envie uma imagem JPG, PNG ou WEBP" });
   const file = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${ext}`;
-  fs.writeFileSync(path.join(DATA_DIR, "uploads", file), req.body);
+  // Guarda no banco (não se perde se a hospedagem apagar o disco).
+  await run("INSERT INTO uploads (name, type, data) VALUES (?, ?, ?)", file, type, req.body);
   res.json({ url: `/uploads/${file}` });
-});
+}));
 
 // Download de uma cópia do banco de dados (pedidos, produtos e configurações).
 admin.get("/customers", wrap(async (req, res) => res.json({ stats: await customers.stats(), customers: await customers.list(req.query) })));
@@ -457,7 +460,14 @@ app.get("/descadastrar", wrap(async (req, res) => {
 }));
 
 const longCache = { maxAge: "30d" };
+// Fotos enviadas pelo painel: primeiro as antigas, que estão no disco; depois as do banco.
 app.use("/uploads", express.static(path.join(DATA_DIR, "uploads"), longCache));
+app.get("/uploads/:file", wrap(async (req, res, next) => {
+  if (!/^[\w.-]+$/.test(req.params.file)) return next();
+  const u = await one("SELECT type, data FROM uploads WHERE name = ?", req.params.file);
+  if (!u) return next();
+  res.set("Cache-Control", "public, max-age=2592000, immutable").type(u.type).send(u.data);
+}));
 app.use("/img", express.static(path.join(__dirname, "public", "img"), longCache));
 app.use("/perfumes", express.static(path.join(__dirname, "public", "perfumes"), longCache));
 app.use("/admin", express.static(path.join(__dirname, "admin"), { maxAge: 0 }));

@@ -113,6 +113,19 @@ original/            cópia do HTML exportado do Lovable (backup)
 Pedidos, clientes, produtos e configurações ficam na Supabase (com backup da própria Supabase).
 O servidor guarda ainda uma cópia diária em `DATA_DIR/backups` e as fotos enviadas pelo painel em `DATA_DIR/uploads`.
 
+## Hospedar no Render (grátis, sem cartão)
+
+1. Crie a conta em render.com usando **Sign in with GitHub**.
+2. **New > Blueprint**, escolha o repositório `fineimports-loja` (ele lê o `render.yaml`).
+3. O Render pede dois valores, digitados só na tela dele:
+   - `DATABASE_URL`: o endereço do **Session pooler** da Supabase, com a senha do banco.
+   - `ADMIN_PASSWORD`: a senha do painel (12 caracteres ou mais).
+   A `SESSION_SECRET` é gerada sozinha, e o endereço `https://...onrender.com` vira o `PUBLIC_URL` automaticamente.
+4. **Apply**. Em 2 a 4 minutos a loja abre em `https://fineimports.onrender.com` (ou parecido); painel em `/admin`.
+5. Chaves do Mercado Pago, e-mail e frete: no Render, **Environment > Add Environment Variable**.
+
+No plano grátis o servidor "dorme" após 15 minutos sem visitas, e a primeira visita depois disso demora uns 50 segundos. O plano Starter (US$ 7/mês) fica sempre ligado. Pedidos, clientes, produtos e fotos enviadas ficam na Supabase, então nada se perde quando ele reinicia. Domínio próprio: **Settings > Custom Domains**.
+
 ## Hospedar na Oracle Cloud (grátis)
 
 1. Crie a conta em oracle.com/cloud/free (região **Brazil East – São Paulo**).

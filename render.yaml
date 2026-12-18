@@ -1,0 +1,23 @@
+# Hospedagem no Render (render.com): New > Blueprint > escolha este repositório.
+# O Render pede, na tela dele, os valores marcados com "sync: false" (nunca ficam no GitHub).
+services:
+  - type: web
+    name: fineimports
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/catalog
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
