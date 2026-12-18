@@ -330,7 +330,6 @@ footer .legal{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap}footer .legal
    <h1 class="wm notranslate" translate="no">FINE</h1>
    <div class="tag notranslate" translate="no">IMPORTS · EAU DE PARFUM</div>
  </div>
- <div class="hf"><img src="/hero-frasco-100ml.png?v=20261215" alt="Frasco FINE 100 ml" onload="this.closest('.hero').classList.add('hasf')" onerror="this.parentNode.remove()"></div>
  <div class="cta">
   <button id="ro" class="g">Referências olfativas</button>
   <button id="rk">Kits com hidratante</button>
@@ -598,7 +597,7 @@ function renderBag(){
  var po=b.querySelector("#payOnline");if(po)po.onclick=renderCheckout;
  b.querySelector("#finishWhatsApp").addEventListener("click",function(){logWhatsApp()});
 }
-function openBag(){renderBag();if(!$("bag").open)$("bag").showModal();$("bag").scrollTop=0}
+function openBag(){checkCoupon();renderBag();if(!$("bag").open)$("bag").showModal();$("bag").scrollTop=0}
 document.addEventListener("click",function(e){
  var a=e.target.closest("[data-add]");
  if(a){var q=a.dataset.add.split("|");addItem(q[0],q[1]);var sp=a.querySelector("small"),o=sp.textContent;sp.textContent="ADICIONADO ✓";setTimeout(function(){sp.textContent=o},1500);return}
@@ -679,6 +678,9 @@ function pay(btn){
 var COUPON=null,CK="fine_coupon_v1",VSKIP="fine_voucher_skip";
 function loadCoupon(){try{COUPON=JSON.parse(localStorage.getItem(CK)||"null")}catch(e){COUPON=null}}
 function saveCoupon(){try{COUPON?localStorage.setItem(CK,JSON.stringify(COUPON)):localStorage.removeItem(CK)}catch(e){}}
+// Com servidor: confere se o voucher guardado no aparelho ainda vale (já usado = some o desconto).
+var CCHK=0;function checkCoupon(){if(!CFG.leads_api||!COUPON||!COUPON.code||COUPON.used||Date.now()-CCHK<6e4)return;CCHK=Date.now();
+ fetch("/api/coupon?code="+encodeURIComponent(COUPON.code)).then(function(r){return r.ok?r.json():null}).then(function(d){if(d&&d.usable===false&&COUPON&&!COUPON.used){COUPON.used=true;saveCoupon();upd();if($("bag").open)renderBag()}}).catch(function(){})}
 function couponPct(){var n=Number(CFG.welcome_coupon_percent);return n>0&&n<=50?n:0}
 function activeCoupon(){return COUPON&&COUPON.code?{code:COUPON.code,pct:COUPON.pct||couponPct(),used:!!COUPON.used}:null}
 // Código no formato FINE-XXXXXX (só na loja estática; com servidor, quem gera é o servidor).
@@ -807,7 +809,7 @@ function boot(){
   $("legalFoot").textContent=[CFG.legal_name||"FINE Imports",CFG.legal_doc?(CFG.legal_doc.length>14?"CNPJ ":"CPF ")+CFG.legal_doc:"",CFG.legal_address||"",CFG.contact_email||""].filter(Boolean).join(" · ");
   if(CFG.online_payment)$("howTo").textContent="Monte sua sacola e pague pelo site, ou envie o pedido pelo WhatsApp.";
   if(CFG.online_payment)$("payInfo").textContent="Pix, cartão de crédito ou boleto pelo site (Mercado Pago), ou combine pelo WhatsApp.";
-  loadCoupon();loadBag();upd();preloadPhotos();clubInit();voucherInit();
+  loadCoupon();loadBag();upd();checkCoupon();preloadPhotos();clubInit();voucherInit();
   var q=new URLSearchParams(location.search),pid=q.get("pedido");
   if(pid){showStatus(pid,0);history.replaceState(null,"",location.pathname+(/pending|in_process/.test(location.search)?"?status=pending":""))}
  }).catch(function(){document.querySelector(".info").insertAdjacentHTML("beforebegin",'<p style="text-align:center;padding:20px;text-transform:none">Não foi possível carregar o catálogo. Recarregue a página.</p>')});

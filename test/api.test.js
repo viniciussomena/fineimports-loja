@@ -382,6 +382,13 @@ test("voucher vale só na primeira compra e só para o dono do cadastro", async 
   // Depois de usado, o cupom não vale mais.
   r = await post("/api/checkout", { ...danic, items, coupon: dani.coupon }, ip(7));
   assert.equal(r.status, 400);
+
+  // O navegador consulta se o voucher guardado ainda vale (para tirar o desconto da mensagem do WhatsApp).
+  const usable = async (code) => (await (await realFetch(base + "/api/coupon?code=" + encodeURIComponent(code))).json()).usable;
+  assert.equal(await usable(dani.coupon), false);
+  assert.equal(await usable("FINE-XXXXXX"), false);
+  const eva = await (await post("/api/leads", { name: "Eva Nova", phone: "82 94444-5555", email: "eva@exemplo.com", consent: true }, ip(8))).json();
+  assert.equal(await usable(eva.coupon), true);
 });
 
 test("voucher pode ser desligado no painel (0%)", async () => {

@@ -175,6 +175,13 @@ app.post("/api/leads", throttle(8, 60 * 60e3), wrap(async (req, res) => {
   res.json({ ok: true, coupon: c.code, percent: pct, used: c.used });
 }));
 
+// O navegador pergunta se o voucher guardado ainda vale (só sim/não; não revela de quem é o código).
+app.get("/api/coupon", throttle(60, 60 * 60e3), wrap(async (req, res) => {
+  const c = await customers.findCoupon(String(req.query.code || "").slice(0, 20));
+  const usable = !!(c && c.usable && couponPercent() && !(await customers.hasPaidOrders({ customer_id: c.customer_id })));
+  res.set("Cache-Control", "no-store").json({ usable });
+}));
+
 app.get("/api/orders/:pid", wrap(async (req, res) => {
   const o = await one("SELECT public_id, status, total, created_at, shipping_name FROM orders WHERE public_id = ?", String(req.params.pid).toUpperCase().slice(0, 20));
   if (!o) return res.status(404).json({ error: "Pedido não encontrado" });
