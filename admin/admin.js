@@ -5,6 +5,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const brl = (v) => "R$ " + Number(v || 0).toFixed(2).replace(".", ",");
 const when = (s) => new Date(s.replace(" ", "T") + "Z").toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
+const CHANNEL = { online: "Site", whatsapp: "WhatsApp", teste: "Teste" };
 async function api(path, opts = {}) {
   const r = await fetch("/api/admin" + path, {
     ...opts,
@@ -73,7 +74,7 @@ async function renderOrders() {
       <button class="btn" id="fRefresh">Atualizar</button>
     </div>
     <table><thead><tr><th>Nº</th><th>Data</th><th class="hide-sm">Cliente</th><th class="hide-sm">Canal</th><th>Total</th><th>Status</th></tr></thead>
-    <tbody>${orders.map((o) => `<tr data-id="${o.id}"><td><b>${esc(o.public_id)}</b></td><td>${when(o.created_at)}</td><td class="hide-sm">${esc(o.customer_name || "—")}</td><td class="hide-sm">${o.channel === "online" ? "Site" : "WhatsApp"}</td><td class="num">${brl(o.total)}</td><td>${badge(o.status)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Nenhum pedido ainda.</td></tr>'}</tbody></table>`;
+    <tbody>${orders.map((o) => `<tr data-id="${o.id}"><td><b>${esc(o.public_id)}</b></td><td>${when(o.created_at)}</td><td class="hide-sm">${esc(o.customer_name || "—")}</td><td class="hide-sm">${CHANNEL[o.channel] || "WhatsApp"}</td><td class="num">${brl(o.total)}</td><td>${badge(o.status)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Nenhum pedido ainda.</td></tr>'}</tbody></table>`;
   $("fStatus").onchange = (e) => { orderFilter.status = e.target.value; renderOrders(); };
   $("fQ").onchange = (e) => { orderFilter.q = e.target.value; renderOrders(); };
   $("fRefresh").onclick = renderOrders;
@@ -86,14 +87,14 @@ function openOrder(o) {
   const phone = String(o.phone || "").replace(/\D/g, "");
   const waNum = phone.length >= 12 ? phone : phone ? "55" + phone : "";
   openDrawer(`Pedido ${esc(o.public_id)}`, `
-    <p>${badge(o.status)} <span class="muted small">· ${o.channel === "online" ? "pago pelo site" : "enviado pelo WhatsApp"} · ${when(o.created_at)}</span></p>
+    <p>${badge(o.status)} <span class="muted small">· ${o.channel === "online" ? "pago pelo site" : o.channel === "teste" ? "TESTE (pagamento simulado, não é venda)" : "enviado pelo WhatsApp"} · ${when(o.created_at)}</span></p>
     <h3>Itens</h3>
     ${o.items.map((i) => `<div class="line"><span>${i.q}× ${esc(i.name)} <span class="muted">(${esc(i.size)})</span></span><span>${brl(i.line)}</span></div>`).join("")}
     ${o.gift_code !== null ? `<div class="line"><span>Brinde: perfume 15 ml ${esc(o.gift_code || "(fragrância não escolhida)")}</span><span>—</span></div>` : ""}
     ${o.discount > 0 ? `<div class="line"><span>Cupom ${esc(o.coupon || "")}</span><span>−${brl(o.discount)}</span></div>` : ""}
     ${o.shipping_name ? `<div class="line"><span>Entrega: ${esc(o.shipping_name)}</span><span>${brl(o.shipping_price)}</span></div>` : ""}
     <div class="line"><b>Total</b><b>${brl(o.total)}</b></div>
-    ${o.channel === "online" ? `<h3 style="margin-top:20px">Cliente</h3><dl class="kv">
+    ${o.channel !== "whatsapp" ? `<h3 style="margin-top:20px">Cliente</h3><dl class="kv">
       <dt>Nome</dt><dd>${esc(o.customer_name)}</dd><dt>E-mail</dt><dd>${esc(o.email)}</dd><dt>Telefone</dt><dd>${esc(o.phone)}</dd>
       ${a ? `<dt>Endereço</dt><dd>${esc(a.street)}, ${esc(a.number)}${a.complement ? " – " + esc(a.complement) : ""}<br>${esc(a.district)} · ${esc(a.city)}/${esc(a.uf)} · CEP ${esc(o.cep)}</dd>` : ""}
       <dt>Mercado Pago</dt><dd>${esc(o.mp_status || "sem pagamento ainda")}${o.mp_payment_id ? ` · nº ${esc(o.mp_payment_id)}` : ""}</dd></dl>`
@@ -105,7 +106,7 @@ function openOrder(o) {
     <p class="err" id="oErr"></p>
     <div class="actions">
       <button class="btn primary" id="oSave">Salvar</button>
-      ${o.channel === "online" ? '<button class="btn" id="oSync">Reconsultar pagamento</button>' : ""}
+      ${o.channel !== "whatsapp" ? '<button class="btn" id="oSync">Reconsultar pagamento</button>' : ""}
       ${waNum ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${waNum}?text=${encodeURIComponent(`Oi, ${o.customer_name || ""}! Aqui é da FINE Imports, sobre o seu pedido ${o.public_id}.`)}">WhatsApp do cliente ↗</a>` : ""}
     </div>`);
   $("oSave").onclick = async () => {
@@ -168,7 +169,7 @@ function openCustomer(c) {
     </div>
     ${c.coupon_code ? `<p>Voucher <b>${esc(c.coupon_code)}</b> · ${c.coupon_used_at ? `usado em ${when(c.coupon_used_at)}${c.coupon_order ? ` (pedido ${esc(c.coupon_order)})` : ""}` : "ainda não usado"}</p>` : ""}
     <h3>Pedidos</h3>
-    ${(c.order_list || []).map((o) => `<div class="line"><span>${esc(o.public_id)} · ${when(o.created_at)} · ${o.channel === "online" ? "Site" : "WhatsApp"}${o.coupon ? ` · cupom −${brl(o.discount)}` : ""}</span><span>${brl(o.total)} ${badge(o.status)}</span></div>`).join("") || '<p class="muted small">Nenhum pedido ligado a este cadastro ainda. Pedidos pelo site e pelo WhatsApp (de quem resgatou o voucher) aparecem aqui.</p>'}
+    ${(c.order_list || []).map((o) => `<div class="line"><span>${esc(o.public_id)} · ${when(o.created_at)} · ${CHANNEL[o.channel] || "WhatsApp"}${o.coupon ? ` · cupom −${brl(o.discount)}` : ""}</span><span>${brl(o.total)} ${badge(o.status)}</span></div>`).join("") || '<p class="muted small">Nenhum pedido ligado a este cadastro ainda. Pedidos pelo site e pelo WhatsApp (de quem resgatou o voucher) aparecem aqui.</p>'}
     <h3 style="margin-top:20px">Dados</h3>` : ""}
     <label class="f" for="kN">Nome</label><input id="kN" value="${v("name")}" maxlength="80">
     <label class="f" for="kP">WhatsApp com DDD</label><input id="kP" type="tel" value="${esc(phone)}" maxlength="20">
@@ -304,7 +305,10 @@ async function renderSettings() {
       <label class="f" for="wa">WhatsApp da loja (com 55 e DDD)</label><input id="wa" class="w" value="${esc(s.whatsapp)}">
       <label class="f" for="cep">CEP de onde saem os envios</label><input id="cep" class="w" value="${esc(s.origin_cep)}">
       <label class="check"><input type="checkbox" id="pick"${s.pickup_enabled ? " checked" : ""}> Oferecer retirada / entrega local</label>
-      <label class="f" for="pickT">Texto da retirada</label><input id="pickT" class="w" value="${esc(s.pickup_text)}"></div>
+      <label class="f" for="pickT">Texto da retirada</label><input id="pickT" class="w" value="${esc(s.pickup_text)}">
+      <label class="check"><input type="checkbox" id="locOn"${s.local_delivery_enabled !== false ? " checked" : ""}> Entrega por motoboy em Maceió (só CEPs 57000-000 a 57099-999)</label>
+      <label class="f" for="locP">Preço da entrega em Maceió (R$)</label><input id="locP" class="w" type="number" step="0.01" min="0" value="${s.local_delivery_price ?? 10}">
+      <label class="f" for="locT">Texto da entrega em Maceió</label><input id="locT" class="w" value="${esc(s.local_delivery_text || "Entrega em Maceió (motoboy)")}"></div>
     <div class="panel"><h3>Dados da loja (aparecem no rodapé e nas páginas legais)</h3>
       <p class="muted small">Exigidos para venda online (Decreto 7.962/2013). Veja as páginas <a href="/privacidade" target="_blank">Privacidade</a> e <a href="/trocas" target="_blank">Trocas</a>.</p>
       <label class="f" for="lName">Nome ou razão social</label><input id="lName" class="w" value="${esc(s.legal_name || "")}" placeholder="ex.: FINE Imports Comércio de Perfumes Ltda">
@@ -317,8 +321,19 @@ async function renderSettings() {
     <button class="btn primary" id="sSave">Salvar configurações</button>
     <div class="panel" style="margin-top:24px"><h3>Backup</h3><p class="muted small">O servidor guarda uma cópia automática por dia (últimos 14 dias). Você também pode baixar uma cópia agora e guardar no seu computador.</p>
       <a class="btn" href="/api/admin/backup" download>Baixar cópia dos dados (pedidos, clientes, produtos)</a></div>
+    <div class="panel"><h3>Pagamento pelo site</h3><div id="payInfo" class="small muted">Carregando…</div></div>
     <div class="panel"><h3>Aviso de pedidos por e-mail</h3><p class="muted small">A cada pedido você recebe um e-mail. Se não estiver chegando, toque no botão: ele mostra o que falta configurar.</p>
       <button class="btn" id="tMail">Enviar e-mail de teste</button><p class="small" id="tMailMsg"></p></div>`;
+  api("/payments").then((p) => {
+    const mode = { teste: "<b>Modo teste</b> — o Mercado Pago ainda não está ligado. Os clientes finalizam pelo WhatsApp. Você (logado aqui) pode testar a compra pelo site: abra a loja neste mesmo navegador.",
+      sandbox: "<b>Mercado Pago de teste (sandbox)</b> — use cartões de teste do Mercado Pago. Nada é cobrado de verdade.",
+      producao: "<b>Mercado Pago ligado</b> — os clientes já pagam pelo site (Pix, cartão e boleto)." }[p.mode];
+    $("payInfo").innerHTML = `<p>${mode}</p>`
+      + (p.mode !== "teste" ? `<p>Aviso automático de pagamento (webhook): ${p.webhook_secured ? "✅ protegido" : "⚠️ falta MERCADO_PAGO_WEBHOOK_SECRET (os pagamentos ainda são confirmados a cada 10 minutos)"}</p><p>Endereço do aviso no Mercado Pago: <code>${esc(p.public_url)}/api/webhooks/mercadopago</code></p>` : "")
+      + `<p>Pedidos de teste guardados: <b>${p.test_orders}</b> ${p.test_orders ? '<button class="btn" id="delTests">Apagar pedidos de teste</button>' : ""}</p>`;
+    const d = $("delTests");
+    if (d) d.onclick = async () => { const r = await api("/test-orders", { method: "DELETE" }); toast(`${r.removed} pedido(s) de teste apagado(s)`); go("settings"); };
+  }).catch((e) => { $("payInfo").textContent = e.message; });
   $("tMail").onclick = async () => {
     const b = $("tMail"), m = $("tMailMsg"); b.disabled = true; m.textContent = "Enviando…"; m.className = "small";
     try { const r = await api("/test-email", { method: "POST" }); m.textContent = r.message; m.className = "small " + (r.ok ? "ok" : "err"); }
@@ -331,6 +346,7 @@ async function renderSettings() {
     document.querySelectorAll("[data-prof]").forEach((i) => profiles[i.dataset.prof] = i.value.split(/[\s,;]+/).filter(Boolean));
     try {
       await api("/settings", { method: "PUT", body: { perfume_prices: table("pp"), kit_prices: table("kp"), gift_threshold: $("gift").value, welcome_coupon_percent: $("vPct").value, whatsapp: $("wa").value, origin_cep: $("cep").value, pickup_enabled: $("pick").checked, pickup_text: $("pickT").value, profiles,
+        local_delivery_enabled: $("locOn").checked, local_delivery_price: $("locP").value, local_delivery_text: $("locT").value,
         legal_name: $("lName").value, legal_doc: $("lDoc").value, legal_address: $("lAddr").value, contact_email: $("lMail").value } });
       toast("Configurações salvas"); $("sErr").textContent = "";
     } catch (e) { $("sErr").textContent = e.message; }

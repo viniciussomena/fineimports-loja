@@ -122,7 +122,7 @@ async function hasPaidOrders({ customer_id = null, email = null, phone = null } 
   if (e) { cond.push("lower(email) = ?"); args.push(e); }
   if (tail.length === 9) { cond.push(`${digitsSql("phone")} LIKE ?`); args.push("%" + tail); }
   if (!cond.length) return false;
-  return !!(await one(`SELECT 1 FROM orders WHERE status IN ${PAID_STATUSES} AND (${cond.join(" OR ")}) LIMIT 1`, ...args));
+  return !!(await one(`SELECT 1 FROM orders WHERE status IN ${PAID_STATUSES} AND channel <> 'teste' AND (${cond.join(" OR ")}) LIMIT 1`, ...args));
 }
 const owner = (id) => one("SELECT id, phone, email FROM customers WHERE id = ?", id);
 // O cupom é pessoal: quem compra precisa usar o mesmo WhatsApp ou e-mail do cadastro.
@@ -164,7 +164,7 @@ async function list({ q = "", filter = "ativos", interest = "", limit = 500 } = 
   const sql = `SELECT c.*, ${PAID_STATS} FROM customers c ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY c.created_at DESC LIMIT ?`;
   return all(sql, ...args, Math.min(Number(limit) || 500, 5000));
 }
-const PAID = "o.customer_id = c.id AND o.status IN ('pago','enviado','entregue')";
+const PAID = "o.customer_id = c.id AND o.status IN ('pago','enviado','entregue') AND o.channel <> 'teste'";
 const PAID_STATS = `(SELECT COUNT(*) FROM orders o WHERE ${PAID}) AS paid_orders,
   (SELECT COALESCE(SUM(o.total), 0) FROM orders o WHERE ${PAID}) AS spent,
   (SELECT MAX(o.created_at) FROM orders o WHERE ${PAID}) AS last_paid_at`;
@@ -188,7 +188,7 @@ async function stats() {
       COUNT(*) FILTER (WHERE coupon_code IS NOT NULL) AS coupons,
       COUNT(*) FILTER (WHERE coupon_used_at IS NOT NULL) AS coupons_used
     FROM customers`, new Date().getMonth() + 1);
-  r.buyers = (await one("SELECT COUNT(DISTINCT customer_id) n FROM orders WHERE customer_id IS NOT NULL AND status IN ('pago','enviado','entregue')")).n;
+  r.buyers = (await one("SELECT COUNT(DISTINCT customer_id) n FROM orders WHERE customer_id IS NOT NULL AND status IN ('pago','enviado','entregue') AND channel <> 'teste'")).n;
   return r;
 }
 async function remove(id) {

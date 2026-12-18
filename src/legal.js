@@ -115,4 +115,35 @@ function unsubscribed(s, ok) {
     : "<p>Não encontramos esse cadastro. Se ainda recebe mensagens, responda <b>SAIR</b> no WhatsApp ou fale com a gente.</p>", s);
 }
 
-module.exports = { unsubscribed, privacy, returns, identity, missingLegal };
+const simplePage = (title, html, s) => layout(title, html, s || {});
+
+const brl = (n) => "R$ " + Number(n || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+/** Página que faz o papel do Mercado Pago no modo de teste (só o dono logado no painel abre). */
+function testPaymentPage(o, s) {
+  const pid = esc(o.public_id);
+  return layout("Pagamento de teste", `
+<div style="border:2px dashed #C9A961;padding:14px 16px;margin:0 0 20px;background:#FBF6EA">
+  <b>MODO TESTE</b> — só você vê esta página, porque está logado no painel. Nenhum dinheiro é cobrado.
+  Quando o Mercado Pago for ligado, os clientes vão para a página de pagamento dele em vez desta.
+</div>
+<p>Pedido <b>${pid}</b><br>Total: <b>${esc(brl(o.total))}</b></p>
+<p>Escolha o que o "Mercado Pago" responde:</p>
+<p><button data-r="approved" style="${BTN}background:#0B1A33;color:#F4EBD9">Aprovar pagamento (Pix)</button></p>
+<p><button data-r="pending" style="${BTN}">Deixar pendente (boleto)</button></p>
+<p><button data-r="rejected" style="${BTN}">Recusar pagamento (cartão)</button></p>
+<p id="msg" role="alert" style="color:#9b1c2e"></p>
+<script>
+document.querySelectorAll("button[data-r]").forEach(function (b) {
+  b.onclick = function () {
+    document.querySelectorAll("button[data-r]").forEach(function (x) { x.disabled = true; });
+    fetch("/api/pagamento-teste/${pid}", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ result: b.dataset.r }) })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "Erro"); return d; }); })
+      .then(function (d) { location.href = d.redirect; })
+      .catch(function (e) { document.getElementById("msg").textContent = e.message; document.querySelectorAll("button[data-r]").forEach(function (x) { x.disabled = false; }); });
+  };
+});
+</script>`, s || {});
+}
+const BTN = "width:100%;max-width:420px;padding:14px;border:1px solid #0B1A33;background:#fff;color:#0B1A33;font:600 14px Inter,Arial,sans-serif;letter-spacing:.08em;cursor:pointer;";
+
+module.exports = { unsubscribed, privacy, returns, identity, missingLegal, simplePage, testPaymentPage };

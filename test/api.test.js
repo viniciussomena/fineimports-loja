@@ -446,3 +446,95 @@ test("voucher pode ser desligado no painel (0%)", async () => {
   assert.equal(r.coupon, undefined);
   assert.equal((await put(10)).status, 200);
 });
+
+test("modo teste: sem credenciais, só o dono logado paga pelo site, e o pedido de teste nunca conta como venda", async () => {
+  const token = process.env.MERCADO_PAGO_ACCESS_TOKEN;
+  delete process.env.MERCADO_PAGO_ACCESS_TOKEN;
+  try {
+    const cookie = await login();
+    const ip = (n) => ({ "X-Forwarded-For": "10.9.9." + n });
+    // Visitante comum não vê nem consegue usar o pagamento pelo site.
+    let cat = await (await realFetch(base + "/api/catalog")).json();
+    assert.equal(cat.settings.online_payment, false);
+    assert.equal(cat.settings.payment_test, false);
+    let r = await post("/api/checkout", { ...customer, items: [{ code: "M51", size: "100 ML", q: 1 }] }, ip(1));
+    assert.equal(r.status, 400);
+    assert.equal((await realFetch(base + "/pagamento-teste?pedido=X", { redirect: "manual" })).status, 302);
+
+    // O dono (logado) vê o modo teste.
+    cat = await (await realFetch(base + "/api/catalog", { headers: { cookie } })).json();
+    assert.equal(cat.settings.online_payment, true);
+    assert.equal(cat.settings.payment_test, true);
+
+    // Cliente com voucher: o teste não pode gastar o voucher de verdade.
+    const lead = await (await post("/api/leads", { name: "Dona Teste", phone: "82 95555-1212", email: "dona@exemplo.com", consent: true }, ip(2))).json();
+    const buyer = { name: "Dona Teste", email: "dona@exemplo.com", phone: "82 95555-1212", shipping: "pickup" };
+    r = await post("/api/checkout", { ...buyer, items: [{ code: "M51", size: "100 ML", q: 1 }], coupon: lead.coupon }, { cookie, ...ip(3) });
+    const order = await r.json();
+    assert.equal(r.status, 200, JSON.stringify(order));
+    assert.equal(order.total, 144);
+    assert.match(order.url, new RegExp("/pagamento-teste\\?pedido=" + order.order + "$"));
+    const page = await realFetch(base + "/pagamento-teste?pedido=" + order.order, { headers: { cookie } });
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /MODO TESTE/);
+
+    // Visitante não aprova pagamento de teste.
+    r = await post("/api/pagamento-teste/" + order.order, { result: "approved" }, ip(4));
+    assert.equal(r.status, 403);
+
+    const before = emails.length;
+    r = await post("/api/pagamento-teste/" + order.order, { result: "approved" }, { cookie });
+    const paid = await r.json();
+    assert.equal(paid.status, "pago");
+    assert.match(paid.redirect, new RegExp("pedido=" + order.order));
+    assert.equal((await (await realFetch(base + "/api/orders/" + order.order)).json()).status, "pago");
+    await new Promise((res) => setTimeout(res, 50));
+    const sent = emails.slice(before);
+    assert.equal(sent.length, 1, "teste: e-mail só para a loja");
+    assert.match(sent[0].subject, /^\[TESTE\]/);
+
+    // Não conta como venda, não gasta o voucher, não vira "cliente que já comprou".
+    const sum = await (await realFetch(base + "/api/admin/summary", { headers: { cookie } })).json();
+    const list = await (await realFetch(base + "/api/admin/orders?q=" + order.order, { headers: { cookie } })).json();
+    assert.equal(list[0].channel, "teste");
+    const c = (await (await realFetch(base + "/api/admin/customers?filter=todos&q=dona", { headers: { cookie } })).json()).customers[0];
+    assert.equal(c.coupon_used_at, null);
+    assert.equal(c.paid_orders, 0);
+    assert.equal(typeof sum.today.n, "number");
+    const usable = (await (await realFetch(base + "/api/coupon?code=" + lead.coupon)).json()).usable;
+    assert.equal(usable, true);
+
+    // Recusado vira cancelado.
+    const o2 = await (await post("/api/checkout", { ...buyer, items: [{ code: "F21", size: "15 ML", q: 1 }] }, { cookie, ...ip(5) })).json();
+    assert.equal((await (await post("/api/pagamento-teste/" + o2.order, { result: "rejected" }, { cookie })).json()).status, "cancelado");
+
+    // Painel mostra o modo e apaga os pedidos de teste.
+    const info = await (await realFetch(base + "/api/admin/payments", { headers: { cookie } })).json();
+    assert.equal(info.mode, "teste");
+    assert.equal(info.test_orders, 2);
+    const del = await (await realFetch(base + "/api/admin/test-orders", { method: "DELETE", headers: { cookie } })).json();
+    assert.equal(del.removed, 2);
+  } finally { process.env.MERCADO_PAGO_ACCESS_TOKEN = token; }
+});
+
+test("entrega por motoboy só para CEP de Maceió, com preço do painel", async () => {
+  const items = [{ code: "M51", size: "100 ML", q: 1 }];
+  let d = await (await post("/api/shipping", { cep: "57035-000", items })).json();
+  const local = d.options.find((o) => o.id === "local");
+  assert.ok(local, JSON.stringify(d));
+  assert.equal(local.price, 10);
+  d = await (await post("/api/shipping", { cep: "01001-000", items })).json();
+  assert.equal(d.options.find((o) => o.id === "local"), undefined);
+  const addr = { street: "Rua A", number: "1", district: "Ponta Verde", city: "Maceió", uf: "AL" };
+  let r = await post("/api/checkout", { ...customer, shipping: "local", cep: "57035000", address: addr, items }, { "X-Forwarded-For": "10.9.8.1" });
+  const ok = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(ok));
+  assert.equal(ok.total, 170);
+  r = await post("/api/checkout", { ...customer, shipping: "local", cep: "01001000", address: { ...addr, city: "São Paulo", uf: "SP" }, items }, { "X-Forwarded-For": "10.9.8.2" });
+  assert.equal(r.status, 400);
+  // Preço muda no painel.
+  const cookie = await login();
+  await realFetch(base + "/api/admin/settings", { method: "PUT", headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify({ local_delivery_price: 12.5 }) });
+  d = await (await post("/api/shipping", { cep: "57035-000", items })).json();
+  assert.equal(d.options.find((o) => o.id === "local").price, 12.5);
+});

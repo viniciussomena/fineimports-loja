@@ -17,8 +17,27 @@ async function mp(pathname, init = {}) {
   return body;
 }
 
+// ---------- Modo de teste (sem credenciais do Mercado Pago) ----------
+// Enquanto não existe MERCADO_PAGO_ACCESS_TOKEN, o dono da loja (logado no painel) pode testar a compra
+// inteira: o "pagamento" acontece numa página de teste da própria loja e passa pelo mesmo caminho
+// do pagamento real (applyPayment). Nada é cobrado e os pedidos ficam marcados como "teste".
+const simulated = new Map();
+let simSeq = 0;
+const simulation = () => !token();
+function simulatePayment(order, result) {
+  const status = { approved: "approved", rejected: "rejected", pending: "pending" }[result];
+  if (!status) throw new Error("Resultado de teste inválido");
+  const pay = {
+    id: `sim-${Date.now()}-${++simSeq}`, status, external_reference: order.public_id,
+    transaction_amount: order.total, payment_method_id: "pix", date_created: new Date().toISOString(), simulated: true,
+  };
+  simulated.set(String(pay.id), pay);
+  return pay;
+}
+
 /** Cria a preferência de pagamento de um pedido e devolve o link de pagamento. */
 async function createPreference(order, baseUrl) {
+  if (simulation()) return { id: `sim-${order.public_id}`, url: `${baseUrl}/pagamento-teste?pedido=${encodeURIComponent(order.public_id)}` };
   // Com cupom, vai um item só com o valor dos produtos já com desconto (o Mercado Pago não aceita item negativo).
   const items = order.discount > 0
     ? [{ id: "pedido", title: `Pedido FINE ${order.public_id} (cupom ${order.coupon})`, quantity: 1, unit_price: Math.round((order.subtotal - order.discount) * 100) / 100, currency_id: "BRL" }]
@@ -50,10 +69,18 @@ async function createPreference(order, baseUrl) {
   return { id: pref.id, url };
 }
 
-const getPayment = (id) => mp(`/v1/payments/${encodeURIComponent(id)}`);
+async function getPayment(id) {
+  if (String(id).startsWith("sim-")) {
+    const pay = simulated.get(String(id));
+    if (!pay) throw new Error("Pagamento de teste não encontrado");
+    return pay;
+  }
+  return mp(`/v1/payments/${encodeURIComponent(id)}`);
+}
 
 /** Pagamentos de um pedido (busca pela referência externa), do mais recente ao mais antigo. */
 async function searchPayments(ref) {
+  if (simulation()) return [...simulated.values()].filter((p) => p.external_reference === ref).reverse();
   const d = await mp(`/v1/payments/search?external_reference=${encodeURIComponent(ref)}&sort=date_created&criteria=desc`);
   return d.results || [];
 }
@@ -77,7 +104,8 @@ function validSignature(req, dataId) {
 }
 
 module.exports = {
-  createPreference, getPayment, searchPayments, validSignature,
+  createPreference, getPayment, searchPayments, validSignature, simulatePayment, simulation,
   enabled: () => !!token(),
+  sandbox: () => token().startsWith("TEST-"),
   webhookSecured: () => !!process.env.MERCADO_PAGO_WEBHOOK_SECRET,
 };

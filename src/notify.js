@@ -33,14 +33,16 @@ async function orderPaid(order, baseUrl) {
     const o = { ...order, items: typeof order.items === "string" ? JSON.parse(order.items) : order.items };
     const a = o.address ? (typeof o.address === "string" ? JSON.parse(o.address) : o.address) : null;
     const addr = a ? `${esc(a.street)}, ${esc(a.number)} ${esc(a.complement)} – ${esc(a.district)}, ${esc(a.city)}/${esc(a.uf)} – CEP ${esc(o.cep)}` : "Retirada";
+    const test = o.channel === "teste";
     await sendEmail({
       to: process.env.NOTIFY_EMAIL,
-      subject: `Novo pedido pago ${o.public_id} – ${money(o.total)}`,
+      subject: `${test ? "[TESTE] " : ""}Novo pedido pago ${o.public_id} – ${money(o.total)}`,
       replyTo: o.email,
       html: `<p><b>Pedido ${esc(o.public_id)}</b> foi pago.</p>${itemsTable(o)}
         <p>Cliente: ${esc(o.customer_name)} · ${esc(o.email)} · ${esc(o.phone)}<br>Entrega: ${addr}</p>
         <p><a href="${esc(baseUrl)}/admin/#orders">Abrir o painel</a></p>`,
     });
+    if (test) return; // teste: o cliente é você mesmo; só o aviso da loja
     await sendEmail({
       to: o.email,
       subject: `FINE Imports – pagamento aprovado (pedido ${o.public_id})`,

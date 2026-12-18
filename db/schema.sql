@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS orders (
   public_id      text NOT NULL UNIQUE,
   created_at     timestamptz NOT NULL DEFAULT now(),
   updated_at     timestamptz NOT NULL DEFAULT now(),
-  channel        text NOT NULL CHECK (channel IN ('online','whatsapp')),
+  channel        text NOT NULL CHECK (channel IN ('online','whatsapp','teste')),
   status         text NOT NULL,
   customer_name  text,
   email          text,
@@ -87,6 +87,15 @@ CREATE TABLE IF NOT EXISTS uploads (
   data       bytea NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Pedidos de teste (pagamento simulado, enquanto o Mercado Pago não está ligado). Atualiza bancos antigos.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orders_channel_check' AND pg_get_constraintdef(oid) LIKE '%teste%') THEN
+    ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_channel_check;
+    ALTER TABLE orders ADD CONSTRAINT orders_channel_check CHECK (channel IN ('online','whatsapp','teste'));
+  END IF;
+END $$;
 
 ALTER TABLE uploads   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE products  ENABLE ROW LEVEL SECURITY;

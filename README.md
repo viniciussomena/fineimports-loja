@@ -113,6 +113,20 @@ original/            cópia do HTML exportado do Lovable (backup)
 Pedidos, clientes, produtos e configurações ficam na Supabase (com backup da própria Supabase).
 O servidor guarda ainda uma cópia diária em `DATA_DIR/backups` e as fotos enviadas pelo painel em `DATA_DIR/uploads`.
 
+## Pagamento pelo site (Mercado Pago)
+
+Três modos, escolhidos sozinhos pelas variáveis de ambiente:
+
+| Modo | Quando | O que acontece |
+|---|---|---|
+| **Teste** | sem `MERCADO_PAGO_ACCESS_TOKEN` | Clientes finalizam pelo WhatsApp. Quem está logado no painel vê "Pagar pelo site" na loja (mesmo navegador) e paga numa página de teste (aprovar, pendente ou recusar). O pedido fica como **Teste**: não conta como venda, não gasta voucher e pode ser apagado em Configurações. |
+| **Sandbox** | token começando com `TEST-` | Página real do Mercado Pago com cartões de teste. Nada é cobrado. |
+| **Produção** | token de produção | Clientes pagam com Pix, cartão ou boleto. O dinheiro cai na conta Mercado Pago e vai para o banco cadastrado lá. |
+
+Para ligar: no Mercado Pago, **Suas integrações > Criar aplicação > Credenciais de produção**, copie o *Access Token* e coloque em `MERCADO_PAGO_ACCESS_TOKEN` (no Render: Environment). Depois, em **Webhooks**, cadastre `https://SEU-ENDERECO/api/webhooks/mercadopago` (evento *Pagamentos*) e coloque a *assinatura secreta* em `MERCADO_PAGO_WEBHOOK_SECRET`. Mesmo sem o webhook, a loja reconsulta pagamentos pendentes a cada 10 minutos.
+
+Entrega: retirada, motoboy em Maceió (CEPs 57000-000 a 57099-999, preço no painel) e, com `MELHOR_ENVIO_TOKEN`, Correios/transportadoras para o Brasil.
+
 ## Hospedar no Render (grátis, sem cartão)
 
 1. Crie a conta em render.com usando **Sign in with GitHub**.

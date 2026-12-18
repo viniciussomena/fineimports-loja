@@ -6,7 +6,7 @@ const fs = require("fs");
 const crypto = require("crypto");
 const express = require("express");
 const { one, all, run, tx, init, DATA_DIR, settings, setSetting, rowToProduct } = require("./src/db");
-const { priceCart, quoteShipping, round } = require("./src/shop");
+const { priceCart, quoteShipping, round, isLocalCep } = require("./src/shop");
 const mp = require("./src/mercadopago");
 const auth = require("./src/auth");
 const legal = require("./src/legal");
@@ -68,14 +68,16 @@ setInterval(() => {
 }, 10 * 60e3).unref();
 
 // ---------- Loja (público) ----------
-const PUBLIC_SETTINGS = ["welcome_coupon_percent", "whatsapp", "perfume_prices", "kit_prices", "gift_threshold", "profiles", "pickup_enabled", "pickup_text", "legal_name", "legal_doc", "legal_address", "contact_email"];
+const PUBLIC_SETTINGS = ["welcome_coupon_percent", "whatsapp", "perfume_prices", "kit_prices", "gift_threshold", "profiles", "pickup_enabled", "pickup_text", "local_delivery_enabled", "local_delivery_price", "local_delivery_text", "legal_name", "legal_doc", "legal_address", "contact_email"];
 
-app.get("/api/catalog", wrap(async (_req, res) => {
+app.get("/api/catalog", wrap(async (req, res) => {
   const s = settings();
   const products = (await all("SELECT * FROM products WHERE active = 1 ORDER BY sort, code")).map(rowToProduct);
-  res.setHeader("Cache-Control", "no-cache");
+  // Modo de teste: sem credenciais do Mercado Pago, só o dono logado no painel vê o pagamento pelo site.
+  const testing = mp.simulation() && auth.isAdmin(req);
+  res.setHeader("Cache-Control", testing ? "private, no-store" : "no-cache");
   res.json({
-    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: mp.enabled(), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN, welcome_coupon_percent: couponPercent(), leads_api: true, consent_text: customers.CONSENT_TEXT, consent_version: customers.CONSENT_VERSION },
+    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: mp.enabled() || testing, payment_test: testing, local_delivery_enabled: s.local_delivery_enabled !== false, local_delivery_price: Number(s.local_delivery_price ?? 10), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN, welcome_coupon_percent: couponPercent(), leads_api: true, consent_text: customers.CONSENT_TEXT, consent_version: customers.CONSENT_VERSION },
     products: products.map(({ active, sort, ...p }) => p),
   });
 }));
@@ -113,7 +115,8 @@ async function couponDiscount(code, subtotal, { required = false, buyer = null }
 }
 
 app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
-  if (!mp.enabled()) throw new Error("Pagamento online ainda não está disponível. Finalize pelo WhatsApp.");
+  const testing = mp.simulation() && auth.isAdmin(req);
+  if (!mp.enabled() && !testing) throw new Error("Pagamento online ainda não está disponível. Finalize pelo WhatsApp.");
   const b = req.body || {};
   const { items, subtotal, gift } = await priceCart(b.items, b.gift);
   const name = clip(b.name, 80), email = clip(b.email, 120), phone = clip(b.phone, 30).replace(/[^\d+() -]/g, "");
@@ -124,6 +127,7 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   const options = await quoteShipping(b.cep, items);
   const ship = options.find((o) => o.id === String(b.shipping));
   if (!ship) throw new Error("Escolha a forma de entrega");
+  if (ship.id === "local" && !isLocalCep(b.cep)) throw new Error("A entrega por motoboy é só para Maceió. Confira o CEP ou finalize pelo WhatsApp.");
   const a = b.address || {};
   const address = ship.id === "pickup" ? null : {
     street: clip(a.street, 120), number: clip(a.number, 20), complement: clip(a.complement, 60),
@@ -137,7 +141,7 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   try { customerId = (await customers.upsert({ name, phone, email, city: address?.city }, { source: "checkout", consent: b.marketing === true, order: true })).id; }
   catch (e) { console.error("cadastro no checkout:", e.message); }
   const order = {
-    public_id: newPublicId(), channel: "online", status: "aguardando_pagamento",
+    public_id: newPublicId(), channel: testing ? "teste" : "online", status: "aguardando_pagamento",
     customer_name: name, email, phone, cep: String(b.cep || "").replace(/\D/g, "") || null,
     address: address && JSON.stringify(address), shipping_name: ship.name, shipping_price: ship.price,
     subtotal, total: round(subtotal - cup.discount + ship.price), gift_code: gift, items: JSON.stringify(items), notes: clip(b.notes, 500) || null,
@@ -199,7 +203,7 @@ const MP_STATUS = { approved: "pago", authorized: "pago", rejected: "cancelado",
 
 // Cupom conta como usado quando o pedido é pago; volta a valer se o pedido for cancelado.
 async function syncCoupon(order, status) {
-  if (!order.coupon) return;
+  if (!order.coupon || order.channel === "teste") return;
   if (["pago", "verificar_valor", "enviado", "entregue"].includes(status)) await customers.markCouponUsed(order.coupon, order.public_id);
   if (["cancelado", "reembolsado"].includes(status)) await customers.releaseCoupon(order.coupon, order.public_id);
 }
@@ -216,7 +220,7 @@ async function applyPayment(paymentId) {
   }
   // Voucher de boas-vindas é de uso único: se o cliente abriu dois pedidos com o cupom e pagou os dois,
   // o segundo vai para conferência em vez de passar com desconto em dobro.
-  if (status === "pago" && order.status !== "pago" && order.coupon && order.discount > 0 && await customers.couponUsedByOther(order.coupon, order.public_id)) {
+  if (status === "pago" && order.status !== "pago" && order.channel !== "teste" && order.coupon && order.discount > 0 && await customers.couponUsedByOther(order.coupon, order.public_id)) {
     console.error(`Cupom ${order.coupon} já usado em outro pedido; ${order.public_id} vai para conferência`);
     status = "verificar_valor";
   }
@@ -259,6 +263,24 @@ app.post("/api/webhooks/mercadopago", wrap(async (req, res) => {
   res.sendStatus(200);
 }));
 
+// ---------- Pagamento de teste (enquanto não há credenciais do Mercado Pago) ----------
+// Página que faz o papel do Mercado Pago: o dono escolhe aprovar, recusar ou deixar pendente,
+// e o resultado passa pelo mesmo applyPayment do pagamento real. Só abre para quem está logado no painel.
+app.get("/pagamento-teste", wrap(async (req, res) => {
+  if (!mp.simulation() || !auth.isAdmin(req)) return res.redirect("/");
+  const o = await one("SELECT public_id, total, status, channel FROM orders WHERE public_id = ?", clip(req.query.pedido, 20).toUpperCase());
+  if (!o || o.channel !== "teste") return res.status(404).type("html").send(legal.simplePage("Pedido de teste não encontrado", "<p><a href='/'>Voltar para a loja</a></p>", settings()));
+  res.type("html").send(legal.testPaymentPage(o, settings()));
+}));
+app.post("/api/pagamento-teste/:pid", throttle(30, 60e3), wrap(async (req, res) => {
+  if (!mp.simulation() || !auth.isAdmin(req)) return res.status(403).json({ error: "Disponível só no modo de teste, para quem está logado no painel" });
+  const o = await one("SELECT * FROM orders WHERE public_id = ?", clip(req.params.pid, 20).toUpperCase());
+  if (!o || o.channel !== "teste") return res.status(404).json({ error: "Pedido de teste não encontrado" });
+  const pay = mp.simulatePayment(o, req.body?.result);
+  const r = await applyPayment(pay.id);
+  res.json({ ...r, redirect: `/?pedido=${o.public_id}&collection_status=${pay.status}` });
+}));
+
 // ---------- Painel administrativo ----------
 const admin = express.Router();
 admin.post("/login", throttle(20, 60e3), auth.login);
@@ -272,13 +294,13 @@ const parseOrder = (o) => o && { ...o, items: JSON.parse(o.items), address: o.ad
 // "Hoje" e "mês" no horário de Maceió (o banco guarda em UTC).
 const TZ = "America/Maceio";
 admin.get("/summary", wrap(async (_req, res) => {
-  const paid = "status IN ('pago','enviado','entregue')";
+  const paid = "status IN ('pago','enviado','entregue') AND channel <> 'teste'";
   const r = await one(`SELECT
       COUNT(*) FILTER (WHERE ${paid} AND (created_at AT TIME ZONE '${TZ}')::date = (now() AT TIME ZONE '${TZ}')::date) AS today_n,
       COALESCE(SUM(total) FILTER (WHERE ${paid} AND (created_at AT TIME ZONE '${TZ}')::date = (now() AT TIME ZONE '${TZ}')::date), 0) AS today_total,
       COUNT(*) FILTER (WHERE ${paid} AND date_trunc('month', created_at AT TIME ZONE '${TZ}') = date_trunc('month', now() AT TIME ZONE '${TZ}')) AS month_n,
       COALESCE(SUM(total) FILTER (WHERE ${paid} AND date_trunc('month', created_at AT TIME ZONE '${TZ}') = date_trunc('month', now() AT TIME ZONE '${TZ}')), 0) AS month_total,
-      COUNT(*) FILTER (WHERE status IN ('pago','verificar_valor')) AS to_ship,
+      COUNT(*) FILTER (WHERE status IN ('pago','verificar_valor') AND channel <> 'teste') AS to_ship,
       COUNT(*) FILTER (WHERE status = 'whatsapp' AND created_at > now() - interval '7 days') AS whatsapp_open
     FROM orders`);
   res.json({
@@ -321,7 +343,7 @@ admin.patch("/orders/:id", wrap(async (req, res) => {
 admin.post("/orders/:id/sync", wrap(async (req, res) => {
   const o = await orderById(req.params.id);
   if (!o) return res.status(404).json({ error: "Pedido não encontrado" });
-  if (o.channel !== "online") throw new Error("Pedido feito pelo WhatsApp: não há pagamento online");
+  if (o.channel === "whatsapp") throw new Error("Pedido feito pelo WhatsApp: não há pagamento online");
   if (!(await syncOrder(o.public_id))) throw new Error("Nenhum pagamento encontrado no Mercado Pago para este pedido");
   res.json(parseOrder(await orderById(o.id)));
 }));
@@ -388,6 +410,9 @@ const EDITABLE_SETTINGS = {
   pickup_enabled: (v) => !!v,
   welcome_coupon_percent: (v) => { const n = Number(v); if (!(n >= 0 && n <= 50)) throw new Error("Cupom de boas-vindas: use de 0 a 50%"); return round(n); },
   pickup_text: (v) => clip(v, 120),
+  local_delivery_enabled: (v) => !!v,
+  local_delivery_price: (v) => { const n = Number(v); if (!(n >= 0 && n <= 500)) throw new Error("Preço da entrega em Maceió inválido"); return round(n); },
+  local_delivery_text: (v) => clip(v, 120),
   legal_name: (v) => clip(v, 120),
   legal_doc: (v) => {
     const d = String(v || "").replace(/\D/g, "");
@@ -444,6 +469,15 @@ admin.delete("/customers/:id", wrap(async (req, res) => {
   if (!(await customers.remove(req.params.id))) return res.status(404).json({ error: "Cliente não encontrado" });
   res.json({ ok: true });
 }));
+
+// Situação do pagamento pelo site (para o painel mostrar o que falta).
+admin.get("/payments", wrap(async (_req, res) => res.json({
+  mode: mp.enabled() ? (mp.sandbox() ? "sandbox" : "producao") : "teste",
+  webhook_secured: mp.webhookSecured(),
+  public_url: (process.env.PUBLIC_URL || "").replace(/\/$/, ""),
+  test_orders: Number((await one("SELECT COUNT(*) AS n FROM orders WHERE channel = 'teste'")).n),
+})));
+admin.delete("/test-orders", wrap(async (_req, res) => res.json({ removed: (await run("DELETE FROM orders WHERE channel = 'teste'")).changes })));
 
 // Botão "Enviar e-mail de teste": mostra no painel o motivo exato se o aviso de pedido não chega.
 admin.post("/test-email", throttle(6, 60 * 60e3), wrap(async (_req, res) => res.json(await notify.testEmail())));

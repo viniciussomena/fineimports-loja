@@ -313,6 +313,7 @@ footer .legal{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap}footer .legal
  .lh.pop{animation:hpop .6s cubic-bezier(.3,1.8,.5,1)}
  @keyframes hpop{0%{scale:1}25%{scale:.82}55%{scale:1.22}100%{scale:1}}
 }
+.testbar{border:2px dashed #C9A961;background:rgba(201,169,97,.12);padding:10px 12px;margin:14px 0;font-size:13px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -620,13 +621,15 @@ var CO={name:"",email:"",phone:"",cep:"",street:"",number:"",complement:"",distr
 function field(id,label,attrs){return '<label class="fl" for="co_'+id+'">'+label+'</label><input id="co_'+id+'" data-co="'+id+'" value="'+esc(CO[id]||"")+'" '+(attrs||"")+'>'}
 function shipOptions(){
  var o=CO.options;
- if(!o){o=CFG.pickup_enabled?[{id:"pickup",name:CFG.pickup_text||"Retirada",price:0,days:null}]:[]}
+ if(!o){o=CFG.pickup_enabled?[{id:"pickup",name:CFG.pickup_text||"Retirada",price:0,days:null}]:[];
+  if(CFG.local_delivery_enabled)o.push({id:"local",name:CFG.local_delivery_text||"Entrega em Maceió (motoboy)",price:Number(CFG.local_delivery_price)||0,days:2})}
  return o;
 }
 function chosenShip(){return shipOptions().filter(function(o){return o.id===CO.ship})[0]}
 function renderCheckout(){
  var b=$("bb"),sub=bagSum(),ship=chosenShip(),opts=shipOptions();
  var h='<div class="co"><button class="btn2" id="coBack" style="margin-top:0">← VOLTAR PARA A SACOLA</button>';
+ if(CFG.payment_test)h+='<div class="testbar"><b>MODO TESTE</b> — só você vê isto (está logado no painel). Nenhum dinheiro é cobrado; o pedido fica marcado como teste.</div>';
  h+='<h4>Resumo</h4>'+BAG.map(function(x){return '<div class="pr"><span>'+x.q+'× '+(perf(x.c)?x.c+' ':'')+esc(x.n)+' <small style="color:var(--mute)">('+esc(x.s.toLowerCase())+')</small></span><span>'+brl(x.q*ShopRules.itemPrice(x))+'</span></div>'}).join("");
  var off=bagOff(),cc=activeCoupon();if(off)h+='<div class="pr off"><span>Cupom '+esc(cc.code)+' ('+cc.pct+'% off)</span><span>−'+brl(off)+'</span></div>';
  if(ShopRules.gift(sub))h+='<div class="pr"><span>Brinde: perfume FINE 15 ml'+(GIFT?' ('+GIFT+')':'')+'</span><span>R$ 0,00</span></div>';
@@ -634,7 +637,7 @@ function renderCheckout(){
  h+='<h4>Entrega</h4>';
  if(CFG.shipping_quotes){h+='<div class="row3"><div>'+field("cep","CEP",'inputmode="numeric" autocomplete="postal-code" maxlength="9"')+'</div><div><label class="fl">&nbsp;</label><button class="btn2" id="coQuote" style="margin-top:0;padding:12px">CALCULAR</button></div></div>'}
  h+=opts.map(function(o){return '<label class="ship"><input type="radio" name="ship" value="'+esc(o.id)+'"'+(o.id===CO.ship?' checked':'')+'><span><b>'+esc(o.name)+'</b>'+(o.days?'<small>até '+o.days+' dias úteis</small>':'')+'</span><span class="sp">'+(o.price?brl(o.price):'Grátis')+'</span></label>'}).join("");
- if(!CFG.shipping_quotes)h+='<p class="obs">Entrega fora de Maceió: finalize pelo WhatsApp para combinar o frete.</p>';
+ if(!CFG.shipping_quotes)h+='<p class="obs">'+(CFG.local_delivery_enabled?'Motoboy só para CEPs de Maceió. ':'')+'Entrega fora de Maceió: finalize pelo WhatsApp para combinar o frete.</p>';
  if(ship&&ship.id!=="pickup"){
   h+=(CFG.shipping_quotes?'':field("cep","CEP",'inputmode="numeric" maxlength="9"'))+field("street","Rua",'autocomplete="address-line1"')+'<div class="row"><div>'+field("number","Número")+'</div><div>'+field("complement","Complemento")+'</div></div>'+field("district","Bairro")+'<div class="row3"><div>'+field("city","Cidade",'autocomplete="address-level2"')+'</div><div>'+field("uf","UF",'maxlength="2" autocomplete="address-level1"')+'</div></div>';
  }
