@@ -568,3 +568,18 @@ test("clientes: filtro de quem comprou mais de uma vez e card de recorrentes", a
     assert.equal(typeof Number(d.stats.repeat), "number");
   }
 });
+
+test("páginas legais: termos, cookies e reembolso; fontes servidas pelo próprio site", async () => {
+  for (const [u, txt] of [["/termos", "Termos de Uso"], ["/cookies", "Política de Cookies"], ["/trocas", "reembolso"], ["/privacidade", "Transferência internacional"]]) {
+    const r = await realFetch(base + u);
+    assert.equal(r.status, 200, u);
+    const h = await r.text();
+    assert.ok(h.includes(txt), u);
+    assert.ok(!h.includes("fonts.googleapis.com"), u + " não chama o Google Fonts");
+  }
+  const home = await (await realFetch(base + "/")).text();
+  assert.ok(!home.includes("fonts.googleapis.com"));
+  assert.ok(home.includes('href="/termos"') && home.includes('href="/cookies"'));
+  assert.equal((await realFetch(base + "/fonts/fonts.css")).status, 200);
+  assert.match(await (await realFetch(base + "/sitemap.xml")).text(), /\/termos<\/loc>/);
+});

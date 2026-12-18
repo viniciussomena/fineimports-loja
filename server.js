@@ -501,12 +501,14 @@ app.use("/api", (_req, res) => res.status(404).json({ error: "Não encontrado" }
 // Páginas legais (dados editáveis no painel > Configurações).
 app.get("/privacidade", (_req, res) => res.type("html").send(legal.privacy(settings())));
 app.get("/trocas", (_req, res) => res.type("html").send(legal.returns(settings())));
+app.get("/termos", (_req, res) => res.type("html").send(legal.terms(settings())));
+app.get("/cookies", (_req, res) => res.type("html").send(legal.cookies(settings())));
 // SEO: robots.txt e sitemap.xml usam o endereço atual (funcionam igual depois de trocar para o domínio próprio).
 app.get("/robots.txt", (req, res) => res.type("text/plain").send(
   `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /pagamento-teste\n\nSitemap: ${baseUrl(req)}/sitemap.xml\n`));
 app.get("/sitemap.xml", (req, res) => {
   const b = baseUrl(req);
-  const urls = ["/", "/privacidade", "/trocas"].map((u) => `<url><loc>${b}${u}</loc></url>`).join("");
+  const urls = ["/", "/termos", "/privacidade", "/cookies", "/trocas"].map((u) => `<url><loc>${b}${u}</loc></url>`).join("");
   res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
 });
 app.get("/descadastrar", wrap(async (req, res) => {
