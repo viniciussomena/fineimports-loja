@@ -182,7 +182,7 @@ function openCustomer(c) {
       <button class="btn primary" id="kSave">Salvar</button>
       ${c?.phone ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(c.phone)}">WhatsApp ↗</a>` : ""}
       ${c?.consent ? '<button class="btn" id="kOut">Cancelar ofertas</button>' : ""}
-      ${c ? '<button class="btn danger" id="kDel">Apagar cadastro</button>' : ""}
+      ${c ? '<button class="btn danger hold" id="kDel" type="button">Segure para apagar o cadastro</button>' : ""}
     </div>`);
   $("kSave").onclick = async () => {
     try {
@@ -196,11 +196,11 @@ function openCustomer(c) {
     catch (e) { $("kErr").textContent = e.message; }
   };
   const del = $("kDel");
-  if (del) del.onclick = async () => {
-    if (del.dataset.sure !== "1") { del.dataset.sure = "1"; del.textContent = "Toque de novo para apagar"; return; }
+  // Apagar é definitivo: o botão só dispara depois de ficar pressionado por 1,2 s.
+  if (del) holdButton(del, 1200, async () => {
     try { await api(`/customers/${c.id}`, { method: "DELETE" }); toast("Cadastro apagado"); $("drawer").close(); renderCustomers(); }
     catch (e) { $("kErr").textContent = e.message; }
-  };
+  });
 }
 
 // ---------- Produtos ----------
@@ -335,3 +335,16 @@ async function start() {
   go(TABS[location.hash.slice(1)] ? location.hash.slice(1) : "orders");
 }
 fetch("/api/admin/me").then((r) => r.json()).then((d) => d.admin ? start() : showLogin());
+
+// "Segurar para confirmar": usado em ações que não têm volta.
+function holdButton(el, ms, action) {
+  let timer = null;
+  el.style.setProperty("--hold", ms + "ms");
+  const start = (e) => { if (timer || (e.button !== undefined && e.button !== 0)) return; el.classList.add("holding"); timer = setTimeout(() => { timer = null; el.classList.remove("holding"); action(); }, ms); };
+  const stop = () => { if (!timer) return; clearTimeout(timer); timer = null; el.classList.remove("holding"); };
+  el.addEventListener("pointerdown", start);
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, stop));
+  el.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); start(e); } });
+  el.addEventListener("keyup", (e) => { if (e.key === "Enter" || e.key === " ") stop(); });
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+}

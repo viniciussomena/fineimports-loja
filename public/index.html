@@ -249,6 +249,70 @@ footer .legal{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap}footer .legal
 .stbox{text-transform:none;letter-spacing:0;font-size:15px;line-height:1.6}
 .stbox .big{font:400 26px/1.25 "Bodoni Moda",Georgia,serif;margin:10px 0 14px}
 .stbox .code{font:500 13px ui-monospace,Menlo,monospace;background:var(--tile);padding:10px 12px;display:inline-block;margin:6px 0}
+
+/* ===== Microanimações (public/motion.js) ===== */
+.tabs{position:relative}
+.tabs .ind{position:absolute;left:0;bottom:0;height:1.5px;background:var(--acc,var(--ink));pointer-events:none;transition:transform .5s cubic-bezier(.34,1.45,.64,1),width .5s cubic-bezier(.34,1.45,.64,1),opacity .2s}
+.tabs.has-ind button[aria-pressed="true"]{border-bottom-color:transparent!important}
+[data-hold]{position:relative;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+[data-hold]::before{content:"";position:absolute;inset:0;background:rgba(190,40,60,.16);transform:scaleX(0);transform-origin:left;transition:transform .25s ease;pointer-events:none}
+[data-hold].holding::before{transform:scaleX(1);transition:transform var(--hold,1s) linear}
+[data-hold].held{background:#BE283C;border-color:#BE283C;color:#fff}
+.btn2.hold{color:#BE283C;border-color:rgba(190,40,60,.45)}
+.ord{position:relative;overflow:hidden}
+.ord.prog::after{content:"";position:absolute;left:0;bottom:-1px;height:2px;width:100%;background:var(--gold);transform-origin:left;animation:fillbar .5s cubic-bezier(.2,.7,.2,1) both}
+.ord.prog small{color:var(--gold);font-weight:600}
+@keyframes fillbar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.busy{position:relative;overflow:hidden}
+.busy::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:40%;background:rgba(11,26,51,.55);animation:busy 1s ease-in-out infinite}
+@keyframes busy{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.hsrch{position:relative;display:flex;align-items:center}
+.hsrch input{width:0;opacity:0;padding:0;border:0;border-bottom:1px solid currentColor;background:transparent;color:inherit;font:400 14px Inter,sans-serif;letter-spacing:.02em;text-transform:none;height:30px;transition:width .45s cubic-bezier(.34,1.3,.64,1),opacity .25s,padding .3s;pointer-events:none}
+.bar.srch .hsrch input{width:min(52vw,260px);opacity:1;padding:0 6px;pointer-events:auto}
+.hsrch input:focus-visible{outline:none;border-bottom-width:2px}
+.bar.srch .hsrch input::placeholder{color:currentColor;opacity:.55}
+.bar.srch #bg,.bar.srch #wa1{opacity:.25}
+#bln{position:fixed;inset:auto;top:calc(env(safe-area-inset-top,0px) + 50px);right:12px;margin:0;padding:0;border:0;background:none;overflow:visible;z-index:60;pointer-events:none;transform-origin:85% -14px;opacity:0}
+#bln .str{display:block;width:1px;height:14px;margin:0 30px 0 auto;background:var(--gold)}
+#bln .bx{display:block;background:#0B1A33;color:#F4EBD9;padding:11px 16px;font:500 11px/1.35 Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;box-shadow:0 14px 30px rgba(11,26,51,.28);border:1px solid rgba(201,169,97,.5)}
+#bln small{display:block;color:var(--gold);font-size:10px;margin-top:3px;letter-spacing:.08em}
+#bln.in{opacity:1}
+.lh{display:grid;place-items:center;width:40px;height:40px;color:var(--ink);background:none;border:0;padding:0}
+.lh .lq{transform:translateY(31px);transition:transform .9s cubic-bezier(.3,1.25,.5,1)}
+.lh.on .lq{transform:translateY(1px)}
+.lh .wv{fill:#C8364F}
+.lh.on .ol{stroke:#C8364F}
+.it.fav .sq::after{content:"♥";position:absolute;right:9px;bottom:7px;color:#C8364F;font-size:14px;line-height:1;z-index:2}
+@media(prefers-reduced-motion:no-preference){
+ .btn2,.ord,.chp,.it,.cta>*,.bar button,.bar a,.x,.mi,.tabs button,.qt button,.lh,.vlink{transition:scale .55s cubic-bezier(.34,1.56,.64,1),translate .35s cubic-bezier(.34,1.56,.64,1)}
+ .btn2:active,.ord:active,.chp:active,.cta>*:active,.bar button:active,.bar a:active,.x:active,.mi:active,.tabs button:active,.qt button:active,.lh:active,.vlink:active{scale:.93;transition-duration:.1s}
+ .it:active{scale:.97;transition-duration:.1s}
+ [data-hold].holding{animation:shake .18s linear infinite .45s}
+ @keyframes shake{0%,100%{translate:0}25%{translate:-1px}75%{translate:1px}}
+ .grid .it{animation:rise .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*35ms)}
+ @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+ .grid .sq::before,.det .sq::before{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);background-size:220% 100%;animation:shim 1.2s linear infinite;transition:opacity .4s}
+ .grid .sq.ld::before,.det .sq.ld::before{opacity:0;animation:none}
+ @keyframes shim{from{background-position:120% 0}to{background-position:-120% 0}}
+ .grid .sq img:not(.pf),.det .sq img:not(.pf){opacity:0;transform:scale(.92) translateY(6px);transition:opacity .6s ease,transform .8s cubic-bezier(.2,.9,.3,1.2)}
+ .grid .sq img.ld:not(.pf),.det .sq img.ld:not(.pf){opacity:1;transform:none}
+ .grow{animation:grow .62s cubic-bezier(.6,0,.2,1) both}
+ @keyframes grow{from{clip-path:circle(0 at var(--ox,90%) var(--oy,30px))}to{clip-path:circle(150vmax at var(--ox,90%) var(--oy,30px))}}
+ #menu.grow .mr{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+ #menu.grow .mr:nth-child(1){animation-delay:.18s}#menu.grow .mr:nth-child(2){animation-delay:.24s}#menu.grow .mr:nth-child(3){animation-delay:.3s}#menu.grow .mr:nth-child(4){animation-delay:.36s}
+ #bln.in{animation:drop .9s cubic-bezier(.3,1.4,.5,1) both}
+ #bln.in .bx{animation:sway 1.6s ease-in-out .5s 1 both;transform-origin:85% -14px}
+ #bln.out{animation:lift .35s ease-in both}
+ @keyframes drop{0%{opacity:0;transform:translateY(-36px) rotate(-7deg)}35%{opacity:1}60%{transform:translateY(6px) rotate(3deg)}80%{transform:translateY(-2px) rotate(-1deg)}100%{opacity:1;transform:none}}
+ @keyframes sway{0%,100%{transform:rotate(0)}30%{transform:rotate(1.6deg)}65%{transform:rotate(-1deg)}}
+ @keyframes lift{to{opacity:0;transform:translateY(-22px)}}
+ .bc.bump{animation:bump .6s cubic-bezier(.3,1.8,.5,1)}
+ @keyframes bump{0%{transform:scale(1)}30%{transform:scale(1.55)}100%{transform:scale(1)}}
+ .lh .wv{animation:wave 1.3s linear infinite}
+ @keyframes wave{from{transform:translateX(0)}to{transform:translateX(-32px)}}
+ .lh.pop{animation:hpop .6s cubic-bezier(.3,1.8,.5,1)}
+ @keyframes hpop{0%{scale:1}25%{scale:.82}55%{scale:1.22}100%{scale:1}}
+}
 </style>
 </head>
 <body>
@@ -346,7 +410,7 @@ footer .legal{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap}footer .legal
  </div>
  <div class="sub"><b>REFERÊNCIAS OLFATIVAS</b><input id="q" type="search" placeholder="Buscar por nome ou código" aria-label="Buscar perfume"></div>
  <div id="catalogFilters" class="chips catalog-filters" role="group" aria-label="Filtros de perfumes">
-  <button class="chp" data-filter="Feminino" aria-pressed="false">Feminino</button><button class="chp" data-filter="Masculino" aria-pressed="false">Masculino</button><button class="chp" data-filter="Doces" aria-pressed="false">Doces</button><button class="chp" data-filter="Frescos" aria-pressed="false">Frescos</button>
+  <button class="chp" data-filter="Feminino" aria-pressed="false">Feminino</button><button class="chp" data-filter="Masculino" aria-pressed="false">Masculino</button><button class="chp" data-filter="Doces" aria-pressed="false">Doces</button><button class="chp" data-filter="Frescos" aria-pressed="false">Frescos</button><button class="chp" data-filter="Favoritos" aria-pressed="false">♥ Favoritos</button>
  </div>
  <div class="grid" id="grid" aria-live="polite"></div>
 </dialog>
@@ -449,8 +513,9 @@ function render(){theme();var extra=g==="H"||g==="K"||g==="G";$("catalogFilters"
  document.querySelectorAll("[data-filter]").forEach(function(b){b.setAttribute("aria-pressed",String(filters.indexOf(b.dataset.filter)>=0))});
  if(extra){renderX();return}
  var source=(term||filters.length)?M.concat(F):(g==="M"?M:F);
- var list=source.filter(function(i){return ShopRules.matches(i,term,filters)});
- $("grid").innerHTML=list.length?list.map(function(i){return '<button class="it" data-c="'+i[0]+'"><span class="sq"><i>'+i[0]+'</i><u>+</u>'+(IMG[i[0]]?'<img src="'+IMG[i[0]]+'" alt="'+esc(i[1])+'">':'')+pf(i[0],i[1])+noImg(i[0])+'</span><span class="cap"><b>'+esc(i[1])+'</b><span>A PARTIR DE '+salePrice(PRICE['15 ML'])+'</span></span></button>'}).join(""):'<div class="empty">Nenhum perfume encontrado, chame a gente no <a href="'+wa(MSG.g)+'" target="_blank" rel="noopener">WhatsApp</a></div>';
+ var favOnly=filters.indexOf("Favoritos")>=0,fl=filters.filter(function(f){return f!=="Favoritos"}),favs=favList();
+ var list=source.filter(function(i){return (!favOnly||favs.indexOf(i[0])>=0)&&ShopRules.matches(i,term,fl)});
+ $("grid").innerHTML=list.length?list.map(function(i){return '<button class="it" data-c="'+i[0]+'"><span class="sq"><i>'+i[0]+'</i><u>+</u>'+(IMG[i[0]]?'<img src="'+IMG[i[0]]+'" alt="'+esc(i[1])+'">':'')+pf(i[0],i[1])+noImg(i[0])+'</span><span class="cap"><b>'+esc(i[1])+'</b><span>A PARTIR DE '+salePrice(PRICE['15 ML'])+'</span></span></button>'}).join(""):(favOnly&&!favs.length?'<div class="empty">Toque no ♥ dentro de um perfume para guardar seus favoritos aqui.</div>':'<div class="empty">Nenhum perfume encontrado, chame a gente no <a href="'+wa(MSG.g)+'" target="_blank" rel="noopener">WhatsApp</a></div>');
 }
 function openCat(x){if(x){g=x;filters=[];term="";$("q").value="";document.querySelectorAll(".tabs button").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.g===g))})}render();["menu"].forEach(function(i){if($(i).open)$(i).close()});if(!$("cat").open)$("cat").showModal()}
 $("ro").onclick=function(){openCat()};
@@ -466,7 +531,7 @@ $("grid").onclick=function(e){
  var b=e.target.closest(".it");if(!b)return;if(b.dataset.l){openL(b.dataset.l);return}if(b.dataset.h){openH(b.dataset.h);return}if(b.dataset.k){openK(b.dataset.k);return}
  var i=M.concat(F).filter(function(x){return x[0]===b.dataset.c})[0];
  $("db").innerHTML='<div class="sq">'+(IMG[i[0]]?'<img src="'+IMG[i[0]]+'" alt="'+esc(i[1])+'">':'')+pf(i[0],i[1])+noImg(i[0])+'</div><div class="db"><span class="fam">'+i[0]+(i[3]?' · '+esc(i[3]):'')+'</span><h3>'+esc(i[1])+'</h3><span class="fam">'+esc(i[2])+'</span><p>'+esc(i[4])+'</p>'+notesBlock(i[0])+'<div class="l">COMPRAR</div>'+SZ.map(function(z){return '<button class="ord" data-add="'+i[0]+'|'+z[0]+'" style="width:100%;text-align:left"><span>'+z[0]+'</span><span>'+salePrice(PRICE[z[0]])+'<small>ADICIONAR À SACOLA +</small></span></button>'}).join("")+recBlock(i[0])+'<button class="btn2 g" data-bag>VER SACOLA (<span class="bn">0</span>)</button>'+'<button class="ord" data-pay style="width:100%;text-align:left"><span>FORMAS DE PAGAMENTO</span><span>PIX · CARTÃO →</span></button></div>';
- $("det").className="det "+(i[0].charAt(0)==="F"?"f":"m");$("det").showModal();$("det").scrollTop=0;
+ $("det").dataset.code=i[0];$("det").className="det "+(i[0].charAt(0)==="F"?"f":"m");$("det").showModal();$("det").scrollTop=0;
 };
 ["cat","det","menu"].forEach(function(i){$(i).addEventListener("click",function(e){if(e.target===$(i)&&i==="det")$(i).close()})});
 
@@ -483,6 +548,9 @@ function openPay(){
 }
 document.addEventListener("click",function(e){if(e.target.closest("[data-pay]"))openPay()});
 
+var FAVK="fine_favs_v1";
+function favList(){try{var a=JSON.parse(localStorage.getItem(FAVK));return Array.isArray(a)?a:[]}catch(e){return []}}
+function favToggle(c){var a=favList(),i=a.indexOf(c);if(i<0)a.push(c);else a.splice(i,1);try{localStorage.setItem(FAVK,JSON.stringify(a))}catch(e){}return i<0}
 var BAG=[];
 function bagQty(){return BAG.reduce(function(a,b){return a+b.q},0)}
 function bagSum(){return ShopRules.total(BAG)}
@@ -518,7 +586,7 @@ function renderBag(){
   var size=perfume||kit?'<select data-size="'+i+'" aria-label="Tamanho de '+esc(x.n)+'">'+Object.keys(PRICE).map(function(z){var selected=perfume?x.s===z:x.s.indexOf(z)===0;return '<option value="'+z+'"'+(selected?' selected':'')+'>'+z.toLowerCase()+(kit?' + hidratante 250 g':'')+'</option>'}).join("")+'</select>':'<span class="obs">'+esc(x.s)+'</span>';
   return '<div class="bi"><div><b>'+(perfume?x.c+' ':'')+esc(x.n)+'</b>'+size+'</div><div class="lp">'+brl(x.q*ShopRules.itemPrice(x))+'</div><div class="qt"><button data-q="'+i+'|-1" aria-label="Diminuir quantidade de '+esc(x.n)+'">−</button><input type="number" min="1" step="1" value="'+x.q+'" data-qty="'+i+'" aria-label="Quantidade de '+esc(x.n)+'"><button data-q="'+i+'|1" aria-label="Aumentar quantidade de '+esc(x.n)+'">+</button><button data-remove="'+i+'" aria-label="Remover '+esc(x.n)+'">×</button></div></div>';
  }).join("")+totalsBlock()+giftBlock(bagSum())+(CFG.online_payment?'<button class="btn2 g" id="payOnline">Pagar pelo site · Pix ou cartão</button><div class="or">OU</div>':'')
-  +'<a class="btn2'+(CFG.online_payment?'':' g')+'" id="finishWhatsApp" target="_blank" rel="noopener" href="'+wa(orderMsg())+'">Finalizar pelo WhatsApp</a><button class="btn2" data-close2>CONTINUAR COMPRANDO</button>';
+  +'<a class="btn2'+(CFG.online_payment?'':' g')+'" id="finishWhatsApp" target="_blank" rel="noopener" href="'+wa(orderMsg())+'">Finalizar pelo WhatsApp</a><button class="btn2" data-close2>CONTINUAR COMPRANDO</button><button class="btn2 hold" type="button" data-hold data-hold-ms="1100" aria-label="Esvaziar sacola: mantenha pressionado">SEGURE PARA ESVAZIAR A SACOLA</button>';
  function refresh(){upd();renderBag()}
  b.querySelectorAll("[data-q]").forEach(function(k){k.onclick=function(){var a=k.dataset.q.split("|"),x=BAG[+a[0]];x.q+=+a[1];if(x.q<1)BAG.splice(+a[0],1);refresh()}});
  b.querySelectorAll("[data-qty]").forEach(function(k){k.onchange=function(){var q=Number(k.value);if(!Number.isSafeInteger(q)||q<1){k.value=BAG[+k.dataset.qty].q;return}BAG[+k.dataset.qty].q=q;refresh()}});
@@ -526,6 +594,7 @@ function renderBag(){
  b.querySelectorAll("[data-size]").forEach(function(k){k.onchange=function(){var x=BAG[+k.dataset.size];x.s=k.value+(x.c==="KIT"?' + hidratante 250 g':'');x.p=x.c==="KIT"?KP[k.value]:PRICE[k.value];x.api.size=k.value;var same=BAG.find(function(y){return y!==x&&y.c===x.c&&y.n===x.n&&y.s===x.s});if(same){same.q+=x.q;BAG.splice(+k.dataset.size,1)}refresh()}});
  var gc=b.querySelector("#giftChoice");if(gc)gc.onchange=function(){GIFT=gc.value;var a=$("finishWhatsApp");if(a)a.href=wa(orderMsg())};
  b.querySelector("[data-close2]").onclick=function(){$("bag").close()};
+ var hc=b.querySelector("[data-hold]");if(hc)hc.addEventListener("hold",function(){clearBag();renderBag();if(window.balloon)balloon("Sacola esvaziada")});
  var po=b.querySelector("#payOnline");if(po)po.onclick=renderCheckout;
  b.querySelector("#finishWhatsApp").addEventListener("click",function(){logWhatsApp()});
 }
@@ -669,9 +738,9 @@ function voucherInit(){
  $("vForm").addEventListener("submit",function(e){e.preventDefault();$("v_msg").textContent="";
   var d={name:$("v_name").value.trim().replace(/\s+/g," "),phone:$("v_phone").value.trim(),email:$("v_email").value.trim(),website:$("v_site").value,consent:$("v_ok").checked};
   var bad=checkLead(d,true);if(bad){$("v_msg").textContent=bad[1];var f=$("v_"+bad[0]);if(f)f.focus();return}
-  var b=$("v_btn");b.disabled=true;b.textContent="Gerando seu voucher…";
+  var b=$("v_btn");b.disabled=true;b.classList.add("busy");b.textContent="Gerando seu voucher…";
   sendLead(d).then(function(r){gotCoupon(r);$("vBody").innerHTML=voucherHTML(r,d.name);bindVoucherButtons($("vBody"));try{localStorage.setItem("fine_club","1")}catch(e){}})
-   .catch(function(err){$("v_msg").textContent=err.message||"Não foi possível enviar. Tente de novo.";b.disabled=false;b.textContent="Resgatar meu voucher"});
+   .catch(function(err){$("v_msg").textContent=err.message||"Não foi possível enviar. Tente de novo.";b.disabled=false;b.classList.remove("busy");b.textContent="Resgatar meu voucher"});
  });
  if(COUPON&&COUPON.code)return;
  var skip=0;try{skip=Number(localStorage.getItem(VSKIP))||0}catch(e){}
@@ -745,5 +814,6 @@ function boot(){
 }
 boot();
 </script>
+<script src="/motion.js"></script>
 </body>
 </html>

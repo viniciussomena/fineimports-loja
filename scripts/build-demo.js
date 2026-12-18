@@ -13,7 +13,7 @@ const consent = require("../src/consent");
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
-for (const f of ["shop-rules.js", "perfume-notes.js", "brinde-15ml.png", "favicon.ico"]) fs.copyFileSync(path.join(root, "public", f), path.join(out, f));
+for (const f of ["shop-rules.js", "perfume-notes.js", "motion.js", "brinde-15ml.png", "favicon.ico"]) fs.copyFileSync(path.join(root, "public", f), path.join(out, f));
 for (const d of ["img", "perfumes"]) fs.cpSync(path.join(root, "public", d), path.join(out, d), { recursive: true });
 
 const seed = JSON.parse(fs.readFileSync(path.join(root, "data", "seed.json"), "utf8"));
@@ -58,6 +58,7 @@ const desc = LIVE
 rep("<title>FINE IMPORTS</title>", `<title>FINE Imports</title>\n<meta name="claude:search" content="${desc}">`);
 rep('<script src="/shop-rules.js"></script>', (LIVE ? liveShim : shim) + '<script src="shop-rules.js"></script>');
 rep('<script src="/perfume-notes.js"></script>', '<script src="perfume-notes.js"></script>');
+rep('<script src="/motion.js"></script>', '<script src="motion.js"></script>');
 rep('src="/brinde-15ml.png"', 'src="brinde-15ml.png"');
 rep('href="/privacidade"', 'href="privacidade.html"');
 rep('href="/trocas"', 'href="trocas.html"');
