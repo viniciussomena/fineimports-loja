@@ -61,7 +61,7 @@ async function renderOrders() {
     ${sum.legal_missing ? '<div class="alert"><b>Faltam os dados da loja</b> (nome, CPF/CNPJ, endereço e e-mail) exigidos por lei para venda online. Preencha em <a href="#settings" data-go="settings">Configurações</a>.</div>' : ""}
     ${sum.online_payment && !sum.webhook_secured ? '<div class="alert"><b>Webhook do Mercado Pago sem assinatura.</b> Defina MERCADO_PAGO_WEBHOOK_SECRET. Enquanto isso, os pagamentos são confirmados pela conciliação automática (a cada 10 minutos).</div>' : ""}
     ${!sum.email_notifications ? '<div class="alert">Aviso por e-mail de pedido pago desligado (defina RESEND_API_KEY, EMAIL_FROM e NOTIFY_EMAIL). Confira os pedidos aqui no painel.</div>' : ""}
-    ${!sum.shipping_quotes ? '<div class="alert">Frete automático dos Correios desligado (sem MELHOR_ENVIO_TOKEN): no site aparecem a retirada e o motoboy em Maceió (se ligados em Configurações); entregas para outras cidades são combinadas pelo WhatsApp.</div>' : ""}
+    ${!sum.shipping_quotes ? '<div class="alert">Frete automático dos Correios desligado (sem MELHOR_ENVIO_TOKEN): no site aparecem a retirada e a entrega em Maceió (se ligadas em Configurações); entregas para outras cidades são combinadas pelo WhatsApp.</div>' : ""}
     <div class="cards">
       <div class="card"><span class="muted">Vendas hoje</span><b>${brl(sum.today.total)}</b><span class="muted small">${sum.today.n} pedido(s)</span></div>
       <div class="card"><span class="muted">Vendas no mês</span><b>${brl(sum.month.total)}</b><span class="muted small">${sum.month.n} pedido(s) pagos</span></div>
@@ -140,10 +140,11 @@ async function renderCustomers() {
       <div class="card"><span class="muted">Total na base</span><b>${stats.total}</b><span class="muted small">inclui quem não aceitou ou cancelou</span></div>
       <div class="card"><span class="muted">Vouchers resgatados</span><b>${stats.coupons}</b><span class="muted small">${stats.coupons_used} já usados em compras</span></div>
       <div class="card"><span class="muted">Clientes que compraram</span><b>${stats.buyers}</b><span class="muted small">com pedido pago ligado ao cadastro</span></div>
+      <div class="card"><span class="muted">Compraram mais de uma vez</span><b>${stats.repeat ?? 0}</b><span class="muted small">${stats.buyers ? Math.round(100 * (stats.repeat || 0) / stats.buyers) + "% dos compradores voltaram" : "&nbsp;"}</span></div>
     </div>
     <div class="alert">Envie ofertas <b>só para quem está como "Ativo"</b>: são as pessoas que aceitaram (LGPD). Se alguém pedir para sair (por exemplo, respondendo SAIR), abra o cadastro e toque em <b>Cancelar ofertas</b>.</div>
     <div class="bar">
-      <select id="cF" aria-label="Situação">${[["ativos", "Ativos (aceitaram)"], ["compradores", "Já compraram"], ["cupom", "Voucher ainda não usado"], ["todos", "Todos"]].map(([k, l]) => `<option value="${k}"${custFilter.filter === k ? " selected" : ""}>${l}</option>`).join("")}</select>
+      <select id="cF" aria-label="Situação">${[["ativos", "Ativos (aceitaram)"], ["compradores", "Já compraram (quem gasta mais primeiro)"], ["recorrentes", "Compraram mais de uma vez"], ["cupom", "Voucher ainda não usado"], ["todos", "Todos"]].map(([k, l]) => `<option value="${k}"${custFilter.filter === k ? " selected" : ""}>${l}</option>`).join("")}</select>
       <select id="cI" aria-label="Preferência"><option value="">Todas as preferências</option>${Object.entries(INTEREST).map(([k, v]) => `<option value="${k}"${custFilter.interest === k ? " selected" : ""}>${v}</option>`).join("")}</select>
       <input id="cQ" type="search" placeholder="Buscar nome, e-mail ou WhatsApp" value="${esc(custFilter.q)}">
       <a class="btn" id="cCsv" href="/api/admin/customers.csv?${new URLSearchParams({ interest: custFilter.interest, q: custFilter.q })}">Exportar planilha (ativos)</a>
@@ -306,9 +307,9 @@ async function renderSettings() {
       <label class="f" for="cep">CEP de onde saem os envios</label><input id="cep" class="w" value="${esc(s.origin_cep)}">
       <label class="check"><input type="checkbox" id="pick"${s.pickup_enabled ? " checked" : ""}> Oferecer retirada / entrega local</label>
       <label class="f" for="pickT">Texto da retirada</label><input id="pickT" class="w" value="${esc(s.pickup_text)}">
-      <label class="check"><input type="checkbox" id="locOn"${s.local_delivery_enabled !== false ? " checked" : ""}> Entrega por motoboy em Maceió (só CEPs 57000-000 a 57099-999)</label>
-      <label class="f" for="locP">Preço da entrega em Maceió (R$)</label><input id="locP" class="w" type="number" step="0.01" min="0" value="${s.local_delivery_price ?? 10}">
-      <label class="f" for="locT">Texto da entrega em Maceió</label><input id="locT" class="w" value="${esc(s.local_delivery_text || "Entrega em Maceió (motoboy)")}"></div>
+      <label class="check"><input type="checkbox" id="locOn"${s.local_delivery_enabled !== false ? " checked" : ""}> Entrega em Maceió (só CEPs 57000-000 a 57099-999)</label>
+      <label class="f" for="locP">Preço da entrega em Maceió (R$)</label><input id="locP" class="w" type="number" step="0.01" min="0" value="${s.local_delivery_price ?? 7}">
+      <label class="f" for="locT">Nome da entrega na loja</label><input id="locT" class="w" value="${esc(s.local_delivery_text || "Entrega")}"></div>
     <div class="panel"><h3>Dados da loja (aparecem no rodapé e nas páginas legais)</h3>
       <p class="muted small">Exigidos para venda online (Decreto 7.962/2013). Veja as páginas <a href="/privacidade" target="_blank">Privacidade</a> e <a href="/trocas" target="_blank">Trocas</a>.</p>
       <label class="f" for="lName">Nome ou razão social</label><input id="lName" class="w" value="${esc(s.legal_name || "")}" placeholder="ex.: FINE Imports Comércio de Perfumes Ltda">

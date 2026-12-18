@@ -517,19 +517,20 @@ test("modo teste: sem credenciais, só o dono logado paga pelo site, e o pedido 
   } finally { process.env.MERCADO_PAGO_ACCESS_TOKEN = token; }
 });
 
-test("entrega por motoboy só para CEP de Maceió, com preço do painel", async () => {
+test("entrega só para CEP de Maceió, com preço do painel", async () => {
   const items = [{ code: "M51", size: "100 ML", q: 1 }];
   let d = await (await post("/api/shipping", { cep: "57035-000", items })).json();
   const local = d.options.find((o) => o.id === "local");
   assert.ok(local, JSON.stringify(d));
-  assert.equal(local.price, 10);
+  assert.equal(local.price, 7);
+  assert.equal(local.name, "Entrega");
   d = await (await post("/api/shipping", { cep: "01001-000", items })).json();
   assert.equal(d.options.find((o) => o.id === "local"), undefined);
   const addr = { street: "Rua A", number: "1", district: "Ponta Verde", city: "Maceió", uf: "AL" };
   let r = await post("/api/checkout", { ...customer, shipping: "local", cep: "57035000", address: addr, items }, { "X-Forwarded-For": "10.9.8.1" });
   const ok = await r.json();
   assert.equal(r.status, 200, JSON.stringify(ok));
-  assert.equal(ok.total, 170);
+  assert.equal(ok.total, 167);
   r = await post("/api/checkout", { ...customer, shipping: "local", cep: "01001000", address: { ...addr, city: "São Paulo", uf: "SP" }, items }, { "X-Forwarded-For": "10.9.8.2" });
   assert.equal(r.status, 400);
   // Preço muda no painel.
@@ -555,4 +556,15 @@ test("robots.txt aponta para o sitemap.xml", async () => {
   const sm = await realFetch(base + "/sitemap.xml");
   assert.equal(sm.status, 200);
   assert.match(await sm.text(), /<loc>http[^<]*\/privacidade<\/loc>/);
+});
+
+test("clientes: filtro de quem comprou mais de uma vez e card de recorrentes", async () => {
+  const cookie = await login();
+  for (const filter of ["recorrentes", "compradores"]) {
+    const r = await realFetch(base + "/api/admin/customers?filter=" + filter, { headers: { cookie } });
+    assert.equal(r.status, 200);
+    const d = await r.json();
+    assert.ok(Array.isArray(d.customers));
+    assert.equal(typeof Number(d.stats.repeat), "number");
+  }
 });

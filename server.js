@@ -80,7 +80,7 @@ app.get("/api/catalog", wrap(async (req, res) => {
   const testing = mp.simulation() && auth.isAdmin(req);
   res.setHeader("Cache-Control", testing ? "private, no-store" : "no-cache");
   res.json({
-    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: mp.enabled() || testing, payment_test: testing, local_delivery_enabled: s.local_delivery_enabled !== false, local_delivery_price: Number(s.local_delivery_price ?? 10), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN, welcome_coupon_percent: couponPercent(), leads_api: true, consent_text: customers.CONSENT_TEXT, consent_version: customers.CONSENT_VERSION },
+    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: mp.enabled() || testing, payment_test: testing, local_delivery_enabled: s.local_delivery_enabled !== false, local_delivery_price: Number(s.local_delivery_price ?? 7), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN, welcome_coupon_percent: couponPercent(), leads_api: true, consent_text: customers.CONSENT_TEXT, consent_version: customers.CONSENT_VERSION },
     products: products.map(({ active, sort, ...p }) => p),
   });
 }));
@@ -130,7 +130,7 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   const options = await quoteShipping(b.cep, items);
   const ship = options.find((o) => o.id === String(b.shipping));
   if (!ship) throw new Error("Escolha a forma de entrega");
-  if (ship.id === "local" && !isLocalCep(b.cep)) throw new Error("A entrega por motoboy é só para Maceió. Confira o CEP ou finalize pelo WhatsApp.");
+  if (ship.id === "local" && !isLocalCep(b.cep)) throw new Error("A entrega é só para Maceió. Confira o CEP ou finalize pelo WhatsApp para combinar o frete.");
   const a = b.address || {};
   const address = ship.id === "pickup" ? null : {
     street: clip(a.street, 120), number: clip(a.number, 20), complement: clip(a.complement, 60),
@@ -417,7 +417,7 @@ const EDITABLE_SETTINGS = {
   welcome_coupon_percent: (v) => { const n = Number(v); if (!(n >= 0 && n <= 50)) throw new Error("Cupom de boas-vindas: use de 0 a 50%"); return round(n); },
   pickup_text: (v) => clip(v, 120),
   local_delivery_enabled: (v) => !!v,
-  local_delivery_price: (v) => { const n = Number(v); if (!(n >= 0 && n <= 500)) throw new Error("Preço da entrega em Maceió inválido"); return round(n); },
+  local_delivery_price: (v) => { const n = Number(v); if (!(n >= 0 && n <= 500)) throw new Error("Preço da entrega inválido"); return round(n); },
   local_delivery_text: (v) => clip(v, 120),
   legal_name: (v) => clip(v, 120),
   legal_doc: (v) => {

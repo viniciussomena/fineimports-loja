@@ -18,6 +18,15 @@ async function sendEmail({ to, subject, html, replyTo }) {
   return true;
 }
 
+// Link para abrir a conversa com o cliente direto do e-mail.
+function waLink(phone, name, pid) {
+  const d = String(phone || "").replace(/\D/g, "");
+  if (d.length < 10) return esc(phone);
+  const num = d.length >= 12 ? d : "55" + d;
+  const text = encodeURIComponent(`Oi, ${name || ""}! Aqui é da FINE Imports, sobre o seu pedido ${pid}.`);
+  return `<a href="https://wa.me/${num}?text=${text}">${esc(phone)}</a>`;
+}
+
 function itemsTable(o) {
   const rows = o.items.map((i) => `<tr><td>${i.q}× ${esc(i.name)} (${esc(i.size)})</td><td align="right">${money(i.line)}</td></tr>`);
   if (o.gift_code) rows.push(`<tr><td>Brinde: perfume 15 ml ${esc(o.gift_code)}</td><td align="right">—</td></tr>`);
@@ -32,15 +41,19 @@ async function orderPaid(order, baseUrl) {
   try {
     const o = { ...order, items: typeof order.items === "string" ? JSON.parse(order.items) : order.items };
     const a = o.address ? (typeof o.address === "string" ? JSON.parse(o.address) : o.address) : null;
-    const addr = a ? `${esc(a.street)}, ${esc(a.number)} ${esc(a.complement)} – ${esc(a.district)}, ${esc(a.city)}/${esc(a.uf)} – CEP ${esc(o.cep)}` : "Retirada";
+    const addr = a ? `${esc(a.street)}, ${esc(a.number)}${a.complement ? " – " + esc(a.complement) : ""}<br>${esc(a.district)} – ${esc(a.city)}/${esc(a.uf)}<br>CEP ${esc(o.cep)}` : "Cliente vai retirar (combinar pelo WhatsApp)";
     const test = o.channel === "teste";
     await sendEmail({
       to: process.env.NOTIFY_EMAIL,
       subject: `${test ? "[TESTE] " : ""}Novo pedido pago ${o.public_id} – ${money(o.total)}`,
       replyTo: o.email,
-      html: `<p><b>Pedido ${esc(o.public_id)}</b> foi pago.</p>${itemsTable(o)}
-        <p>Cliente: ${esc(o.customer_name)} · ${esc(o.email)} · ${esc(o.phone)}<br>Entrega: ${addr}</p>
-        <p><a href="${esc(baseUrl)}/admin/#orders">Abrir o painel</a></p>`,
+      html: `<div style="font:14px/1.6 Arial,sans-serif;max-width:520px">
+        <p style="font-size:16px"><b>Pedido ${esc(o.public_id)} pago</b> – separar e ${a ? "entregar" : "deixar pronto para retirada"}.</p>
+        <p><b>Cliente:</b> ${esc(o.customer_name)}<br><b>WhatsApp:</b> ${waLink(o.phone, o.customer_name, o.public_id)}<br><b>E-mail:</b> ${esc(o.email)}</p>
+        <p><b>${esc(o.shipping_name || "Entrega")}:</b><br>${addr}</p>
+        ${o.notes ? `<p><b>Observações do cliente:</b> ${esc(o.notes)}</p>` : ""}
+        ${itemsTable(o)}
+        <p><a href="${esc(baseUrl)}/admin/#orders">Abrir o painel</a></p></div>`,
     });
     if (test) return; // teste: o cliente é você mesmo; só o aviso da loja
     await sendEmail({

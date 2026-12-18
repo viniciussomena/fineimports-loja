@@ -631,7 +631,7 @@ function field(id,label,attrs){return '<label class="fl" for="co_'+id+'">'+label
 function shipOptions(){
  var o=CO.options;
  if(!o){o=CFG.pickup_enabled?[{id:"pickup",name:CFG.pickup_text||"Retirada",price:0,days:null}]:[];
-  if(CFG.local_delivery_enabled)o.push({id:"local",name:CFG.local_delivery_text||"Entrega em Maceió (motoboy)",price:Number(CFG.local_delivery_price)||0,days:2})}
+  if(CFG.local_delivery_enabled)o.push({id:"local",name:CFG.local_delivery_text||"Entrega",price:Number(CFG.local_delivery_price)||0,days:2})}
  return o;
 }
 function chosenShip(){return shipOptions().filter(function(o){return o.id===CO.ship})[0]}
@@ -646,7 +646,7 @@ function renderCheckout(){
  h+='<h4>Entrega</h4>';
  if(CFG.shipping_quotes){h+='<div class="row3"><div>'+field("cep","CEP",'inputmode="numeric" autocomplete="postal-code" maxlength="9"')+'</div><div><label class="fl">&nbsp;</label><button class="btn2" id="coQuote" style="margin-top:0;padding:12px">CALCULAR</button></div></div>'}
  h+=opts.map(function(o){return '<label class="ship"><input type="radio" name="ship" value="'+esc(o.id)+'"'+(o.id===CO.ship?' checked':'')+'><span><b>'+esc(o.name)+'</b>'+(o.days?'<small>até '+o.days+' dias úteis</small>':'')+'</span><span class="sp">'+(o.price?brl(o.price):'Grátis')+'</span></label>'}).join("");
- if(!CFG.shipping_quotes)h+='<p class="obs">'+(CFG.local_delivery_enabled?'Motoboy só para CEPs de Maceió. ':'')+'Entrega fora de Maceió: finalize pelo WhatsApp para combinar o frete.</p>';
+ if(!CFG.shipping_quotes)h+='<p class="obs">'+(CFG.local_delivery_enabled?'Entrega disponível para Maceió. ':'')+'Para outras cidades, finalize pelo WhatsApp para combinar o frete.</p>';
  if(ship&&ship.id!=="pickup"){
   h+=(CFG.shipping_quotes?'':field("cep","CEP",'inputmode="numeric" maxlength="9"'))+field("street","Rua",'autocomplete="address-line1"')+'<div class="row"><div>'+field("number","Número")+'</div><div>'+field("complement","Complemento")+'</div></div>'+field("district","Bairro")+'<div class="row3"><div>'+field("city","Cidade",'autocomplete="address-level2"')+'</div><div>'+field("uf","UF",'maxlength="2" autocomplete="address-level1"')+'</div></div>';
  }

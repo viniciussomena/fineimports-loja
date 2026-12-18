@@ -125,7 +125,7 @@ Três modos, escolhidos sozinhos pelas variáveis de ambiente:
 
 Para ligar: no Mercado Pago, **Suas integrações > Criar aplicação > Credenciais de produção**, copie o *Access Token* e coloque em `MERCADO_PAGO_ACCESS_TOKEN` (no Render: Environment). Depois, em **Webhooks**, cadastre `https://SEU-ENDERECO/api/webhooks/mercadopago` (evento *Pagamentos*) e coloque a *assinatura secreta* em `MERCADO_PAGO_WEBHOOK_SECRET`. Mesmo sem o webhook, a loja reconsulta pagamentos pendentes a cada 10 minutos.
 
-Entrega: retirada, motoboy em Maceió (CEPs 57000-000 a 57099-999, preço no painel) e, com `MELHOR_ENVIO_TOKEN`, Correios/transportadoras para o Brasil.
+Entrega: retirada, entrega em Maceió (R$ 7 por padrão) (CEPs 57000-000 a 57099-999, preço no painel) e, com `MELHOR_ENVIO_TOKEN`, Correios/transportadoras para o Brasil.
 
 ## Hospedar no Render (grátis, sem cartão)
 

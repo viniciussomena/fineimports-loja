@@ -58,8 +58,8 @@ async function priceCart(rawItems, rawGift) {
 const isLocalCep = (cep) => /^570\d{5}$/.test(String(cep || "").replace(/\D/g, ""));
 function localDelivery(s) {
   if (s.local_delivery_enabled === false) return null;
-  const price = Number(s.local_delivery_price ?? 10);
-  return { id: "local", name: s.local_delivery_text || "Entrega em Maceió (motoboy)", price: Math.round(price * 100) / 100, days: 2 };
+  const price = Number(s.local_delivery_price ?? 7);
+  return { id: "local", name: s.local_delivery_text || "Entrega", price: Math.round(price * 100) / 100, days: 2 };
 }
 
 async function quoteShipping(cep, items) {
@@ -67,7 +67,7 @@ async function quoteShipping(cep, items) {
   const options = [];
   if (s.pickup_enabled) options.push({ id: "pickup", name: s.pickup_text || "Retirada", price: 0, days: null });
   const to = String(cep || "").replace(/\D/g, "");
-  // Entrega local (motoboy): só para CEPs de Maceió (57000-000 a 57099-999).
+  // Entrega local: só para CEPs de Maceió (57000-000 a 57099-999).
   const local = localDelivery(s);
   if (local && (!to || isLocalCep(to))) options.push(local);
   if (to.length !== 8) { if (options.length && !cep) return options; throw new Error("CEP inválido"); }

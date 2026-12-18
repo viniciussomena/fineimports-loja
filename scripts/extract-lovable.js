@@ -81,7 +81,7 @@ const seed = {
     profiles: vm.runInNewContext(fs.readFileSync(path.join(root, "public", "shop-rules.js"), "utf8") + ";globalThis.ShopRules.profiles"),
     origin_cep: "57025040",
     pickup_enabled: true,
-    pickup_text: "Retirada em Maceió (combinar pelo WhatsApp)",
+    pickup_text: "Retirada",
   },
   products,
 };
