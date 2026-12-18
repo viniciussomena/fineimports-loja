@@ -20,7 +20,7 @@ const seed = JSON.parse(fs.readFileSync(path.join(root, "data", "seed.json"), "u
 const rel = (u) => (u ? u.replace(/^\//, "") : u);
 const keys = ["welcome_coupon_percent", "whatsapp", "perfume_prices", "kit_prices", "gift_threshold", "profiles", "pickup_enabled", "pickup_text", "legal_name", "legal_doc", "legal_address", "contact_email"];
 const catalog = {
-  settings: { ...Object.fromEntries(keys.map((k) => [k, seed.settings[k]])), online_payment: !LIVE, shipping_quotes: false, leads_api: false, leads_endpoint: seed.settings.leads_endpoint || "", consent_text: consent.CONSENT_TEXT, consent_version: consent.CONSENT_VERSION },
+  settings: { ...Object.fromEntries(keys.map((k) => [k, seed.settings[k]])), online_payment: !LIVE, shipping_quotes: false, leads_api: !LIVE, leads_endpoint: seed.settings.leads_endpoint || "", consent_text: consent.CONSENT_TEXT, consent_version: consent.CONSENT_VERSION },
   products: seed.products.map(({ sort, ...p }) => ({ ...p, image: rel(p.image), photo: rel(p.photo) })),
 };
 fs.writeFileSync(path.join(out, "catalog.json"), JSON.stringify(catalog));
@@ -28,15 +28,18 @@ fs.writeFileSync(path.join(out, "catalog.json"), JSON.stringify(catalog));
 // Simulação das chamadas ao servidor (somente na demonstração).
 const shim = `<script>
 (function(){var real=window.fetch.bind(window),DEMO="DEMO2026";
-function json(d){return Promise.resolve(new Response(JSON.stringify(d),{headers:{"Content-Type":"application/json"}}))}
+function json(d,s){return Promise.resolve(new Response(JSON.stringify(d),{status:s||200,headers:{"Content-Type":"application/json"}}))}
+var K="fine_demo_db";function st(){try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return {}}}function sv(c){try{localStorage.setItem(K,JSON.stringify(c))}catch(e){}}
 window.fetch=function(u,o){u=String(u);
  if(u==="/api/catalog")return real("catalog.json");
- if(u==="/api/checkout")return json({url:"#demo-pago",order:DEMO,total:0});
+ // Simula as regras do banco: voucher único por cliente, só na primeira compra.
+ if(u==="/api/leads"){var d=JSON.parse(o.body),c=st();if(c.paid&&!c.code)return json({ok:true,returning:true});if(!c.code){c.code=genCode();sv(c)}return json({ok:true,coupon:c.code,percent:${Number(seed.settings.welcome_coupon_percent) || 10},used:!!c.paid})}
+ if(u==="/api/checkout"){var b=JSON.parse(o.body),c2=st();if(b.coupon&&c2.paid)return json({error:"O cupom de boas-vindas vale só na primeira compra"},400);window.__demoTotal=Math.max(0,bagSum()-bagOff());return json({url:"#demo-pago",order:DEMO,total:window.__demoTotal})}
  if(u.indexOf("/api/orders/")===0)return json({public_id:DEMO,status:"pago",total:window.__demoTotal||0});
  if(u==="/api/shipping")return json({options:[]});
  return real(u,o)};
 try{navigator.sendBeacon=function(){return true}}catch(e){}
-addEventListener("hashchange",function(){if(location.hash==="#demo-pago"&&window.showStatus){window.__demoTotal=window.bagSum?bagSum():0;showStatus(DEMO,99);history.replaceState(null,"",location.pathname)}});
+addEventListener("hashchange",function(){if(location.hash==="#demo-pago"&&window.showStatus){var c=st();c.paid=1;sv(c);showStatus(DEMO,99);history.replaceState(null,"",location.pathname)}});
 })();
 </script>`;
 const liveShim = `<script>
