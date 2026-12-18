@@ -1,6 +1,6 @@
 "use strict";
 // Avisos por e-mail via Resend (resend.com). Sem RESEND_API_KEY + EMAIL_FROM, nada é enviado.
-// - Para a loja (NOTIFY_EMAIL): "novo pedido pago".
+// - Para a loja (NOTIFY_EMAIL): "novo pedido pago" e "novo pedido pelo WhatsApp".
 // - Para o cliente: confirmação do pagamento com o número do pedido.
 const { money } = require("./shop");
 
@@ -51,4 +51,19 @@ async function orderPaid(order, baseUrl) {
   } catch (e) { console.error("aviso de pedido pago falhou:", e.message); }
 }
 
-module.exports = { sendEmail, orderPaid, enabled };
+/** Pedido enviado pelo WhatsApp: avisa só a loja (o cliente ainda vai combinar pelo WhatsApp). Nunca lança erro. */
+async function orderWhatsApp(order, buyer, baseUrl) {
+  try {
+    const o = { ...order, items: typeof order.items === "string" ? JSON.parse(order.items) : order.items };
+    const who = buyer ? `${esc(buyer.name)} · ${esc(buyer.phone)}${buyer.email ? " · " + esc(buyer.email) : ""}` : "Cliente sem cadastro (os dados chegam na conversa do WhatsApp)";
+    await sendEmail({
+      to: process.env.NOTIFY_EMAIL,
+      subject: `Novo pedido pelo WhatsApp ${o.public_id} – ${money(o.total)}`,
+      ...(buyer && buyer.email ? { replyTo: buyer.email } : {}),
+      html: `<p><b>Novo pedido ${esc(o.public_id)}</b> enviado pelo WhatsApp (a confirmar com o cliente).</p>${itemsTable(o)}
+        <p>Cliente: ${who}</p><p><a href="${esc(baseUrl)}/admin/#orders">Abrir o painel</a></p>`,
+    });
+  } catch (e) { console.error("aviso de pedido pelo WhatsApp falhou:", e.message); }
+}
+
+module.exports = { sendEmail, orderPaid, orderWhatsApp, enabled };

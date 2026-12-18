@@ -146,6 +146,19 @@ test("pedido pago dispara e-mail para a loja e para o cliente, uma única vez", 
   assert.equal(emails.length, before + 2, "não pode reenviar e-mail para pedido já pago");
 });
 
+test("pedido pelo WhatsApp avisa a loja por e-mail (e não o cliente)", async () => {
+  const before = emails.length;
+  const r = await post("/api/orders/whatsapp", { items: [{ code: "M51", size: "100 ML", q: 1 }], gift: "F44" }, { "X-Forwarded-For": "10.8.1.1" });
+  const { order } = await r.json();
+  await new Promise((res) => setTimeout(res, 80));
+  const sent = emails.slice(before);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to[0], "dono@loja.exemplo");
+  assert.match(sent[0].subject, new RegExp("WhatsApp " + order));
+  assert.match(sent[0].html, /160,00/);
+  assert.match(sent[0].html, /F44/);
+});
+
 test("conciliação automática dá baixa em pagamento cujo aviso se perdeu", async () => {
   const { order, total } = await (await post("/api/checkout", { ...customer, items: [{ code: "F35", size: "15 ML", q: 1 }] })).json();
   payments["444"] = { id: 444, status: "approved", external_reference: order, transaction_amount: total };

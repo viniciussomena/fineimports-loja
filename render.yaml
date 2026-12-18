@@ -21,3 +21,13 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      # Aviso de pedido por e-mail (resend.com). Sem domínio próprio, o Resend só entrega
+      # no e-mail da própria conta Resend: use esse mesmo e-mail em NOTIFY_EMAIL.
+      - key: RESEND_API_KEY
+        sync: false
+      - key: NOTIFY_EMAIL
+        sync: false
+      - key: EMAIL_FROM
+        value: "FINE Imports <onboarding@resend.dev>"
+      # Pagamento pelo site (Mercado Pago): adicionar depois em Environment, quando for ligar.
+      # MERCADO_PAGO_ACCESS_TOKEN e MERCADO_PAGO_WEBHOOK_SECRET

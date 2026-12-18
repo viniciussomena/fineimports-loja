@@ -155,12 +155,16 @@ app.post("/api/orders/whatsapp", throttle(20, 60 * 60e3), wrap(async (req, res) 
   const id = newPublicId();
   // Cliente com cupom: o pedido fica ligado à conta dele (o desconto só vale se o cupom ainda não foi usado).
   const cup = await couponDiscount(req.body?.coupon, subtotal);
-  await insertOrder({
+  const order = {
     public_id: id, channel: "whatsapp", status: "whatsapp", customer_name: null, email: null, phone: null, cep: null,
     address: null, shipping_name: null, shipping_price: 0, subtotal, total: round(subtotal - cup.discount), gift_code: gift, items: JSON.stringify(items), notes: null,
     customer_id: cup.customer_id, coupon: cup.discount ? cup.coupon : null, discount: cup.discount,
-  });
+  };
+  await insertOrder(order);
   res.json({ order: id });
+  // Aviso por e-mail para a loja (depois de responder: o cliente não espera pelo e-mail).
+  const buyer = cup.customer_id ? await one("SELECT name, phone, email FROM customers WHERE id = ?", cup.customer_id) : null;
+  notify.orderWhatsApp(order, buyer, baseUrl(req));
 }));
 
 // Cadastro do Clube FINE (formulário da loja). Exige o aceite explícito.
