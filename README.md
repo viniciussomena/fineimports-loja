@@ -111,3 +111,16 @@ original/            cópia do HTML exportado do Lovable (backup)
 
 Tudo o que muda pelo painel fica em `DATA_DIR` (`loja.db` + `uploads/`). Faça cópia dessa pasta regularmente
 (a maioria das hospedagens tem backup automático de volumes).
+
+## Hospedar na Oracle Cloud (grátis)
+
+1. Crie a conta em oracle.com/cloud/free (região **Brazil East – São Paulo**).
+2. Crie uma instância **Ubuntu 24.04**, formato *Always Free* (Ampere A1 ou VM.Standard.E2.1.Micro), com IP público. Na lista de segurança da sub-rede, libere entrada TCP **80** e **443**.
+3. No terminal do servidor (SSH ou Cloud Shell):
+   `curl -fsSL https://raw.githubusercontent.com/viniciussomena/fineimports-loja/main/scripts/oracle/instalar.sh | sudo bash`
+   O fim da instalação mostra o endereço da loja, o do painel e a senha do painel (só uma vez).
+4. Chaves secretas (Mercado Pago, e-mail, frete) entram pelo terminal, sem aparecer na tela:
+   `sudo bash /opt/fineimports/scripts/oracle/segredo.sh MERCADO_PAGO_ACCESS_TOKEN`
+5. Atualizar o site: rode o comando do passo 3 de novo. Domínio próprio: aponte o DNS (registro A) para o IP e rode com `-s -- --dominio googlefine.com.br`.
+
+Trocar de hospedagem depois: copie a pasta `/var/lib/fineimports` (banco `loja.db`, fotos enviadas e backups) e o arquivo `/etc/fineimports.env` para o novo servidor.
