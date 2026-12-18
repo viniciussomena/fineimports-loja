@@ -9,7 +9,8 @@
 #
 # O que ele faz: instala Node 22 e o Caddy (HTTPS automático e gratuito), baixa a loja do GitHub,
 # cria a senha do painel, abre as portas 80/443 e deixa tudo ligando sozinho se o servidor reiniciar.
-# Os dados (pedidos, clientes) ficam em /var/lib/fineimports, com cópia de segurança diária.
+# Os dados (pedidos, clientes, produtos) ficam no banco Postgres da Supabase. O instalador pede o
+# endereço do banco (DATABASE_URL) sem mostrar na tela. Fotos enviadas e cópias diárias ficam em /var/lib/fineimports.
 set -euo pipefail
 
 REPO="https://github.com/viniciussomena/fineimports-loja.git"
@@ -84,6 +85,22 @@ ADMIN_PASSWORD=$SENHA_NOVA
 CONF
 fi
 sed -i "s#^PUBLIC_URL=.*#PUBLIC_URL=https://$HOST#" "$ENVF"
+
+# Endereço do banco (Supabase > botão "Connect" > "Session pooler"), com a senha do banco no lugar de [YOUR-PASSWORD].
+if ! grep -q '^DATABASE_URL=' "$ENVF"; then
+  if [ -r /dev/tty ]; then
+    echo
+    echo "Cole o endereço do banco da Supabase (Connect > Session pooler), já com a senha do banco."
+    echo "Ele não aparece na tela. Aperte Enter no final."
+    read -r -s -p "DATABASE_URL: " DBURL < /dev/tty; echo
+  fi
+  case "${DBURL:-}" in
+    *"'"*) echo "Endereço inválido (tem aspas simples). Depois rode: sudo bash $APP/scripts/oracle/segredo.sh DATABASE_URL" ;;
+    postgres://*|postgresql://*) printf "DATABASE_URL='%s'\n" "$DBURL" >> "$ENVF" ;;
+    *) echo "Endereço do banco não informado. Depois rode: sudo bash $APP/scripts/oracle/segredo.sh DATABASE_URL" ;;
+  esac
+  unset DBURL
+fi
 chown root:fine "$ENVF"; chmod 640 "$ENVF"
 
 passo "Serviço da loja (liga sozinho)"

@@ -2,39 +2,12 @@
 // Cadastro de clientes para campanhas (Clube FINE).
 // Só entra em campanhas quem marcou o consentimento (LGPD, art. 7º, I e art. 8º).
 const crypto = require("crypto");
-const { db, addColumn } = require("./db");
+const { one, all, run, tx } = require("./db");
 
 const { CONSENT_VERSION, CONSENT_TEXT } = require("./consent");
 const INTERESTS = ["feminino", "masculino", "ambos"];
 const SOURCES = ["cadastro", "checkout", "admin", "planilha"];
-
-db.exec(`
-CREATE TABLE IF NOT EXISTS customers (
-  id               INTEGER PRIMARY KEY AUTOINCREMENT,
-  created_at       TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at       TEXT NOT NULL DEFAULT (datetime('now')),
-  name             TEXT NOT NULL,
-  phone            TEXT UNIQUE,
-  email            TEXT UNIQUE,
-  interest         TEXT,
-  birth_month      INTEGER,
-  city             TEXT,
-  source           TEXT NOT NULL,
-  consent          INTEGER NOT NULL DEFAULT 0,
-  consent_at       TEXT,
-  consent_version  TEXT,
-  unsubscribed_at  TEXT,
-  orders           INTEGER NOT NULL DEFAULT 0,
-  last_order_at    TEXT,
-  token            TEXT NOT NULL UNIQUE
-);
-CREATE INDEX IF NOT EXISTS customers_created ON customers(created_at);
-`);
-// Cupom de boas-vindas: um código único por cliente, de uso único.
-addColumn("customers", "coupon_code", "TEXT");
-addColumn("customers", "coupon_used_at", "TEXT");
-addColumn("customers", "coupon_order", "TEXT");
-db.exec("CREATE UNIQUE INDEX IF NOT EXISTS customers_coupon ON customers(coupon_code)");
+// As tabelas ficam em db/schema.sql.
 
 const clip = (v, n) => String(v ?? "").trim().slice(0, n);
 
@@ -61,7 +34,7 @@ function normName(v) {
 
 // Cria ou atualiza o cliente (encontrado pelo WhatsApp ou pelo e-mail).
 // consent=true registra o aceite; consent=false nunca apaga um aceite que já existe.
-function upsert(input, { source = "cadastro", consent = false, order = false } = {}) {
+async function upsert(input, { source = "cadastro", consent = false, order = false } = {}) {
   const name = normName(input.name);
   const phone = normPhone(input.phone);
   const email = normEmail(input.email);
@@ -72,33 +45,34 @@ function upsert(input, { source = "cadastro", consent = false, order = false } =
   const city = clip(input.city, 60) || null;
   if (!SOURCES.includes(source)) source = "cadastro";
 
-  return db.transaction(() => {
-    const byPhone = phone && db.prepare("SELECT * FROM customers WHERE phone = ?").get(phone);
-    const byEmail = email && db.prepare("SELECT * FROM customers WHERE email = ?").get(email);
+  return tx(async () => {
+    const byPhone = phone && await one("SELECT * FROM customers WHERE phone = ? FOR UPDATE", phone);
+    const byEmail = email && await one("SELECT * FROM customers WHERE email = ? FOR UPDATE", email);
     const cur = byPhone || byEmail;
     if (!cur) {
-      const info = db.prepare(`INSERT INTO customers
+      const row = await one(`INSERT INTO customers
         (name, phone, email, interest, birth_month, city, source, consent, consent_at, consent_version, orders, last_order_at, token)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
         name, phone, email, interest, birth_month, city, source,
         consent ? 1 : 0, consent ? now() : null, consent ? CONSENT_VERSION : null,
         order ? 1 : 0, order ? now() : null, crypto.randomBytes(16).toString("hex"));
-      return { id: info.lastInsertRowid, created: true };
+      return { id: row.id, created: true };
     }
     // cur é o cadastro do telefone (se houver), então o telefone é sempre dele.
     // O e-mail só é gravado se não pertencer a outro cadastro.
     const phoneFree = !!phone;
     const emailFree = email && (!byEmail || byEmail.id === cur.id);
-    db.prepare(`UPDATE customers SET name = ?, phone = ?, email = ?, interest = COALESCE(?, interest), birth_month = COALESCE(?, birth_month),
+    await run(`UPDATE customers SET name = ?, phone = ?, email = ?, interest = COALESCE(?, interest), birth_month = COALESCE(?, birth_month),
       city = COALESCE(?, city), consent = ?, consent_at = ?, consent_version = ?, unsubscribed_at = ?,
-      orders = orders + ?, last_order_at = COALESCE(?, last_order_at), updated_at = datetime('now') WHERE id = ?`).run(
+      orders = orders + ?, last_order_at = COALESCE(?, last_order_at), updated_at = now() WHERE id = ?`,
       name, phoneFree ? phone : cur.phone, emailFree ? email : cur.email, interest, birth_month, city,
       consent ? 1 : cur.consent, consent ? now() : cur.consent_at, consent ? CONSENT_VERSION : cur.consent_version,
       consent ? null : cur.unsubscribed_at, order ? 1 : 0, order ? now() : null, cur.id);
     return { id: cur.id, created: false };
-  })();
+  });
 }
-const now = () => new Date().toISOString().replace("T", " ").slice(0, 19);
+// Hora atual em UTC (o banco guarda com fuso; o Postgres entende "AAAA-MM-DD HH:MM:SSZ").
+const now = () => new Date().toISOString();
 
 // ---------- Cupom de boas-vindas ----------
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem 0/O e 1/I, para não confundir ao digitar
@@ -111,30 +85,36 @@ const normCode = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9-]/g, "")
 
 // Devolve o cupom do cliente, criando na primeira vez.
 // Quem já comprou não ganha voucher de boas-vindas (é só para a primeira compra).
-function ensureCoupon(id) {
-  const c = db.prepare("SELECT coupon_code, coupon_used_at, phone, email FROM customers WHERE id = ?").get(id);
+async function ensureCoupon(id) {
+  const c = await one("SELECT coupon_code, coupon_used_at, phone, email FROM customers WHERE id = ?", id);
   if (!c) throw new Error("Cliente não encontrado");
-  if (c.coupon_code) return { code: c.coupon_code, used: !!c.coupon_used_at || hasPaidOrders({ customer_id: id, email: c.email, phone: c.phone }) };
-  if (hasPaidOrders({ customer_id: id, email: c.email, phone: c.phone })) return { code: null, used: true, returning: true };
+  const bought = await hasPaidOrders({ customer_id: id, email: c.email, phone: c.phone });
+  if (c.coupon_code) return { code: c.coupon_code, used: !!c.coupon_used_at || bought };
+  if (bought) return { code: null, used: true, returning: true };
   for (let i = 0; i < 5; i++) {
     const code = newCode();
-    try { db.prepare("UPDATE customers SET coupon_code = ?, updated_at = datetime('now') WHERE id = ?").run(code, id); return { code, used: false }; }
-    catch (e) { if (!/UNIQUE/.test(e.message)) throw e; }
+    // "AND coupon_code IS NULL": dois cadastros ao mesmo tempo não geram dois códigos para a mesma pessoa.
+    try {
+      const r = await run("UPDATE customers SET coupon_code = ?, updated_at = now() WHERE id = ? AND coupon_code IS NULL", code, id);
+      if (r.changes) return { code, used: false };
+      const again = await one("SELECT coupon_code, coupon_used_at FROM customers WHERE id = ?", id);
+      return { code: again.coupon_code, used: !!again.coupon_used_at };
+    } catch (e) { if (e.code !== "23505") throw e; } // 23505 = código repetido (raríssimo): tenta outro
   }
   throw new Error("Não foi possível gerar o cupom");
 }
 // Dono do código (para ligar pedidos ao cliente) e se ainda dá desconto.
-function findCoupon(code) {
+async function findCoupon(code) {
   const c = normCode(code);
   if (!c) return null;
-  const row = db.prepare("SELECT id, name, coupon_code, coupon_used_at FROM customers WHERE coupon_code = ?").get(c);
+  const row = await one("SELECT id, name, coupon_code, coupon_used_at FROM customers WHERE coupon_code = ?", c);
   return row ? { customer_id: row.id, code: row.coupon_code, usable: !row.coupon_used_at } : null;
 }
 // "Primeira compra": já existe algum pedido pago deste cliente, ou deste e-mail/WhatsApp?
 // Confere também pedidos antigos que não estavam ligados a um cadastro.
 const PAID_STATUSES = "('pago','verificar_valor','enviado','entregue')";
-const digitsSql = (col) => `replace(replace(replace(replace(replace(${col},' ',''),'-',''),'(',''),')',''),'+','')`;
-function hasPaidOrders({ customer_id = null, email = null, phone = null } = {}) {
+const digitsSql = (col) => `regexp_replace(coalesce(${col}, ''), '\\D', '', 'g')`;
+async function hasPaidOrders({ customer_id = null, email = null, phone = null } = {}) {
   const tail = phone ? String(phone).replace(/\D/g, "").slice(-9) : "";
   const e = email ? String(email).trim().toLowerCase() : "";
   const cond = [], args = [];
@@ -142,47 +122,47 @@ function hasPaidOrders({ customer_id = null, email = null, phone = null } = {}) 
   if (e) { cond.push("lower(email) = ?"); args.push(e); }
   if (tail.length === 9) { cond.push(`${digitsSql("phone")} LIKE ?`); args.push("%" + tail); }
   if (!cond.length) return false;
-  return !!db.prepare(`SELECT 1 FROM orders WHERE status IN ${PAID_STATUSES} AND (${cond.join(" OR ")}) LIMIT 1`).get(...args);
+  return !!(await one(`SELECT 1 FROM orders WHERE status IN ${PAID_STATUSES} AND (${cond.join(" OR ")}) LIMIT 1`, ...args));
 }
-function owner(id) { return db.prepare("SELECT id, phone, email FROM customers WHERE id = ?").get(id); }
+const owner = (id) => one("SELECT id, phone, email FROM customers WHERE id = ?", id);
 // O cupom é pessoal: quem compra precisa usar o mesmo WhatsApp ou e-mail do cadastro.
-function sameBuyer(id, { email = null, phone = null } = {}) {
-  const c = owner(id);
+async function sameBuyer(id, { email = null, phone = null } = {}) {
+  const c = await owner(id);
   if (!c) return false;
   let p = null; try { p = normPhone(phone); } catch { p = null; }
   const e = email ? String(email).trim().toLowerCase() : null;
   return (!!p && p === c.phone) || (!!e && e === c.email);
 }
 
-function markCouponUsed(code, orderPublicId) {
-  return db.prepare("UPDATE customers SET coupon_used_at = datetime('now'), coupon_order = ?, updated_at = datetime('now') WHERE coupon_code = ? AND coupon_used_at IS NULL")
-    .run(orderPublicId, normCode(code)).changes > 0;
+async function markCouponUsed(code, orderPublicId) {
+  return (await run("UPDATE customers SET coupon_used_at = now(), coupon_order = ?, updated_at = now() WHERE coupon_code = ? AND coupon_used_at IS NULL",
+    orderPublicId, normCode(code))).changes > 0;
 }
-function couponUsedByOther(code, orderPublicId) {
-  const c = db.prepare("SELECT coupon_used_at, coupon_order FROM customers WHERE coupon_code = ?").get(normCode(code));
+async function couponUsedByOther(code, orderPublicId) {
+  const c = await one("SELECT coupon_used_at, coupon_order FROM customers WHERE coupon_code = ?", normCode(code));
   return !!(c && c.coupon_used_at && c.coupon_order !== orderPublicId);
 }
-function releaseCoupon(code, orderPublicId) {
-  db.prepare("UPDATE customers SET coupon_used_at = NULL, coupon_order = NULL WHERE coupon_code = ? AND coupon_order = ?").run(normCode(code), orderPublicId);
+async function releaseCoupon(code, orderPublicId) {
+  await run("UPDATE customers SET coupon_used_at = NULL, coupon_order = NULL WHERE coupon_code = ? AND coupon_order = ?", normCode(code), orderPublicId);
 }
 
-function unsubscribe(token) {
+async function unsubscribe(token) {
   if (!/^[a-f0-9]{32}$/.test(String(token || ""))) return false;
-  return db.prepare("UPDATE customers SET consent = 0, unsubscribed_at = datetime('now'), updated_at = datetime('now') WHERE token = ? AND consent = 1")
-    .run(token).changes > 0 || !!db.prepare("SELECT 1 FROM customers WHERE token = ?").get(token);
+  return (await run("UPDATE customers SET consent = 0, unsubscribed_at = now(), updated_at = now() WHERE token = ? AND consent = 1", token)).changes > 0
+    || !!(await one("SELECT 1 FROM customers WHERE token = ?", token));
 }
 
 // Lista para o painel. filter: "ativos" (aceitaram e não cancelaram), "todos".
-function list({ q = "", filter = "ativos", interest = "", limit = 500 } = {}) {
+async function list({ q = "", filter = "ativos", interest = "", limit = 500 } = {}) {
   const where = [], args = [];
   if (filter === "ativos") where.push("consent = 1");
   if (filter === "compradores") where.push(`EXISTS (SELECT 1 FROM orders o WHERE ${PAID})`);
   if (filter === "cupom") where.push("coupon_code IS NOT NULL AND coupon_used_at IS NULL");
   if (INTERESTS.includes(interest)) { where.push("interest = ?"); args.push(interest); }
   const t = clip(q, 80).toLowerCase();
-  if (t) { where.push("(lower(name) LIKE ? OR email LIKE ? OR phone LIKE ?)"); args.push(`%${t}%`, `%${t}%`, `%${t.replace(/\D/g, "") || t}%`); }
+  if (t) { where.push("(name ILIKE ? OR email ILIKE ? OR phone LIKE ?)"); args.push(`%${t}%`, `%${t}%`, `%${t.replace(/\D/g, "") || t}%`); }
   const sql = `SELECT c.*, ${PAID_STATS} FROM customers c ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY c.created_at DESC LIMIT ?`;
-  return db.prepare(sql).all(...args, Math.min(Number(limit) || 500, 5000));
+  return all(sql, ...args, Math.min(Number(limit) || 500, 5000));
 }
 const PAID = "o.customer_id = c.id AND o.status IN ('pago','enviado','entregue')";
 const PAID_STATS = `(SELECT COUNT(*) FROM orders o WHERE ${PAID}) AS paid_orders,
@@ -190,31 +170,35 @@ const PAID_STATS = `(SELECT COUNT(*) FROM orders o WHERE ${PAID}) AS paid_orders
   (SELECT MAX(o.created_at) FROM orders o WHERE ${PAID}) AS last_paid_at`;
 
 // Ficha do cliente: dados, cupom e todos os pedidos ligados a ele.
-function get(id) {
-  const c = db.prepare(`SELECT c.*, ${PAID_STATS} FROM customers c WHERE c.id = ?`).get(Number(id));
+async function get(id) {
+  const n = Number(id);
+  if (!Number.isSafeInteger(n)) return null;
+  const c = await one(`SELECT c.*, ${PAID_STATS} FROM customers c WHERE c.id = ?`, n);
   if (!c) return null;
-  c.order_list = db.prepare("SELECT public_id, created_at, channel, status, total, discount, coupon FROM orders WHERE customer_id = ? ORDER BY created_at DESC LIMIT 200").all(c.id);
+  c.order_list = await all("SELECT public_id, created_at, channel, status, total, discount, coupon FROM orders WHERE customer_id = ? ORDER BY created_at DESC LIMIT 200", c.id);
   return c;
 }
 
-function stats() {
-  const one = (w) => db.prepare(`SELECT COUNT(*) n FROM customers WHERE ${w}`).get().n;
-  return {
-    total: one("1 = 1"),
-    active: one("consent = 1"),
-    week: one("consent = 1 AND created_at > datetime('now','-7 days')"),
-    birthdays: one(`consent = 1 AND birth_month = ${new Date().getMonth() + 1}`),
-    coupons: one("coupon_code IS NOT NULL"),
-    coupons_used: one("coupon_used_at IS NOT NULL"),
-    buyers: db.prepare("SELECT COUNT(DISTINCT customer_id) n FROM orders WHERE customer_id IS NOT NULL AND status IN ('pago','enviado','entregue')").get().n,
-  };
+async function stats() {
+  // Uma consulta só (FILTER conta cada grupo), para o painel abrir rápido.
+  const r = await one(`SELECT COUNT(*) AS total,
+      COUNT(*) FILTER (WHERE consent = 1) AS active,
+      COUNT(*) FILTER (WHERE consent = 1 AND created_at > now() - interval '7 days') AS week,
+      COUNT(*) FILTER (WHERE consent = 1 AND birth_month = ?) AS birthdays,
+      COUNT(*) FILTER (WHERE coupon_code IS NOT NULL) AS coupons,
+      COUNT(*) FILTER (WHERE coupon_used_at IS NOT NULL) AS coupons_used
+    FROM customers`, new Date().getMonth() + 1);
+  r.buyers = (await one("SELECT COUNT(DISTINCT customer_id) n FROM orders WHERE customer_id IS NOT NULL AND status IN ('pago','enviado','entregue')")).n;
+  return r;
 }
-function remove(id) {
+async function remove(id) {
+  const n = Number(id);
+  if (!Number.isSafeInteger(n)) return false;
   // O pedido continua (obrigação fiscal), mas deixa de apontar para a pessoa.
-  return db.transaction(() => {
-    db.prepare("UPDATE orders SET customer_id = NULL WHERE customer_id = ?").run(Number(id));
-    return db.prepare("DELETE FROM customers WHERE id = ?").run(Number(id)).changes > 0;
-  })();
+  return tx(async () => {
+    await run("UPDATE orders SET customer_id = NULL WHERE customer_id = ?", n);
+    return (await run("DELETE FROM customers WHERE id = ?", n)).changes > 0;
+  });
 }
 
 // Exportação para campanhas: só quem aceitou. Protege contra fórmulas no Excel/Planilhas.

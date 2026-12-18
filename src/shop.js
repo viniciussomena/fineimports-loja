@@ -1,24 +1,25 @@
 "use strict";
 // Regras da loja no servidor. O navegador só envia códigos, tamanhos e quantidades:
 // preços, brinde e frete são sempre recalculados aqui, para ninguém alterar o valor a pagar.
-const { db, settings, rowToProduct } = require("./db");
+const { one, settings, rowToProduct } = require("./db");
 
 const round = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
-const getProduct = db.prepare("SELECT * FROM products WHERE code = ?");
+const getProduct = async (code) => rowToProduct(await one("SELECT * FROM products WHERE code = ?", code));
 
 // Peso (kg) e caixa (cm) por categoria, usados na cotação de frete.
 const WEIGHT = { perfume: 0.15, kit: 0.45, hidratante: 0.3, gloss: 0.05 };
 const BOX = { width: 10, height: 8, length: 15 };
 
 /** Valida a sacola e devolve itens com nome e preço oficiais. */
-function priceCart(rawItems, rawGift) {
+async function priceCart(rawItems, rawGift) {
   if (!Array.isArray(rawItems) || rawItems.length === 0 || rawItems.length > 50) throw new Error("Sacola inválida");
   const s = settings();
-  const items = rawItems.map((r) => {
+  const items = [];
+  for (const r of rawItems) {
     const code = String(r?.code ?? "").slice(0, 20);
     const q = Math.floor(Number(r?.q));
     if (!(q >= 1 && q <= 20)) throw new Error("Quantidade inválida");
-    const p = rowToProduct(getProduct.get(code));
+    const p = await getProduct(code);
     if (!p || !p.active) throw new Error(`Produto indisponível: ${code}`);
     let size, price, name, variant = null;
     if (p.category === "perfume" || p.category === "kit") {
@@ -40,13 +41,13 @@ function priceCart(rawItems, rawGift) {
       }
     }
     if (!(price > 0)) throw new Error(`Preço não configurado: ${code}`);
-    return { code, category: p.category, name, size, variant, q, unit: round(price), line: round(price * q) };
-  });
+    items.push({ code, category: p.category, name, size, variant, q, unit: round(price), line: round(price * q) });
+  }
   const subtotal = round(items.reduce((a, i) => a + i.line, 0));
   let gift = null;
   if (subtotal >= Number(s.gift_threshold || Infinity)) {
     const g = String(rawGift ?? "");
-    const gp = g && rowToProduct(getProduct.get(g));
+    const gp = g && await getProduct(g);
     gift = gp && gp.category === "perfume" ? gp.code : "";
   }
   return { items, subtotal, gift };

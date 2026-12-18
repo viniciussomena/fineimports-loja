@@ -8,6 +8,10 @@ const path = require("path");
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fine-"));
 process.env.DATA_DIR = tmp;
+// Banco Postgres só para o teste (criado agora e apagado no fim). Padrão: Postgres local na porta 5433.
+const PG_ADMIN = process.env.TEST_DATABASE_URL || "postgres://postgres@127.0.0.1:5433/postgres";
+const TEST_DB = "fine_test_" + process.pid;
+process.env.DATABASE_URL = PG_ADMIN.replace(/\/[^/]*$/, "/" + TEST_DB);
 process.env.ADMIN_PASSWORD = "senha-teste";
 process.env.SESSION_SECRET = "s".repeat(32);
 process.env.MERCADO_PAGO_ACCESS_TOKEN = "TEST-123";
@@ -38,10 +42,22 @@ global.fetch = async (url, init) => {
 
 const crypto = require("crypto");
 const { spawnSync } = require("child_process");
-const { app, reconcilePending } = require("../server");
+const { Client } = require("pg");
+const adminSql = async (sql) => { const c = new Client({ connectionString: PG_ADMIN }); await c.connect(); try { await c.query(sql); } finally { await c.end(); } };
+const { app, init, reconcilePending } = require("../server");
+const { pool } = require("../src/db");
 let server, base;
-test.before(() => new Promise((r) => { server = app.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); }); }));
-test.after(() => { server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+test.before(async () => {
+  await adminSql(`DROP DATABASE IF EXISTS ${TEST_DB}`);
+  await adminSql(`CREATE DATABASE ${TEST_DB}`);
+  await init();
+  await new Promise((r) => { server = app.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); }); });
+});
+test.after(async () => {
+  server.close(); await pool.end();
+  await adminSql(`DROP DATABASE IF EXISTS ${TEST_DB} WITH (FORCE)`);
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
 
 const post = (p, body, headers = {}) => realFetch(base + p, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
 const customer = { name: "Maria Teste", email: "maria@exemplo.com", phone: "82 99999-0000", shipping: "pickup" };
@@ -175,12 +191,14 @@ test("páginas legais mostram os dados da loja preenchidos no painel", async () 
   assert.equal(sum.legal_missing, false);
 });
 
-test("painel baixa uma cópia válida do banco de dados", async () => {
+test("painel baixa uma cópia válida dos dados", async () => {
   const cookie = await login();
   const r = await realFetch(base + "/api/admin/backup", { headers: { cookie } });
   assert.equal(r.status, 200);
-  const buf = Buffer.from(await r.arrayBuffer());
-  assert.equal(buf.subarray(0, 15).toString(), "SQLite format 3");
+  const data = JSON.parse(require("zlib").gunzipSync(Buffer.from(await r.arrayBuffer())));
+  assert.equal(data.format, "fineimports-backup-1");
+  assert.equal(data.tables.products.length, 78);
+  assert.ok(Array.isArray(data.tables.orders) && Array.isArray(data.tables.customers));
   assert.equal((await realFetch(base + "/api/admin/backup")).status, 401);
 });
 

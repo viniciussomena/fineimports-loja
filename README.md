@@ -7,15 +7,15 @@ Loja de perfumes, hidratantes, kits e gloss, migrada do Lovable para um sistema 
 - **Painel** (`/admin`): pedidos (status, anotações, rastreio, link para o WhatsApp do cliente),
   produtos (preço, foto, descrição, esgotado/à venda, novos produtos) e configurações
   (tabela de preços, valor do brinde, WhatsApp, retirada, filtros do catálogo).
-- **Banco de dados** SQLite (um arquivo), criado sozinho na primeira execução com os 78 produtos do site antigo.
+- **Banco de dados** Postgres na **Supabase** (projeto `fineimports`, São Paulo). As tabelas são criadas sozinhas na primeira execução (`db/schema.sql`), com os 78 produtos do site antigo. RLS ligado e chaves públicas sem acesso: só o servidor lê e grava.
 
 ## Rodar no computador
 
 ```bash
 npm install
-cp .env.example .env    # preencha ADMIN_PASSWORD e SESSION_SECRET
+cp .env.example .env    # preencha ADMIN_PASSWORD, SESSION_SECRET e DATABASE_URL
 npm start               # http://localhost:3000  ·  painel: http://localhost:3000/admin
-npm test                # testes automáticos da API
+npm test                # testes automáticos da API (usam um Postgres local: TEST_DATABASE_URL, padrão porta 5433)
 ```
 
 ## Como o pagamento chega na sua conta bancária
@@ -46,7 +46,7 @@ Um pedido só vira "pago" depois que o servidor consulta o pagamento diretamente
   Se um aviso se perder, o pedido mesmo assim vira "pago".
 - **Cabeçalhos de segurança**: HSTS (força HTTPS), proteção contra embutir o site em outra página, entre outros.
   O painel não é indexado por buscadores nem guardado em cache.
-- **Backup diário** automático em `DATA_DIR/backups` (14 dias) e botão "Baixar cópia do banco" em Configurações.
+- **Backup diário** automático (todas as tabelas, `.json.gz`) em `DATA_DIR/backups` (14 dias), além dos backups da Supabase, e botão "Baixar cópia dos dados" em Configurações.
 - **Aviso por e-mail** para a loja e para o cliente quando um pedido é pago (opcional, via Resend).
 
 ## Páginas legais
@@ -79,7 +79,7 @@ Opções simples:
 | Render (render.com) | a partir de US$ 7/mês | "Web Service" + "Disk" montado em `/data` |
 | VPS (Hostinger, Contabo etc.) | R$ 25–50/mês | mais controle; rode com Docker (`Dockerfile` incluso) |
 
-Em qualquer uma: defina as variáveis do `.env.example` (com `DATA_DIR=/data` e `PUBLIC_URL=https://seu-dominio`).
+Em qualquer uma: defina as variáveis do `.env.example` (com `DATABASE_URL`, `DATA_DIR=/data` e `PUBLIC_URL=https://seu-dominio`). Como os dados ficam na Supabase, o disco da hospedagem só guarda fotos enviadas e cópias de segurança.
 
 ### Domínio `.com.br`
 
@@ -94,7 +94,8 @@ Em qualquer uma: defina as variáveis do `.env.example` (com `DATA_DIR=/data` e 
 
 ```
 server.js            rotas da loja, checkout, webhook e painel
-src/db.js            banco SQLite e carga inicial (data/seed.json)
+src/db.js            conexão com o Postgres/Supabase e carga inicial (data/seed.json)
+db/schema.sql        tabelas do banco (rodam sozinhas ao ligar o servidor)
 src/shop.js          regras de preço, brinde e frete
 src/mercadopago.js   integração Mercado Pago
 src/auth.js          login do painel
@@ -109,8 +110,8 @@ original/            cópia do HTML exportado do Lovable (backup)
 
 ## Backup
 
-Tudo o que muda pelo painel fica em `DATA_DIR` (`loja.db` + `uploads/`). Faça cópia dessa pasta regularmente
-(a maioria das hospedagens tem backup automático de volumes).
+Pedidos, clientes, produtos e configurações ficam na Supabase (com backup da própria Supabase).
+O servidor guarda ainda uma cópia diária em `DATA_DIR/backups` e as fotos enviadas pelo painel em `DATA_DIR/uploads`.
 
 ## Hospedar na Oracle Cloud (grátis)
 
@@ -123,4 +124,6 @@ Tudo o que muda pelo painel fica em `DATA_DIR` (`loja.db` + `uploads/`). Faça c
    `sudo bash /opt/fineimports/scripts/oracle/segredo.sh MERCADO_PAGO_ACCESS_TOKEN`
 5. Atualizar o site: rode o comando do passo 3 de novo. Domínio próprio: aponte o DNS (registro A) para o IP e rode com `-s -- --dominio googlefine.com.br`.
 
-Trocar de hospedagem depois: copie a pasta `/var/lib/fineimports` (banco `loja.db`, fotos enviadas e backups) e o arquivo `/etc/fineimports.env` para o novo servidor.
+Banco de dados: o instalador pede o `DATABASE_URL` sem mostrar na tela. Pegue em Supabase > projeto **fineimports** > botão **Connect** > **Session pooler** e troque `[YOUR-PASSWORD]` pela senha do banco (Project Settings > Database > *Reset database password*, se você não tiver a senha). Para trocar depois: `sudo bash /opt/fineimports/scripts/oracle/segredo.sh DATABASE_URL`.
+
+Trocar de hospedagem depois: os dados já estão na Supabase. Leve só `/etc/fineimports.env` e a pasta `/var/lib/fineimports/uploads` (fotos enviadas) para o novo servidor.

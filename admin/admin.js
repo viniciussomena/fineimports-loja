@@ -316,7 +316,7 @@ async function renderSettings() {
     <p class="err" id="sErr"></p>
     <button class="btn primary" id="sSave">Salvar configurações</button>
     <div class="panel" style="margin-top:24px"><h3>Backup</h3><p class="muted small">O servidor guarda uma cópia automática por dia (últimos 14 dias). Você também pode baixar uma cópia agora e guardar no seu computador.</p>
-      <a class="btn" href="/api/admin/backup" download>Baixar cópia do banco de dados</a></div>`;
+      <a class="btn" href="/api/admin/backup" download>Baixar cópia dos dados (pedidos, clientes, produtos)</a></div>`;
   const table = (prefix) => Object.fromEntries(sizes.map((z) => [z, $(prefix + z).value]));
   $("sSave").onclick = async () => {
     const profiles = {};
