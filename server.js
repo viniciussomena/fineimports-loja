@@ -310,14 +310,16 @@ app.get("/api/coupon", throttle(60, 60 * 60e3), wrap(async (req, res) => {
 const lastPixCheck = new Map();
 app.get("/api/orders/:pid", wrap(async (req, res) => {
   const pid = String(req.params.pid).toUpperCase().slice(0, 20);
-  const q = () => one("SELECT public_id, status, total, created_at, shipping_name, pay_method FROM orders WHERE public_id = ?", pid);
+  const q = () => one("SELECT public_id, status, total, created_at, shipping_name, pay_method, channel FROM orders WHERE public_id = ?", pid);
   let o = await q();
   if (!o) return res.status(404).json({ error: "Pedido não encontrado" });
-  if (o.pay_method === "pix_mp" && o.status === "aguardando_pagamento" && mp.enabled() && Date.now() - (lastPixCheck.get(pid) || 0) > 15e3) {
+  // Vale também para o cartão: quando o cliente volta do Mercado Pago, o pedido já aparece pago (e os e-mails saem) sem esperar o aviso.
+  if ((o.pay_method === "pix_mp" || (o.pay_method === "card" && o.channel === "online")) && o.status === "aguardando_pagamento" && mp.enabled() && Date.now() - (lastPixCheck.get(pid) || 0) > 15e3) {
     lastPixCheck.set(pid, Date.now());
     if (lastPixCheck.size > 5000) lastPixCheck.clear();
     try { if (await syncOrder(pid)) o = await q(); } catch (e) { console.error("consulta do Pix", pid, e.message); }
   }
+  delete o.channel;
   res.set("Cache-Control", "no-store").json(o);
 }));
 
@@ -428,7 +430,10 @@ const parseOrder = (o) => o && { ...o, items: JSON.parse(o.items), address: o.ad
 
 // "Hoje" e "mês" no horário de Maceió (o banco guarda em UTC).
 const TZ = "America/Maceio";
+let lastReconcile = 0;
 admin.get("/summary", wrap(async (_req, res) => {
+  // Abrir o painel também confere no Mercado Pago os pedidos ainda sem confirmação (no máximo 1 vez por minuto).
+  if (Date.now() - lastReconcile > 60e3) { lastReconcile = Date.now(); reconcilePending().catch((e) => console.error("conciliação:", e.message)); }
   const paid = "status IN ('pago','enviado','entregue') AND channel <> 'teste'";
   const r = await one(`SELECT
       COUNT(*) FILTER (WHERE ${paid} AND (created_at AT TIME ZONE '${TZ}')::date = (now() AT TIME ZONE '${TZ}')::date) AS today_n,
@@ -738,6 +743,8 @@ if (require.main === module) {
     app.listen(PORT, () => console.log(`FINE Imports rodando em http://localhost:${PORT}  (painel: /admin)`));
     backup.schedule();
     setInterval(() => reconcilePending().catch((e) => console.error("conciliação:", e.message)), 10 * 60e3).unref();
+    // O plano grátis dorme: ao acordar, confere logo os pagamentos que chegaram enquanto o servidor estava parado.
+    setTimeout(() => reconcilePending().catch((e) => console.error("conciliação:", e.message)), 20e3).unref();
   }).catch((e) => { console.error("Não foi possível conectar ao banco de dados:", e.message); process.exit(1); });
 }
 module.exports = { app, init, applyPayment, reconcilePending };
