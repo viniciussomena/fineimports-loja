@@ -16,6 +16,7 @@ const notify = require("./src/notify");
 const customers = require("./src/customers");
 const sales = require("./src/sales");
 const coupons = require("./src/coupons");
+const bags = require("./src/bags");
 const accounts = require("./src/accounts");
 
 // Em produção, o servidor se recusa a subir com configuração insegura.
@@ -176,6 +177,7 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   if (me) {
     // Logado: o pedido fica na conta dele (o telefone/e-mail digitados no pedido podem ser outros, ex.: presente).
     customerId = me.id;
+    await bags.clear(me.id);
     await run("UPDATE customers SET orders = orders + 1, last_order_at = now(), consent = CASE WHEN ? THEN 1 ELSE consent END, consent_at = CASE WHEN ? AND consent = 0 THEN now() ELSE consent_at END, updated_at = now() WHERE id = ?", b.marketing === true, b.marketing === true, me.id);
   } else {
     try { customerId = (await customers.upsert({ name, phone, email, city: address?.city }, { source: "checkout", consent: b.marketing === true, order: true })).id; }
@@ -227,6 +229,7 @@ app.post("/api/orders/whatsapp", throttle(20, 60 * 60e3), wrap(async (req, res) 
     customer_id: me?.id || cup.customer_id, coupon: cup.discount ? cup.coupon : null, discount: cup.discount,
   };
   await insertOrder(order);
+  if (me) await bags.clear(me.id);
   res.json({ order: id });
   // Aviso por e-mail para a loja (depois de responder: o cliente não espera pelo e-mail).
   // Já respondemos: qualquer erro daqui em diante só vai para o log (não pode derrubar o servidor).
@@ -262,6 +265,7 @@ const signedIn = wrap(async (req, res, next) => {
   if (!req.customer) return res.status(401).json({ error: "Entre na sua conta", account: true });
   next();
 });
+app.put("/api/account/bag", noStore, throttle(120, 60e3), signedIn, wrap(async (req, res) => res.json(await bags.save(req.customer.id, req.body?.items))));
 app.put("/api/account/favorites", noStore, throttle(120, 60e3), signedIn, wrap(async (req, res) => res.json({ favorites: await accounts.saveFavorites(req.customer, req.body?.favorites) })));
 app.post("/api/account/offers", noStore, throttle(10, 60 * 60e3), signedIn, wrap(async (req, res) => {
   // Aceite para receber ofertas, dado depois do cadastro (ex.: na seção Clube FINE). Libera o voucher.
@@ -435,6 +439,7 @@ admin.get("/summary", wrap(async (_req, res) => {
       COUNT(*) FILTER (WHERE status = 'whatsapp' AND created_at > now() - interval '7 days') AS whatsapp_open
     FROM orders`);
   res.json({
+    abandoned: await bags.count(),
     today: { n: r.today_n, total: r.today_total },
     month: { n: r.month_n, total: r.month_total },
     to_ship: r.to_ship,
@@ -635,6 +640,9 @@ admin.delete("/customers/:id", wrap(async (req, res) => {
 
 // Controle de vendas (aba "Vendas" do painel).
 // Cupons promocionais (aba "Cupons").
+// Sacolas esquecidas (clientes logados que deixaram produtos na sacola e não fizeram pedido).
+admin.get("/abandoned", wrap(async (_req, res) => res.json(await bags.list())));
+admin.delete("/abandoned/:id", wrap(async (req, res) => { await bags.clear(Number(req.params.id) || 0); res.json({ ok: true }); }));
 admin.get("/coupons", wrap(async (_req, res) => res.json(await coupons.list())));
 admin.post("/coupons", wrap(async (req, res) => res.json({ id: await coupons.create(req.body || {}) })));
 admin.put("/coupons/:id", wrap(async (req, res) => { await coupons.update(req.params.id, req.body || {}); res.json({ ok: true }); }));
@@ -716,6 +724,12 @@ app.get("/uploads/:file", wrap(async (req, res, next) => {
 app.use("/img", express.static(path.join(__dirname, "public", "img"), longCache));
 app.use("/perfumes", express.static(path.join(__dirname, "public", "perfumes"), longCache));
 app.use("/admin", express.static(path.join(__dirname, "admin"), { maxAge: 0 }));
+// Página inicial: troca __BASE__ pelo endereço da loja (prévia do link no WhatsApp/Instagram precisa de endereço completo).
+let indexHtml = null;
+app.get(["/", "/index.html"], (req, res, next) => {
+  try { indexHtml ??= fs.readFileSync(path.join(__dirname, "public", "index.html"), "utf8"); } catch { return next(); }
+  res.set("Cache-Control", "public, max-age=300").type("html").send(indexHtml.replaceAll("__BASE__", baseUrl(req).replace(/[^\w.:/-]/g, "")));
+});
 app.use(express.static(path.join(__dirname, "public"), { maxAge: "1h" }));
 
 const PORT = Number(process.env.PORT) || 3000;

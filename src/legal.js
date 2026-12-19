@@ -60,7 +60,7 @@ function privacy(s) {
 <li><b>Ao comprar pelo site:</b> nome, e-mail, telefone, CEP e endereço de entrega, e os produtos do pedido.</li>
 <li><b>Ao pagar:</b> no cartão, o pagamento é feito no ambiente do Mercado Pago, e <b>não recebemos nem guardamos</b> números de cartão (só a confirmação e o número do pagamento). No Pix, você paga pelo app do seu banco direto para a conta da loja, e vemos apenas o que o Pix mostra a quem recebe (nome de quem pagou, valor e data).</li>
 <li><b>Ao pedir pelo WhatsApp:</b> registramos os produtos da sacola e a conversa fica no WhatsApp. Se você usar o seu código do Clube FINE, o pedido fica ligado ao seu cadastro.</li>
-<li><b>Ao criar sua conta:</b> nome, WhatsApp, e-mail e uma senha. A senha é guardada de forma embaralhada (hash), e nem a equipe da loja consegue vê-la. Guardamos também seus favoritos e a data do último acesso. Receber ofertas é opcional e separado do cadastro.</li>
+<li><b>Ao criar sua conta:</b> nome, WhatsApp, e-mail e uma senha. A senha é guardada de forma embaralhada (hash), e nem a equipe da loja consegue vê-la. Guardamos também seus favoritos, a sacola enquanto você não finaliza a compra (a loja pode chamar você no WhatsApp para ajudar a concluir) e a data do último acesso. Receber ofertas é opcional e separado do cadastro.</li>
 <li><b>Ao se cadastrar no Clube FINE:</b> nome, WhatsApp, e-mail e, se você quiser informar, preferência (feminino, masculino ou ambos), mês de aniversário e cidade. Guardamos também a data e a versão do aceite.</li>
 <li><b>No seu aparelho:</b> a sacola de compras e suas preferências ficam salvas no armazenamento local do navegador para você não perdê-las. Detalhes na <a href="/cookies">Política de cookies</a>.</li>
 </ul>

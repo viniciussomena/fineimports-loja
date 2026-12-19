@@ -139,9 +139,11 @@ test("painel exige login e permite editar preço", async () => {
   assert.equal(r.total, 45);
 });
 
+let adminCookie = null; // o login do painel tem limite de tentativas por IP: reaproveita a sessão
 async function login() {
+  if (adminCookie) return adminCookie;
   const r = await post("/api/admin/login", { password: "senha-teste" });
-  return r.headers.get("set-cookie").split(";")[0];
+  return (adminCookie = r.headers.get("set-cookie").split(";")[0]);
 }
 
 test("pedido pago dispara e-mail para a loja e para o cliente, uma única vez", async () => {
@@ -1021,4 +1023,53 @@ test("cupons promocionais: criados no painel, % ou R$, mínimo, limite de usos, 
   assert.equal(q.usable, false);
   assert.equal((await call("/coupons/" + menos.id, "DELETE")).status, 200);
   assert.equal((await call("/coupons")).data.coupons.some((c) => c.code === "MENOS50"), false);
+});
+
+test("sacolas esquecidas: sacola fica na conta, aparece no painel após 1 h e some com o pedido", async () => {
+  const { one: q1, run: r1 } = require("../src/db");
+  let ck = null;
+  const req = async (p, { method = "GET", json, cookie = ck } = {}) => {
+    const r = await realFetch(base + p, { method, headers: { "Content-Type": "application/json", "X-Forwarded-For": "10.8.8.1", ...(cookie ? { cookie } : {}) }, body: json ? JSON.stringify(json) : undefined });
+    const sc = r.headers.get("set-cookie");
+    if (sc && /fine_c=([^;]+)/.test(sc)) ck = "fine_c=" + /fine_c=([^;]+)/.exec(sc)[1];
+    return { status: r.status, data: await r.json().catch(() => ({})) };
+  };
+  assert.equal((await req("/api/account/bag", { method: "PUT", json: { items: [] } })).status, 401);
+  const s = await req("/api/account/signup", { method: "POST", json: { name: "Carla Sacola", phone: "(82) 96666-3333", email: "carla@exemplo.com", password: "senhacarla1", terms: true } });
+  assert.equal(s.status, 200);
+  const items = [{ code: "F44", size: "50 ML", q: 2 }];
+  assert.deepEqual((await req("/api/account/bag", { method: "PUT", json: { items: [{ code: "NAOEXISTE", size: "50 ML", q: 1 }] } })).data, { saved: false });
+  assert.deepEqual((await req("/api/account/bag", { method: "PUT", json: { items } })).data, { saved: true });
+  const c = await q1("SELECT id, bag, bag_at FROM customers WHERE email = 'carla@exemplo.com'");
+  assert.equal(JSON.parse(c.bag)[0].code, "F44");
+  const cookie = await login();
+  const adm = async (p, method = "GET") => (await realFetch(base + "/api/admin" + p, { method, headers: { cookie } })).json();
+  assert.equal((await adm("/abandoned")).some((b) => b.id === c.id), false, "menos de 1 hora: ainda não");
+  await r1("UPDATE customers SET bag_at = now() - interval '2 hours' WHERE id = ?", c.id);
+  const list = await adm("/abandoned");
+  const mine = list.find((b) => b.id === c.id);
+  assert.ok(mine);
+  assert.equal(mine.items[0].q, 2);
+  assert.ok(mine.subtotal > 0);
+  assert.equal(mine.bag, undefined);
+  assert.ok((await adm("/summary")).abandoned >= 1);
+  // Mesma sacola de novo não muda a hora; o cliente fez pedido: some da lista.
+  await req("/api/account/bag", { method: "PUT", json: { items } });
+  assert.ok((await adm("/abandoned")).some((b) => b.id === c.id));
+  assert.equal((await req("/api/orders/whatsapp", { method: "POST", json: { items } })).status, 200);
+  assert.equal((await adm("/abandoned")).some((b) => b.id === c.id), false);
+  assert.equal((await q1("SELECT bag FROM customers WHERE id = ?", c.id)).bag, null);
+  // Dispensar pelo painel
+  await req("/api/account/bag", { method: "PUT", json: { items } });
+  await r1("UPDATE orders SET created_at = now() - interval '5 hours' WHERE customer_id = ?", c.id); // pedido antigo
+  await r1("UPDATE customers SET bag_at = now() - interval '3 hours' WHERE id = ?", c.id);
+  assert.ok((await adm("/abandoned")).some((b) => b.id === c.id));
+  await adm("/abandoned/" + c.id, "DELETE");
+  assert.equal((await adm("/abandoned")).some((b) => b.id === c.id), false);
+});
+
+test("página inicial: prévia do link (og:image) com endereço completo", async () => {
+  const html = await (await realFetch(base + "/")).text();
+  assert.match(html, /<meta property="og:image" content="https:\/\/loja\.exemplo\/og\.jpg">/);
+  assert.doesNotMatch(html, /__BASE__/);
 });

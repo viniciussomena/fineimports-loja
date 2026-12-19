@@ -57,6 +57,7 @@ async function renderOrders() {
   const el = $("tab-orders");
   const [sum, orders] = await Promise.all([api("/summary"), api(`/orders?status=${encodeURIComponent(orderFilter.status)}&q=${encodeURIComponent(orderFilter.q)}`)]);
   el.innerHTML = `
+    ${sum.abandoned ? `<div class="alert"><b>${sum.abandoned} sacola(s) esquecida(s):</b> clientes com conta deixaram produtos na sacola e não finalizaram. <a href="#" data-abandoned>Ver e chamar no WhatsApp</a></div>` : ""}
     ${sum.pix_waiting ? `<div class="alert"><b>${sum.pix_waiting} pedido(s) aguardando Pix.</b> Quando o dinheiro cair no app do banco, abra o pedido e toque em <b>Confirmar Pix recebido</b>. <a href="#" data-pixwait>Ver pedidos</a></div>` : ""}
     ${!sum.online_payment && !sum.pix_enabled ? '<div class="alert"><b>Pagamento pelo site desligado.</b> Cadastre a chave Pix da loja em <a href="#settings" data-go="settings">Configurações</a> e/ou configure MERCADO_PAGO_ACCESS_TOKEN no servidor (cartão). Até lá, os pedidos chegam pelo WhatsApp.</div>' : ""}
     ${!sum.online_payment && sum.pix_enabled ? '<div class="alert">Mercado Pago desligado (falta MERCADO_PAGO_ACCESS_TOKEN no servidor): sem cartão, e o Pix usa a chave da loja, com confirmação manual no painel. Com o token, o Pix passa a confirmar sozinho.</div>' : ""}
@@ -82,6 +83,8 @@ async function renderOrders() {
   $("fQ").onchange = (e) => { orderFilter.q = e.target.value; renderOrders(); };
   $("fRefresh").onclick = renderOrders;
   el.querySelectorAll("[data-go]").forEach((a) => a.onclick = (e) => { e.preventDefault(); go(a.dataset.go); });
+  const ab = el.querySelector("[data-abandoned]");
+  if (ab) ab.onclick = (e) => { e.preventDefault(); openAbandoned(); };
   const pw = el.querySelector("[data-pixwait]");
   if (pw) pw.onclick = (e) => { e.preventDefault(); orderFilter.status = "aguardando_pagamento"; renderOrders(); };
   el.querySelectorAll("tbody tr[data-id]").forEach((tr) => tr.onclick = () => openOrder(orders.find((o) => o.id === Number(tr.dataset.id))));
@@ -407,4 +410,31 @@ function holdButton(el, ms, action) {
   el.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); start(e); } });
   el.addEventListener("keyup", (e) => { if (e.key === "Enter" || e.key === " ") stop(); });
   el.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+
+// ---------- Sacolas esquecidas ----------
+async function openAbandoned() {
+  const [list, cp] = await Promise.all([api("/abandoned"), api("/coupons").catch(() => ({ coupons: [] }))]);
+  const usable = cp.coupons.filter((c) => c.active && !c.expired && !(c.max_uses && c.uses >= c.max_uses));
+  const ago = (s) => { const h = Math.round((Date.now() - new Date(s.replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? "" : "Z")).getTime()) / 36e5); return h < 24 ? `há ${h} h` : `há ${Math.round(h / 24)} dia(s)`; };
+  openDrawer("Sacolas esquecidas", `
+    <p class="muted small">Clientes com conta que deixaram produtos na sacola há mais de 1 hora e não fizeram pedido. Uma mensagem simples, oferecendo ajuda, costuma recuperar parte dessas vendas. Mande só uma vez por sacola.</p>
+    ${usable.length ? `<label class="f" for="abCup">Oferecer um cupom na mensagem (opcional)</label><select id="abCup" class="w"><option value="">Sem cupom</option>${usable.map((c) => `<option value="${esc(c.code)}">${esc(c.code)} · ${c.kind === "pct" ? c.value + "% OFF" : brl(c.value) + " OFF"}</option>`).join("")}</select>` : '<p class="muted small">Dica: crie um cupom na aba Cupons para oferecer na mensagem.</p>'}
+    <div id="abList">${list.map((b) => `<div class="panel" data-ab="${b.id}"><b>${esc(b.name)}</b> <span class="muted small">· ${ago(b.bag_at)} · ${brl(b.subtotal)}</span>
+      <div class="small">${b.items.map((i) => `${i.q}x ${esc(i.name)} (${esc(i.size)})`).join("<br>")}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="btn primary" target="_blank" rel="noopener" data-abwa="${b.id}" href="#">Chamar no WhatsApp</a><button class="btn" data-abx="${b.id}" type="button">Dispensar</button></div></div>`).join("") || '<p class="muted">Nenhuma sacola esquecida agora.</p>'}</div>`);
+  const msg = (b) => {
+    const first = String(b.name || "").split(" ")[0];
+    const what = b.items.length === 1 ? b.items[0].name.replace(/^[A-Z]\d{2} /, "") : `${b.items.length} produtos`;
+    const code = $("abCup") ? $("abCup").value : "";
+    const c = usable.find((x) => x.code === code);
+    return `Oi, ${first}! Tudo bem? Aqui é da FINE Imports. Vi que você deixou ${what} na sacola do site. Ficou alguma dúvida sobre fragrância, tamanho ou entrega? Posso te ajudar por aqui.` +
+      (c ? `\n\nPara fechar hoje, use o cupom ${c.code} (${c.kind === "pct" ? c.value + "% OFF" : brl(c.value) + " OFF"}): ${location.origin}/?cupom=${encodeURIComponent(c.code)}` : "");
+  };
+  list.forEach((b) => {
+    const a = document.querySelector(`[data-abwa="${b.id}"]`);
+    const upd = () => { a.href = `https://wa.me/${b.phone}?text=${encodeURIComponent(msg(b))}`; };
+    upd(); if ($("abCup")) $("abCup").addEventListener("change", upd);
+    document.querySelector(`[data-abx="${b.id}"]`).onclick = async () => { await api("/abandoned/" + b.id, { method: "DELETE" }); document.querySelector(`[data-ab="${b.id}"]`).remove(); toast("Sacola dispensada"); };
+  });
 }

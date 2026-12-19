@@ -153,7 +153,7 @@ async function unsubscribe(token) {
 }
 
 // Para o painel: nunca manda a senha (nem o resumo dela); só diz se a pessoa tem conta.
-const pub = (r) => { if (!r) return r; const { password_hash, favorites, ...x } = r; x.has_account = !!password_hash; return x; };
+const pub = (r) => { if (!r) return r; const { password_hash, favorites, bag, bag_at, ...x } = r; x.has_account = !!password_hash; return x; };
 
 // Lista para o painel. filter: "ativos" (aceitaram e não cancelaram), "todos".
 async function list({ q = "", filter = "ativos", interest = "", limit = 500 } = {}) {

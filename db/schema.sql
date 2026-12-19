@@ -102,6 +102,9 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_method text;
 
 -- Conta do cliente na loja (cadastro com senha): senha (scrypt), favoritos e último login.
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS password_hash text;
+-- Sacola guardada na conta (para o painel mostrar as sacolas esquecidas).
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS bag text;
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS bag_at timestamptz;
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS favorites text;
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS last_login_at timestamptz;
 

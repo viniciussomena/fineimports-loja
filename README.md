@@ -199,3 +199,9 @@ Trocar de hospedagem depois: os dados já estão na Supabase. Leve só `/etc/fin
 - O cliente digita o código na sacola ("Tenho um cupom de desconto") ou abre o link `/?cupom=CODIGO`, que já aplica o desconto. O painel tem os botões "Copiar link" e "Mandar no WhatsApp".
 - O servidor recalcula o desconto em toda compra. Um uso conta quando o pedido é pago. Se dois pedidos pagos passarem do limite ao mesmo tempo, o segundo fica em "verificar valor".
 - Vale um cupom por pedido. O voucher de boas-vindas (FINE-XXXXXX) continua em Configurações.
+
+## Quiz, sacolas esquecidas e prévia do link
+
+- **Descubra seu perfume:** um quiz de 3 perguntas (para quem, estilo e ocasião) indica as 3 referências que mais combinam, usando as notas de `public/perfume-notes.js`. Fica no topo da loja e no menu.
+- **Sacolas esquecidas:** a sacola de quem está logado fica guardada na conta. Em Pedidos aparece um aviso com quem deixou produtos há mais de 1 hora sem fazer pedido, com o botão "Chamar no WhatsApp" (mensagem pronta e cupom opcional) e o botão "Dispensar".
+- **Prévia do link:** título, descrição, imagem `public/og.jpg` e dados da loja (schema.org) para o link ficar bonito no WhatsApp, Instagram e Google.
