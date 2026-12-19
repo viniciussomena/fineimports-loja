@@ -710,7 +710,7 @@ function pay(btn){
   address:{street:CO.street,number:CO.number,complement:CO.complement,district:CO.district,city:CO.city,uf:CO.uf}})
   .then(function(d){try{localStorage.setItem("fine_last_order",d.order)}catch(e){}
    // Pix: o pedido já existe; a sacola esvazia e a tela mostra o código para pagar.
-   if(d.pix){clearBag();$("bb").innerHTML='<div class="co">'+pixBox(d.order,d.pix)+'<button class="btn2" data-close2>CONTINUAR NA LOJA</button></div>';wirePix($("bb"));$("bb").querySelector("[data-close2]").onclick=function(){$("bag").close()};$("bag").scrollTop=0;return}
+   if(d.pix){clearBag();$("bb").innerHTML='<div class="co">'+pixBox(d.order,d.pix)+'<button class="btn2" data-close2>CONTINUAR NA LOJA</button></div>';wirePix($("bb"));watchPix($("bb"),d.order);$("bb").querySelector("[data-close2]").onclick=function(){$("bag").close()};$("bag").scrollTop=0;return}
    location.href=d.url})
   .catch(function(e){
    // Cupom recusado pelo servidor: tira o desconto da tela e mostra o motivo.
@@ -724,9 +724,19 @@ function pixBox(id,p){
   +'<label class="fl" for="pixCode" style="text-align:left">Pix copia e cola</label><textarea id="pixCode" readonly>'+esc(p.code)+'</textarea>'
   +'<button class="btn2 g" type="button" id="pixCopy">COPIAR CÓDIGO PIX</button>'
   +'<ol><li>Abra o app do seu banco e escolha <b>Pix copia e cola</b> (ou leia o QR Code).</li><li>Cole o código: o valor de <b>'+brl(p.amount)+'</b> já vem preenchido.</li><li>Confirme o pagamento. Assim que o Pix cair, confirmamos o pedido e avisamos você.</li></ol>'
-  +'<p class="obs">Também mandamos este código para o seu e-mail. Se preferir, envie o comprovante pelo WhatsApp para agilizar.</p>'
+  +'<p class="pixwait obs" role="status" aria-live="polite">Depois de pagar, deixe esta tela aberta: ela mostra <b>Pagamento confirmado</b> assim que conferirmos o seu Pix, e você recebe a confirmação por e-mail.</p>'
   +'<a class="btn2" target="_blank" rel="noopener" href="'+wa("Oii! Paguei por Pix o pedido "+id+" no site da FINE Imports. Segue o comprovante.")+'">ENVIAR COMPROVANTE NO WHATSAPP</a></div>';
 }
+// Enquanto a tela do Pix está aberta, consulta o pedido; quando a loja confirma, troca pela confirmação.
+var PIXPOLL=0;
+function watchPix(root,id){clearTimeout(PIXPOLL);var n=0;
+ (function tick(){if(!document.body.contains(root.querySelector(".pix")))return;
+  fetch("/api/orders/"+encodeURIComponent(id),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(o){
+   if(o&&["pago","enviado","entregue","verificar_valor"].indexOf(o.status)>=0){var box=root.querySelector(".pix");if(root.id==="stb")root.innerHTML=pixPaid(o);else if(box)box.outerHTML=pixPaid(o);return}
+   PIXPOLL=setTimeout(tick,++n<60?5000:15000)}).catch(function(){PIXPOLL=setTimeout(tick,15000)})})();
+}
+function pixPaid(o){var t=o.status==="verificar_valor"?ST_TXT.verificar_valor:ST_TXT.pago;
+ return '<div class="pix"><div class="amt" style="font-size:44px">✓</div><div class="stbox"><div class="big">'+(o.status==="verificar_valor"?t[0]:"Pagamento confirmado!")+'</div><p>'+t[1]+'</p><p>Número do pedido:<br><span class="code">'+esc(o.public_id)+'</span></p><p>Total: <b>'+brl(o.total)+'</b></p><p class="obs">Enviamos a confirmação para o seu e-mail.</p></div></div>'}
 function wirePix(root){var b=root.querySelector("#pixCopy"),t=root.querySelector("#pixCode");if(!b||!t)return;
  b.onclick=function(){var done=function(){b.textContent="CÓDIGO COPIADO ✓";setTimeout(function(){b.textContent="COPIAR CÓDIGO PIX"},2500)};
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(done,function(){t.select();try{document.execCommand("copy");done()}catch(e){}});
@@ -839,7 +849,7 @@ function showStatus(id,tries){
   if(o.status==="pago"||(o.status==="aguardando_pagamento"&&/pending|in_process/.test(location.search)))clearBag();
   $("stb").innerHTML='<div class="big">'+t[0]+'</div><p>'+t[1]+'</p><p>Número do pedido:<br><span class="code">'+esc(o.public_id)+'</span></p><p>Total: <b>'+brl(o.total)+'</b></p><a class="btn2 g" target="_blank" rel="noopener" href="'+wa("Oii! Fiz o pedido "+o.public_id+" no site da FINE Imports.")+'">FALAR NO WHATSAPP SOBRE O PEDIDO</a>';
   if(!$("st").open)$("st").showModal();
-  if(pixWait){if(!tries)fetch("/api/orders/"+encodeURIComponent(id)+"/pix").then(function(r){return r.ok?r.json():null}).then(function(p){if(p&&$("st").open){$("stb").insertAdjacentHTML("beforeend",pixBox(o.public_id,p));wirePix($("stb"))}}).catch(function(){});return}
+  if(pixWait){if(!tries)fetch("/api/orders/"+encodeURIComponent(id)+"/pix").then(function(r){return r.ok?r.json():null}).then(function(p){if(p&&$("st").open){$("stb").insertAdjacentHTML("beforeend",pixBox(o.public_id,p));wirePix($("stb"));watchPix($("stb"),o.public_id)}}).catch(function(){});return}
   if(o.status==="aguardando_pagamento"&&(tries||0)<24)setTimeout(function(){if($("st").open)showStatus(id,(tries||0)+1)},5000);
  }).catch(function(){});
 }

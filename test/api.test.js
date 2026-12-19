@@ -133,7 +133,13 @@ async function login() {
 }
 
 test("pedido pago dispara e-mail para a loja e para o cliente, uma única vez", async () => {
+  const mailsAtCheckout = emails.length;
   const { order, total } = await (await post("/api/checkout", { ...customer, items: [{ code: "M43", size: "15 ML", q: 1 }] })).json();
+  await new Promise((r) => setTimeout(r, 50));
+  // Ao fazer o pedido: só o cliente recebe "Recebemos seu pedido" (a loja é avisada quando o pagamento é aprovado).
+  const received = emails.slice(mailsAtCheckout);
+  assert.deepEqual(received.map((e) => e.to[0]), ["maria@exemplo.com"]);
+  assert.match(received[0].subject, new RegExp("Recebemos seu pedido " + order));
   payments["333"] = { id: 333, status: "approved", external_reference: order, transaction_amount: total };
   const before = emails.length;
   await post("/api/webhooks/mercadopago", { type: "payment", data: { id: "333" } });
@@ -622,7 +628,9 @@ test("Pix direto: copia e cola no valor exato, cartão só no Mercado Pago e con
   await new Promise((res) => setTimeout(res, 50));
   const sent = emails.slice(mailsBefore);
   assert.deepEqual(sent.map((e) => e.to[0]).sort(), ["dono@loja.exemplo", "maria@exemplo.com"]);
-  assert.ok(sent.find((e) => e.to[0] === "maria@exemplo.com").html.includes(code), "cliente recebe o copia e cola");
+  const toCustomer = sent.find((e) => e.to[0] === "maria@exemplo.com");
+  assert.match(toCustomer.subject, /Recebemos seu pedido/);
+  assert.ok(!toCustomer.html.includes(code) && !toCustomer.html.includes("br.gov.bcb.pix"), "o código Pix fica só na tela do site, nunca no e-mail");
 
   // O cliente que fechou a tela consegue pegar o mesmo código de novo.
   const status = await (await realFetch(base + `/api/orders/${body.order}`)).json();
@@ -647,6 +655,8 @@ test("Pix direto: copia e cola no valor exato, cartão só no Mercado Pago e con
   await new Promise((res) => setTimeout(res, 50));
   assert.equal(emails.length, before + 2);
   assert.match(emails.at(-2).subject, /pago/);
+  assert.match(emails.at(-1).subject, /Pagamento confirmado/);
+  assert.equal(emails.at(-1).to[0], "maria@exemplo.com");
   assert.equal((await realFetch(base + `/api/admin/orders/${o.id}/confirm-pix`, { method: "POST", headers: { cookie } })).status, 400);
   assert.equal((await realFetch(base + `/api/orders/${body.order}/pix`)).status, 409);
 

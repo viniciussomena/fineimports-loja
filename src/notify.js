@@ -1,8 +1,9 @@
 "use strict";
 // Avisos por e-mail via Resend (resend.com). Sem RESEND_API_KEY + EMAIL_FROM, nada é enviado.
 // - Para a loja (NOTIFY_EMAIL): "novo pedido pago", "pedido aguardando Pix" e "novo pedido pelo WhatsApp".
-// - Para o cliente: confirmação do pagamento com o número do pedido.
+// - Para o cliente: "recebemos seu pedido" e "pagamento confirmado" (o código Pix nunca vai por e-mail).
 const { money } = require("./shop");
+const { settings } = require("./db");
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const enabled = () => !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
@@ -36,6 +37,61 @@ function itemsTable(o) {
   return `<table cellpadding="6" style="border-collapse:collapse;width:100%;max-width:520px;font:14px Arial,sans-serif">${rows.join("")}</table>`;
 }
 
+// ---------- E-mails para o cliente (visual da marca) ----------
+const NAVY = "#0B1A33", GOLD = "#B8955A", CREAM = "#F4EBD9";
+const parse = (order) => ({ ...order, items: typeof order.items === "string" ? JSON.parse(order.items) : order.items,
+  address: order.address && typeof order.address === "string" ? JSON.parse(order.address) : order.address || null });
+function storeWa() { const d = String(settings().whatsapp || "").replace(/\D/g, ""); return d.length >= 12 ? d : ""; }
+
+/** Moldura dos e-mails ao cliente: cabeçalho FINE IMPORTS, conteúdo e rodapé com contato. */
+function layout({ preheader, title, body, baseUrl, pid }) {
+  const s = settings(), wa = storeWa();
+  const waBtn = wa ? `<a href="https://wa.me/${wa}?text=${encodeURIComponent(`Oi! Sobre o meu pedido ${pid || ""} na FINE Imports.`)}" style="display:inline-block;background:${NAVY};color:${CREAM};text-decoration:none;padding:12px 22px;font:600 12px Arial,sans-serif;letter-spacing:.14em">FALAR NO WHATSAPP</a>` : "";
+  const legal = [s.legal_name || "FINE Imports", s.legal_doc ? (s.legal_doc.length > 14 ? "CNPJ " : "CPF ") + s.legal_doc : "", s.legal_address || ""].filter(Boolean).map(esc).join(" · ");
+  return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#EFE9DD">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader || "")}</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EFE9DD;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF">
+<tr><td style="background:${NAVY};padding:26px 28px;text-align:center"><div style="font:400 26px Georgia,'Times New Roman',serif;letter-spacing:.32em;color:${CREAM}">FINE</div><div style="font:600 10px Arial,sans-serif;letter-spacing:.42em;color:${GOLD};margin-top:4px">IMPORTS</div></td></tr>
+<tr><td style="padding:30px 28px 8px;font:15px/1.6 Arial,sans-serif;color:#1B2433">
+<h1 style="font:400 24px/1.3 Georgia,'Times New Roman',serif;color:${NAVY};margin:0 0 16px">${title}</h1>${body}</td></tr>
+<tr><td style="padding:8px 28px 30px;text-align:center">${waBtn}</td></tr>
+<tr><td style="background:${CREAM};padding:18px 28px;font:12px/1.6 Arial,sans-serif;color:#5B6472;text-align:center">
+${legal}<br><a href="${esc(baseUrl)}" style="color:${NAVY}">${esc(String(baseUrl || "").replace(/^https?:\/\//, ""))}</a> · <a href="${esc(baseUrl)}/trocas" style="color:${NAVY}">Trocas e devoluções</a></td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+/** Resumo do pedido para o cliente: itens, brinde, cupom, entrega e total. */
+function summary(o) {
+  const row = (l, r, bold) => `<tr><td style="padding:8px 0;border-bottom:1px solid #ECE6DA">${bold ? `<b>${l}</b>` : l}</td><td align="right" style="padding:8px 0;border-bottom:1px solid #ECE6DA;white-space:nowrap">${bold ? `<b>${r}</b>` : r}</td></tr>`;
+  const rows = o.items.map((i) => row(`${i.q}× ${esc(i.name)} <span style="color:#7A8290">(${esc(String(i.size || "").toLowerCase())})</span>`, money(i.line)));
+  if (o.gift_code) rows.push(row(`Brinde: perfume FINE 15 ml ${esc(o.gift_code)}`, "R$ 0,00"));
+  if (o.discount > 0) rows.push(row(`Cupom ${esc(o.coupon || "")}`, "−" + money(o.discount)));
+  if (o.shipping_name) rows.push(row(esc(o.shipping_name), o.shipping_price ? money(o.shipping_price) : "Grátis"));
+  rows.push(row("Total", money(o.total), true));
+  const a = o.address;
+  const where = a ? `${esc(a.street)}, ${esc(a.number)}${a.complement ? " – " + esc(a.complement) : ""} · ${esc(a.district)} · ${esc(a.city)}/${esc(a.uf)}` : "Retirada: combinamos com você pelo WhatsApp.";
+  return `<p style="font:600 11px Arial,sans-serif;letter-spacing:.18em;color:${GOLD};margin:24px 0 4px">PEDIDO ${esc(o.public_id)}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font:14px/1.5 Arial,sans-serif;color:#1B2433">${rows.join("")}</table>
+<p style="font-size:13px;color:#5B6472;margin:12px 0 0"><b>Entrega:</b> ${where}</p>`;
+}
+
+/** "Recebemos seu pedido": só o aviso e o resumo. O código Pix aparece apenas na tela do site, nunca no e-mail. */
+function receivedEmail(o, baseUrl, pix) {
+  const first = esc(String(o.customer_name || "").split(" ")[0]);
+  const body = `<p>Olá, ${first}! Recebemos o seu pedido e ele já está reservado para você.</p>
+<p>${pix ? "Assim que o seu Pix for confirmado" : "Assim que o Mercado Pago aprovar o pagamento com cartão"}, você recebe outro e-mail com a confirmação do pagamento.</p>`;
+  return layout({ preheader: "Recebemos seu pedido. Aguardando a confirmação do pagamento.", title: "Recebemos seu pedido", body: body + summary(o), baseUrl, pid: o.public_id });
+}
+
+function paidEmail(o, baseUrl) {
+  const first = esc(String(o.customer_name || "").split(" ")[0]);
+  const next = o.address ? "Vamos separar seus produtos e falar com você pelo WhatsApp para combinar a entrega." : "Vamos separar seus produtos e avisar pelo WhatsApp quando estiver pronto para retirada.";
+  return layout({ preheader: `Pagamento de ${money(o.total)} confirmado. Obrigado por comprar com a FINE Imports!`, title: "Pagamento confirmado ✓",
+    body: `<p>Olá, ${first}! Recebemos o pagamento de <b>${money(o.total)}</b> do seu pedido. Obrigado por comprar com a FINE Imports!</p><p>${next}</p>` + summary(o),
+    baseUrl, pid: o.public_id });
+}
+
 /** Envia os avisos de pedido pago. Nunca lança erro: falha de e-mail não pode travar o pagamento. */
 async function orderPaid(order, baseUrl) {
   try {
@@ -58,10 +114,9 @@ async function orderPaid(order, baseUrl) {
     if (test) return; // teste: o cliente é você mesmo; só o aviso da loja
     await sendEmail({
       to: o.email,
-      subject: `FINE Imports – pagamento aprovado (pedido ${o.public_id})`,
+      subject: `Pagamento confirmado – pedido ${o.public_id} | FINE Imports`,
       replyTo: process.env.NOTIFY_EMAIL,
-      html: `<p>Olá, ${esc(o.customer_name)}!</p><p>Recebemos o pagamento do seu pedido <b>${esc(o.public_id)}</b>. Obrigado por comprar com a FINE Imports!</p>
-        ${itemsTable(o)}<p>Vamos separar seu pedido e falar com você pelo WhatsApp sobre a entrega.</p>`,
+      html: paidEmail(parse(order), baseUrl),
     });
   } catch (e) { console.error("aviso de pedido pago falhou:", e.message); }
 }
@@ -82,35 +137,33 @@ async function orderWhatsApp(order, buyer, baseUrl) {
 }
 
 /**
- * Pedido em Pix direto: avisa a loja (conferir o Pix no app do banco e confirmar no painel)
- * e manda ao cliente o código copia e cola, caso ele feche a tela antes de pagar. Nunca lança erro.
+ * Pedido feito no site: o cliente recebe "Recebemos seu pedido" (sem código de pagamento: o Pix fica só na tela do site).
+ * No Pix, a loja também é avisada para conferir o pagamento no app do banco. Nunca lança erro.
  */
-async function orderPixPending(order, code, baseUrl) {
+async function orderReceived(order, baseUrl, { pix = false } = {}) {
   try {
-    const o = { ...order, items: typeof order.items === "string" ? JSON.parse(order.items) : order.items };
-    await sendEmail({
-      to: process.env.NOTIFY_EMAIL,
-      subject: `Pedido ${o.public_id} aguardando Pix – ${money(o.total)}`,
-      replyTo: o.email,
-      html: `<div style="font:14px/1.6 Arial,sans-serif;max-width:520px">
-        <p style="font-size:16px"><b>Pedido ${esc(o.public_id)}: cliente vai pagar por Pix (${money(o.total)}).</b></p>
-        <p>Quando o Pix cair no app do banco, confira o valor e toque em <b>Confirmar Pix recebido</b> no pedido, no painel.</p>
-        <p><b>Cliente:</b> ${esc(o.customer_name)}<br><b>WhatsApp:</b> ${waLink(o.phone, o.customer_name, o.public_id)}<br><b>E-mail:</b> ${esc(o.email)}</p>
-        ${itemsTable(o)}
-        <p><a href="${esc(baseUrl)}/admin/#orders">Abrir o painel</a></p></div>`,
-    });
+    const o = parse(order);
+    if (o.channel === "teste") return; // modo teste: sem e-mail para o "cliente"
+    if (pix) {
+      await sendEmail({
+        to: process.env.NOTIFY_EMAIL,
+        subject: `Pedido ${o.public_id} aguardando Pix – ${money(o.total)}`,
+        replyTo: o.email,
+        html: `<div style="font:14px/1.6 Arial,sans-serif;max-width:520px">
+          <p style="font-size:16px"><b>Pedido ${esc(o.public_id)}: cliente vai pagar por Pix (${money(o.total)}).</b></p>
+          <p>Quando o Pix cair no app do banco, confira o valor e toque em <b>Confirmar Pix recebido</b> no pedido, no painel.</p>
+          <p><b>Cliente:</b> ${esc(o.customer_name)}<br><b>WhatsApp:</b> ${waLink(o.phone, o.customer_name, o.public_id)}<br><b>E-mail:</b> ${esc(o.email)}</p>
+          ${itemsTable(o)}
+          <p><a href="${esc(baseUrl)}/admin/#orders">Abrir o painel</a></p></div>`,
+      });
+    }
     await sendEmail({
       to: o.email,
-      subject: `FINE Imports – Pix do pedido ${o.public_id} (${money(o.total)})`,
+      subject: `Recebemos seu pedido ${o.public_id} | FINE Imports`,
       replyTo: process.env.NOTIFY_EMAIL,
-      html: `<div style="font:14px/1.6 Arial,sans-serif;max-width:520px"><p>Olá, ${esc(o.customer_name)}!</p>
-        <p>Recebemos o seu pedido <b>${esc(o.public_id)}</b>. Para pagar, abra o app do seu banco, escolha <b>Pix copia e cola</b> e cole o código abaixo. O valor de <b>${money(o.total)}</b> já vem preenchido.</p>
-        <p style="word-break:break-all;background:#f4ebd9;padding:12px;font:13px monospace">${esc(code)}</p>
-        <p>Assim que o Pix for confirmado, avisamos você e separamos o pedido.</p>
-        ${itemsTable(o)}
-        <p>O código também fica disponível em <a href="${esc(baseUrl)}/?pedido=${esc(o.public_id)}">${esc(baseUrl)}/?pedido=${esc(o.public_id)}</a>.</p></div>`,
+      html: receivedEmail(o, baseUrl, pix),
     });
-  } catch (e) { console.error("aviso do pedido Pix falhou:", e.message); }
+  } catch (e) { console.error("aviso de pedido recebido falhou:", e.message); }
 }
 
 /** Botão "Enviar e-mail de teste" do painel: tenta enviar e explica o problema, se houver. */
@@ -135,4 +188,4 @@ async function testEmail() {
   } catch (e) { return { ok: false, message: "Não foi possível falar com o Resend: " + e.message }; }
 }
 
-module.exports = { sendEmail, orderPaid, orderWhatsApp, orderPixPending, testEmail, enabled };
+module.exports = { sendEmail, orderPaid, orderWhatsApp, orderReceived, testEmail, enabled, receivedEmail, paidEmail };

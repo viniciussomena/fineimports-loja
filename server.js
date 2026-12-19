@@ -159,13 +159,14 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   if (method === "pix") {
     const p = await pix.forOrder(order);
     res.json({ order: order.public_id, total: order.total, pix: p });
-    // Avisos por e-mail (loja: conferir o Pix; cliente: código para pagar). Nunca derrubam a resposta.
-    notify.orderPixPending({ ...order, items }, p.code, baseUrl(req));
+    // Avisos por e-mail (loja: conferir o Pix; cliente: "recebemos seu pedido", sem o código). Nunca derrubam a resposta.
+    notify.orderReceived({ ...order, items }, baseUrl(req), { pix: true });
     return;
   }
   const pref = await mp.createPreference({ ...order, items }, baseUrl(req), { cardOnly: pix.enabled() });
   await run("UPDATE orders SET mp_preference = ? WHERE public_id = ?", pref.id, order.public_id);
   res.json({ url: pref.url, order: order.public_id, total: order.total });
+  notify.orderReceived({ ...order, items }, baseUrl(req)); // "Recebemos seu pedido" (depois de responder)
 }));
 
 // Pedido enviado pelo WhatsApp: fica registrado no painel como "a confirmar".
