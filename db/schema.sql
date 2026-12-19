@@ -121,6 +121,8 @@ CREATE TABLE IF NOT EXISTS sales (
   order_ref   text UNIQUE
 );
 CREATE INDEX IF NOT EXISTS sales_sold_on ON sales (sold_on);
+-- Venda do site apagada no painel: fica escondida (hidden) para não voltar na próxima sincronização.
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS hidden boolean NOT NULL DEFAULT false;
 
 ALTER TABLE uploads   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sales     ENABLE ROW LEVEL SECURITY;

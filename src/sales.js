@@ -64,9 +64,11 @@ async function create(b, source = "painel") {
 }
 async function update(id, b) {
   const s = cleanSale(b);
-  return one(`UPDATE sales SET ${FIELDS.map((f) => `${f} = ?`).join(", ")} WHERE id = ? RETURNING ${COLS}`, ...FIELDS.map((f) => s[f]), Number(id));
+  return one(`UPDATE sales SET ${FIELDS.map((f) => `${f} = ?`).join(", ")} WHERE id = ? AND NOT hidden RETURNING ${COLS}`, ...FIELDS.map((f) => s[f]), Number(id));
 }
-const remove = async (id) => (await run("DELETE FROM sales WHERE id = ?", Number(id))).changes > 0;
+// Venda do site só é escondida: apagada de vez, voltaria na próxima sincronização (o pedido continua pago).
+const remove = async (id) => (await run("UPDATE sales SET hidden = true WHERE id = ? AND source = 'site' AND NOT hidden", Number(id))).changes > 0
+  || (await run("DELETE FROM sales WHERE id = ? AND source <> 'site'", Number(id))).changes > 0;
 
 /** Produto da planilha para um item do site: o tamanho do perfume ("100 ML" → "100 ml") ou o nome do item. */
 function productOfItem(i, list) {
@@ -107,7 +109,7 @@ async function syncSite() {
 
 async function list() {
   const added = await syncSite().catch((e) => { console.error("controle de vendas (site):", e.message); return 0; });
-  const sales = await all(`SELECT ${COLS} FROM sales ORDER BY sold_on NULLS FIRST, id`);
+  const sales = await all(`SELECT ${COLS} FROM sales WHERE NOT hidden ORDER BY sold_on NULLS FIRST, id`);
   return { sales, params: params(), goal: goal(), pay_methods: PAY_METHODS, site_added: added };
 }
 

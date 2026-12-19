@@ -139,7 +139,7 @@ function openSale(s) {
   if (s?.pay_method && !pays.includes(s.pay_method)) pays.push(s.pay_method);
   const codes = [...new Set(SD.sales.map((x) => x.code).filter(Boolean))].sort();
   openDrawer(s ? `Venda de ${esc(s.customer || "cliente")}` : "Nova venda", `
-    ${s?.source === "site" ? '<div class="alert">Venda do site, copiada do pedido pago. Corrigir aqui muda só o controle de vendas, não o pedido. Se o pedido for cancelado ou reembolsado, ela sai daqui sozinha.</div>' : ""}
+    ${s?.source === "site" ? '<div class="alert">Venda do site, copiada do pedido pago. Corrigir aqui muda só o controle de vendas, não o pedido. Se o pedido for cancelado ou reembolsado, ela sai daqui sozinha. Era um teste? Pode apagar: ela não volta.</div>' : ""}
     <div class="grid2">
       <div><label class="f" for="vD">Data</label><input id="vD" class="w" type="date" value="${s ? v("sold_on") : todayIso()}"></div>
       <div><label class="f" for="vC">Cliente</label><input id="vC" class="w" value="${v("customer")}" maxlength="80"></div>

@@ -828,6 +828,17 @@ test("controle de vendas: vendas do site entram sozinhas, venda parcial mostra s
   assert.equal(lucasRow.getCell(13).value, 60.5);
   assert.equal(lucasRow.getCell(17).value, 35);
 
+  // Venda do site apagada no painel não volta na próxima sincronização.
+  const { order: o2, total: t2 } = await (await post("/api/checkout", { ...customer, items: [{ code: "F44", size: "15 ML", q: 1 }] }, { "X-Forwarded-For": "10.9.9.2" })).json();
+  payments["777002"] = { id: 777002, status: "approved", external_reference: o2, transaction_amount: t2 };
+  await post("/api/webhooks/mercadopago", { type: "payment", data: { id: "777002" } });
+  const testSale = (await call("/sales")).data.sales.find((s) => s.order_ref === o2 + "#0");
+  assert.ok(testSale);
+  assert.equal((await call(`/sales/${testSale.id}`, { method: "DELETE" })).status, 200);
+  assert.equal((await call("/sales")).data.sales.filter((s) => s.order_ref === o2 + "#0").length, 0);
+  assert.equal((await call("/sales")).data.sales.filter((s) => s.order_ref === o2 + "#0").length, 0, "não volta");
+  assert.equal((await call(`/sales/${testSale.id}`, { method: "DELETE" })).status, 404);
+
   // Pedido do site cancelado sai do controle.
   const { rows: [o] } = await pool.query("SELECT id FROM orders WHERE public_id = $1", [order]);
   await realFetch(`${base}/api/admin/orders/${o.id}`, { method: "PATCH", headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify({ status: "cancelado" }) });
