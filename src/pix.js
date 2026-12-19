@@ -71,13 +71,15 @@ function brCode({ key, name, city }, amount, txid) {
   return payload + crc16(payload);
 }
 
-/** Código copia e cola + QR Code (SVG) de um pedido. */
+/** QR Code (SVG) de um código Pix copia e cola, nas cores da loja. */
+const qrSvg = (code) => QRCode.toString(code, { type: "svg", errorCorrectionLevel: "M", margin: 1, color: { dark: "#0B1A33", light: "#FFFFFF" } });
+
+/** Código copia e cola + QR Code (SVG) de um pedido, com a chave da própria loja (confirmação manual). */
 async function forOrder(order) {
   const r = receiver();
   if (!r) throw new Error("Pix ainda não configurado");
   const code = brCode(r, order.total, order.public_id);
-  const svg = await QRCode.toString(code, { type: "svg", errorCorrectionLevel: "M", margin: 1, color: { dark: "#0B1A33", light: "#FFFFFF" } });
-  return { code, svg, name: r.name, amount: order.total };
+  return { code, svg: await qrSvg(code), name: r.name, amount: order.total };
 }
 
-module.exports = { normalizeKey, receiver, enabled, brCode, crc16, forOrder };
+module.exports = { normalizeKey, receiver, enabled, brCode, crc16, forOrder, qrSvg };

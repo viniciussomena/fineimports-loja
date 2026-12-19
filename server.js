@@ -74,15 +74,29 @@ setInterval(() => {
 // ---------- Loja (público) ----------
 const PUBLIC_SETTINGS = ["welcome_coupon_percent", "whatsapp", "perfume_prices", "kit_prices", "gift_threshold", "profiles", "pickup_enabled", "pickup_text", "local_delivery_enabled", "local_delivery_price", "local_delivery_text", "legal_name", "legal_doc", "legal_address", "contact_email"];
 
+// Pix no site: automático pelo Mercado Pago (o pagamento é confirmado sozinho) quando há credenciais;
+// senão, direto na chave Pix da loja (a loja confirma no painel).
+const pixMode = () => (mp.enabled() ? "mp" : pix.enabled() ? "manual" : null);
+const storeName = () => (settings().legal_name || "FINE IMPORTS").toUpperCase().slice(0, 40);
+// Código e QR Code de um pedido em Pix (busca no Mercado Pago ou monta com a chave da loja).
+async function pixOfOrder(o) {
+  if (o.pay_method === "pix_mp") {
+    const code = mp.pixCodeOf(await mp.getPayment(o.mp_payment_id));
+    if (!code) throw new Error("Não foi possível recuperar o Pix deste pedido");
+    return { code, svg: await pix.qrSvg(code), name: storeName(), amount: o.total, auto: true };
+  }
+  return { ...(await pix.forOrder(o)), auto: false };
+}
+
 app.get("/api/catalog", wrap(async (req, res) => {
   const s = settings();
   const products = (await all("SELECT * FROM products WHERE active = 1 ORDER BY sort, code")).map(rowToProduct);
   // Modo de teste: sem credenciais do Mercado Pago, só o dono logado no painel vê o pagamento pelo site.
   const testing = mp.simulation() && auth.isAdmin(req);
-  const card = mp.enabled() || testing, pixOn = pix.enabled();
+  const card = mp.enabled() || testing, pixOn = !!pixMode();
   res.setHeader("Cache-Control", testing ? "private, no-store" : "no-cache");
   res.json({
-    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: card || pixOn, pay_card: card, pay_pix: pixOn, payment_test: testing && card, local_delivery_enabled: s.local_delivery_enabled !== false, local_delivery_price: Number(s.local_delivery_price ?? 7), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN, welcome_coupon_percent: couponPercent(), leads_api: true, consent_text: customers.CONSENT_TEXT, consent_version: customers.CONSENT_VERSION },
+    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: card || pixOn, pay_card: card, pay_pix: pixOn, pix_auto: pixMode() === "mp", payment_test: testing && card, local_delivery_enabled: s.local_delivery_enabled !== false, local_delivery_price: Number(s.local_delivery_price ?? 7), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN, welcome_coupon_percent: couponPercent(), leads_api: true, consent_text: customers.CONSENT_TEXT, consent_version: customers.CONSENT_VERSION },
     products: products.map(({ active, sort, ...p }) => p),
   });
 }));
@@ -122,10 +136,11 @@ async function couponDiscount(code, subtotal, { required = false, buyer = null }
 app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   const testing = mp.simulation() && auth.isAdmin(req);
   const b = req.body || {};
-  // Pix: direto na conta da loja (copia e cola gerado aqui). Cartão: página do Mercado Pago.
-  const method = b.method === "pix" ? "pix" : "card";
-  if (method === "pix" && !pix.enabled()) throw new Error("Pix pelo site ainda não está disponível. Escolha cartão ou finalize pelo WhatsApp.");
-  if (method === "card" && !mp.enabled() && !testing) throw new Error(pix.enabled() ? "Pagamento com cartão ainda não está disponível. Escolha Pix ou finalize pelo WhatsApp." : "Pagamento online ainda não está disponível. Finalize pelo WhatsApp.");
+  // Pix: copia e cola na própria tela (Mercado Pago automático ou chave da loja). Cartão: página do Mercado Pago.
+  const mode = pixMode();
+  const method = b.method === "pix" ? (mode === "mp" ? "pix_mp" : "pix") : "card";
+  if (b.method === "pix" && !mode) throw new Error("Pix pelo site ainda não está disponível. Escolha cartão ou finalize pelo WhatsApp.");
+  if (method === "card" && !mp.enabled() && !testing) throw new Error(mode ? "Pagamento com cartão ainda não está disponível. Escolha Pix ou finalize pelo WhatsApp." : "Pagamento online ainda não está disponível. Finalize pelo WhatsApp.");
   const { items, subtotal, gift } = await priceCart(b.items, b.gift);
   const name = clip(b.name, 80), email = clip(b.email, 120), phone = clip(b.phone, 30).replace(/[^\d+() -]/g, "");
   if (name.length < 3) throw new Error("Informe seu nome completo");
@@ -156,14 +171,25 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
     customer_id: customerId, coupon: cup.discount ? cup.coupon : null, discount: cup.discount,
   };
   await insertOrder(order);
-  if (method === "pix") {
-    const p = await pix.forOrder(order);
-    res.json({ order: order.public_id, total: order.total, pix: p });
-    // Avisos por e-mail (loja: conferir o Pix; cliente: "recebemos seu pedido", sem o código). Nunca derrubam a resposta.
+  if (method === "pix_mp") {
+    // Pix automático: o Mercado Pago gera o código; quando o cliente paga, o aviso (webhook) confirma o pedido.
+    let pay;
+    try { pay = await mp.createPixPayment(order, baseUrl(req)); }
+    catch (e) { await run("UPDATE orders SET status = 'cancelado', updated_at = now() WHERE public_id = ?", order.public_id); throw e; }
+    if (!pay.code) throw new Error("O Mercado Pago não gerou o Pix. Tente de novo ou escolha outra forma de pagamento.");
+    await run("UPDATE orders SET mp_payment_id = ?, mp_status = ? WHERE public_id = ?", pay.id, pay.status, order.public_id);
+    res.json({ order: order.public_id, total: order.total, pix: { code: pay.code, svg: await pix.qrSvg(pay.code), name: storeName(), amount: order.total, auto: true } });
     notify.orderReceived({ ...order, items }, baseUrl(req), { pix: true });
     return;
   }
-  const pref = await mp.createPreference({ ...order, items }, baseUrl(req), { cardOnly: pix.enabled() });
+  if (method === "pix") {
+    const p = await pix.forOrder(order);
+    res.json({ order: order.public_id, total: order.total, pix: { ...p, auto: false } });
+    // Avisos por e-mail (loja: conferir o Pix; cliente: "recebemos seu pedido", sem o código). Nunca derrubam a resposta.
+    notify.orderReceived({ ...order, items }, baseUrl(req), { pix: true, manual: true });
+    return;
+  }
+  const pref = await mp.createPreference({ ...order, items }, baseUrl(req), { cardOnly: !!pixMode() });
   await run("UPDATE orders SET mp_preference = ? WHERE public_id = ?", pref.id, order.public_id);
   res.json({ url: pref.url, order: order.public_id, total: order.total });
   notify.orderReceived({ ...order, items }, baseUrl(req)); // "Recebemos seu pedido" (depois de responder)
@@ -211,18 +237,28 @@ app.get("/api/coupon", throttle(60, 60 * 60e3), wrap(async (req, res) => {
   res.set("Cache-Control", "no-store").json({ usable });
 }));
 
+// Pix automático esperando pagamento: enquanto a tela do cliente consulta o pedido, o site também confere
+// no Mercado Pago (no máximo a cada 15 s por pedido), para confirmar mesmo se o aviso automático atrasar.
+const lastPixCheck = new Map();
 app.get("/api/orders/:pid", wrap(async (req, res) => {
-  const o = await one("SELECT public_id, status, total, created_at, shipping_name, pay_method FROM orders WHERE public_id = ?", String(req.params.pid).toUpperCase().slice(0, 20));
+  const pid = String(req.params.pid).toUpperCase().slice(0, 20);
+  const q = () => one("SELECT public_id, status, total, created_at, shipping_name, pay_method FROM orders WHERE public_id = ?", pid);
+  let o = await q();
   if (!o) return res.status(404).json({ error: "Pedido não encontrado" });
-  res.json(o);
+  if (o.pay_method === "pix_mp" && o.status === "aguardando_pagamento" && mp.enabled() && Date.now() - (lastPixCheck.get(pid) || 0) > 15e3) {
+    lastPixCheck.set(pid, Date.now());
+    if (lastPixCheck.size > 5000) lastPixCheck.clear();
+    try { if (await syncOrder(pid)) o = await q(); } catch (e) { console.error("consulta do Pix", pid, e.message); }
+  }
+  res.set("Cache-Control", "no-store").json(o);
 }));
 
 // Pix de um pedido que ainda espera pagamento (para o cliente que fechou a tela poder pagar depois).
 app.get("/api/orders/:pid/pix", throttle(60, 60e3), wrap(async (req, res) => {
-  const o = await one("SELECT public_id, status, total, pay_method FROM orders WHERE public_id = ?", String(req.params.pid).toUpperCase().slice(0, 20));
-  if (!o || o.pay_method !== "pix") return res.status(404).json({ error: "Pedido não encontrado" });
+  const o = await one("SELECT public_id, status, total, pay_method, mp_payment_id FROM orders WHERE public_id = ?", String(req.params.pid).toUpperCase().slice(0, 20));
+  if (!o || !["pix", "pix_mp"].includes(o.pay_method)) return res.status(404).json({ error: "Pedido não encontrado" });
   if (o.status !== "aguardando_pagamento") return res.status(409).json({ error: "Este pedido não está aguardando pagamento" });
-  res.set("Cache-Control", "no-store").json(await pix.forOrder(o));
+  res.set("Cache-Control", "no-store").json(await pixOfOrder(o));
 }));
 
 // Mapeia o status do pagamento no Mercado Pago para o status do pedido.

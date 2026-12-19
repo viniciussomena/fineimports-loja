@@ -18,19 +18,23 @@ npm start               # http://localhost:3000  ·  painel: http://localhost:30
 npm test                # testes automáticos da API (usam um Postgres local: TEST_DATABASE_URL, padrão porta 5433)
 ```
 
-## Pix direto na conta da loja (ex.: Nubank PJ)
+## Pix na tela da loja
 
-O Pix pode cair direto na conta bancária da loja, sem passar pelo Mercado Pago e sem taxa:
+O cliente escolhe **Pix** e vê o **código copia e cola** e o **QR Code** na própria loja, com o valor exato do
+pedido (calculado no servidor). A tela fica em "Aguardando pagamento" e muda sozinha para
+**"Pagamento confirmado"** quando o pagamento é confirmado; aí o cliente recebe o e-mail de confirmação.
+O código Pix nunca vai por e-mail.
 
-1. No painel, em **Configurações → Pix direto na conta da loja**, preencha a **chave Pix** da conta
-   (CNPJ, CPF, e-mail, telefone com +55 ou chave aleatória), o nome do recebedor e a cidade. Salve.
-2. No site, o cliente escolhe **Pix** e recebe o **código copia e cola** e o **QR Code** com o valor exato
-   do pedido (calculado no servidor) e o número do pedido. O código também vai para o e-mail dele.
-3. O banco não avisa o site quando o Pix cai. Confira no app do banco e, no pedido, toque em
-   **Confirmar Pix recebido**: o pedido vira "Pago", o cupom conta como usado e o cliente recebe o e-mail.
+- **Com o Mercado Pago ligado (`MERCADO_PAGO_ACCESS_TOKEN`): Pix automático.** O Mercado Pago gera o Pix e
+  avisa o site (webhook) quando o cliente paga; enquanto a tela está aberta, o site também confere a cada 15 s.
+  Ninguém precisa confirmar nada. A conta Mercado Pago precisa ter uma **chave Pix cadastrada**.
+  O Pix vale 24 horas; se expirar sem pagamento, o pedido é cancelado.
+- **Sem o Mercado Pago: Pix na chave da loja (ex.: Nubank PJ), sem taxa.** Cadastre a chave em
+  **Configurações → Pix direto na conta da loja**. O banco não avisa o site: confira no app e toque em
+  **Confirmar Pix recebido** no pedido. Com o Mercado Pago ligado, essa chave não é usada.
 
-Com a chave preenchida, o Mercado Pago fica **só com cartão**. Apague a chave para voltar a receber
-Pix e boleto pelo Mercado Pago. O código segue o padrão BR Code do Banco Central (`src/pix.js`).
+Com Pix no site, a página do Mercado Pago fica **só com cartão**. O código manual segue o padrão BR Code do
+Banco Central (`src/pix.js`).
 
 ## Como o pagamento com cartão chega na sua conta bancária
 

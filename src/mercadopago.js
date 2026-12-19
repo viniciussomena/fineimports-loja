@@ -75,6 +75,30 @@ async function createPreference(order, baseUrl, { cardOnly = false } = {}) {
   return { id: pref.id, url };
 }
 
+/**
+ * Pix pelo Mercado Pago na própria tela da loja (sem sair do site): cria o pagamento e devolve
+ * o copia e cola. Quando o cliente paga, o Mercado Pago avisa o site (webhook) e o pedido vira "pago" sozinho.
+ */
+async function createPixPayment(order, baseUrl) {
+  const [first, ...rest] = String(order.customer_name || "").trim().split(/\s+/);
+  const pay = await mp("/v1/payments", {
+    method: "POST",
+    headers: { "X-Idempotency-Key": `pix-${order.public_id}` },
+    body: JSON.stringify({
+      transaction_amount: order.total,
+      description: `Pedido FINE ${order.public_id}`,
+      payment_method_id: "pix",
+      external_reference: order.public_id,
+      payer: { email: order.email, first_name: first || undefined, last_name: rest.join(" ") || undefined },
+      notification_url: baseUrl.startsWith("https://") ? `${baseUrl}/api/webhooks/mercadopago` : undefined,
+      date_of_expiration: new Date(Date.now() + 864e5).toISOString().replace("Z", "-00:00"),
+      statement_descriptor: "FINE IMPORTS",
+    }),
+  });
+  return { id: String(pay.id), status: pay.status, code: pixCodeOf(pay) };
+}
+const pixCodeOf = (pay) => pay?.point_of_interaction?.transaction_data?.qr_code || "";
+
 async function getPayment(id) {
   if (String(id).startsWith("sim-")) {
     const pay = simulated.get(String(id));
@@ -110,7 +134,7 @@ function validSignature(req, dataId) {
 }
 
 module.exports = {
-  createPreference, getPayment, searchPayments, validSignature, simulatePayment, simulation,
+  createPreference, createPixPayment, pixCodeOf, getPayment, searchPayments, validSignature, simulatePayment, simulation,
   enabled: () => !!token(),
   sandbox: () => token().startsWith("TEST-"),
   webhookSecured: () => !!process.env.MERCADO_PAGO_WEBHOOK_SECRET,

@@ -24,6 +24,7 @@ process.env.NOTIFY_EMAIL = "dono@loja.exemplo";
 const prefs = [];
 const emails = [];
 const payments = {};
+const pixCreated = [];
 const realFetch = global.fetch;
 global.fetch = async (url, init) => {
   const u = String(url);
@@ -32,6 +33,15 @@ global.fetch = async (url, init) => {
   if (u.endsWith("/checkout/preferences")) {
     prefs.push(JSON.parse(init.body));
     return Response.json({ id: "pref-" + prefs.length, init_point: "https://mp/real", sandbox_init_point: "https://mp/sandbox" });
+  }
+  // Pix pelo Mercado Pago: cria um pagamento pendente com o copia e cola.
+  if (u.endsWith("/v1/payments") && init?.method === "POST") {
+    const b = JSON.parse(init.body);
+    pixCreated.push({ body: b, headers: init.headers });
+    const id = String(900000 + pixCreated.length);
+    payments[id] = { id: Number(id), status: "pending", external_reference: b.external_reference, transaction_amount: b.transaction_amount, payment_method_id: "pix",
+      point_of_interaction: { transaction_data: { qr_code: "00020126580014br.gov.bcb.pix0136mp-" + b.external_reference + "5204000053039865802BR6304ABCD", qr_code_base64: "x" } } };
+    return Response.json(payments[id]);
   }
   const sm = /\/v1\/payments\/search\?external_reference=(\w+)/.exec(u);
   if (sm) return Response.json({ results: Object.values(payments).filter((p) => p.external_reference === sm[1]) });
@@ -590,8 +600,11 @@ test("páginas legais: termos, cookies e reembolso; fontes servidas pelo própri
   assert.match(await (await realFetch(base + "/sitemap.xml")).text(), /\/termos<\/loc>/);
 });
 
-test("Pix direto: copia e cola no valor exato, cartão só no Mercado Pago e confirmação manual no painel", async () => {
+test("Pix na chave da loja (sem Mercado Pago): copia e cola no valor exato e confirmação manual no painel", async () => {
   const cookie = await login();
+  const mpToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
+  delete process.env.MERCADO_PAGO_ACCESS_TOKEN; // sem Mercado Pago, o Pix usa a chave da loja
+  try {
   const put = (body) => realFetch(base + "/api/admin/settings", { method: "PUT", headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const { crc16 } = require("../src/pix");
   let n = 0;
@@ -607,7 +620,8 @@ test("Pix direto: copia e cola no valor exato, cartão só no Mercado Pago e con
   assert.equal(saved.pix_key, "12345678000199");
   const cat = (await (await realFetch(base + "/api/catalog")).json()).settings;
   assert.equal(cat.pay_pix, true);
-  assert.equal(cat.pay_card, true);
+  assert.equal(cat.pix_auto, false);
+  assert.equal(cat.pay_card, false, "sem Mercado Pago não há cartão");
   assert.ok(!("pix_key" in cat), "a chave não vai no catálogo público");
 
   // Pedido Pix: o valor vem do servidor (preço do navegador é ignorado) e o código traz chave, valor e pedido.
@@ -660,15 +674,72 @@ test("Pix direto: copia e cola no valor exato, cartão só no Mercado Pago e con
   assert.equal((await realFetch(base + `/api/admin/orders/${o.id}/confirm-pix`, { method: "POST", headers: { cookie } })).status, 400);
   assert.equal((await realFetch(base + `/api/orders/${body.order}/pix`)).status, 409);
 
-  // Com Pix direto ligado, o Mercado Pago fica só com cartão.
-  await post("/api/checkout", { ...customer, method: "card", items: [{ code: "M01", size: "15 ML", q: 1 }] }, ip());
-  assert.deepEqual(prefs.at(-1).payment_methods.excluded_payment_types.map((t) => t.id).sort(), ["bank_transfer", "ticket"]);
-
-  // Chave vazia desliga o Pix e o Mercado Pago volta a oferecer Pix e boleto.
+  // Chave vazia desliga o Pix.
   assert.equal((await (await put({ pix_key: "" })).json()).pix_key, "");
   assert.equal((await (await realFetch(base + "/api/catalog")).json()).settings.pay_pix, false);
-  await post("/api/checkout", { ...customer, items: [{ code: "M01", size: "15 ML", q: 1 }] }, ip());
-  assert.equal(prefs.at(-1).payment_methods, undefined);
+  } finally { process.env.MERCADO_PAGO_ACCESS_TOKEN = mpToken; }
+});
+
+test("Pix automático pelo Mercado Pago: código na tela, confirmação sozinha e e-mail de pagamento confirmado", async () => {
+  let n = 0;
+  const ip = () => ({ "X-Forwarded-For": "10.6.7." + ++n });
+  const cat = (await (await realFetch(base + "/api/catalog")).json()).settings;
+  assert.equal(cat.pay_pix, true);
+  assert.equal(cat.pix_auto, true);
+  assert.equal(cat.pay_card, true);
+
+  const mailsBefore = emails.length, prefsBefore = prefs.length;
+  const r = await post("/api/checkout", { ...customer, method: "pix", items: [{ code: "M51", size: "100 ML", q: 1, price: 1 }] }, ip());
+  const body = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(body));
+  assert.equal(prefs.length, prefsBefore, "Pix não usa a página do Mercado Pago");
+  const created = pixCreated.at(-1);
+  assert.equal(created.body.payment_method_id, "pix");
+  assert.equal(created.body.transaction_amount, body.total, "valor calculado no servidor");
+  assert.equal(created.body.external_reference, body.order);
+  assert.equal(created.body.notification_url, "https://loja.exemplo/api/webhooks/mercadopago");
+  assert.equal(created.headers["X-Idempotency-Key"], "pix-" + body.order);
+  assert.ok(body.pix.auto);
+  assert.match(body.pix.code, new RegExp("mp-" + body.order));
+  assert.match(body.pix.svg, /^<svg/);
+  await new Promise((res) => setTimeout(res, 50));
+  // Só o cliente recebe "Recebemos seu pedido" (sem código); a loja não precisa conferir nada.
+  const sent = emails.slice(mailsBefore);
+  assert.deepEqual(sent.map((e) => e.to[0]), ["maria@exemplo.com"]);
+  assert.ok(!sent[0].html.includes(body.pix.code));
+
+  // Tela aberta: continua "aguardando" enquanto o Pix não é pago, e o código pode ser recuperado.
+  let st = await (await realFetch(base + `/api/orders/${body.order}`)).json();
+  assert.equal(st.status, "aguardando_pagamento");
+  assert.equal(st.pay_method, "pix_mp");
+  assert.equal((await (await realFetch(base + `/api/orders/${body.order}/pix`)).json()).code, body.pix.code);
+
+  // O cliente paga: o Mercado Pago avisa (webhook) e o pedido vira "pago" sozinho, com e-mail.
+  const payId = String(900000 + pixCreated.length);
+  payments[payId].status = "approved";
+  const before = emails.length;
+  await post("/api/webhooks/mercadopago", { type: "payment", data: { id: payId } });
+  await new Promise((res) => setTimeout(res, 50));
+  st = await (await realFetch(base + `/api/orders/${body.order}`)).json();
+  assert.equal(st.status, "pago");
+  const paidMails = emails.slice(before);
+  assert.ok(paidMails.some((e) => e.to[0] === "maria@exemplo.com" && /Pagamento confirmado/.test(e.subject) && e.html.includes(body.order)));
+  assert.equal((await realFetch(base + `/api/orders/${body.order}/pix`)).status, 409);
+
+  // Sem o aviso: a própria consulta da tela confere no Mercado Pago e confirma.
+  const r2 = await (await post("/api/checkout", { ...customer, method: "pix", items: [{ code: "M01", size: "15 ML", q: 1 }] }, ip())).json();
+  payments[String(900000 + pixCreated.length)].status = "approved";
+  assert.equal((await (await realFetch(base + `/api/orders/${r2.order}`)).json()).status, "pago");
+
+  // Pix que expira sem pagamento cancela o pedido.
+  const r3 = await (await post("/api/checkout", { ...customer, method: "pix", items: [{ code: "M01", size: "15 ML", q: 1 }] }, ip())).json();
+  payments[String(900000 + pixCreated.length)].status = "cancelled";
+  await reconcilePending();
+  assert.equal((await (await realFetch(base + `/api/orders/${r3.order}`)).json()).status, "cancelado");
+
+  // Com Pix no site, a página do Mercado Pago fica só com cartão.
+  await post("/api/checkout", { ...customer, method: "card", items: [{ code: "M01", size: "15 ML", q: 1 }] }, ip());
+  assert.deepEqual(prefs.at(-1).payment_methods.excluded_payment_types.map((t) => t.id).sort(), ["bank_transfer", "ticket"]);
 });
 
 test("chave Pix: aceita os formatos do Banco Central e recusa o resto", () => {

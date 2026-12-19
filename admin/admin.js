@@ -59,8 +59,8 @@ async function renderOrders() {
   el.innerHTML = `
     ${sum.pix_waiting ? `<div class="alert"><b>${sum.pix_waiting} pedido(s) aguardando Pix.</b> Quando o dinheiro cair no app do banco, abra o pedido e toque em <b>Confirmar Pix recebido</b>. <a href="#" data-pixwait>Ver pedidos</a></div>` : ""}
     ${!sum.online_payment && !sum.pix_enabled ? '<div class="alert"><b>Pagamento pelo site desligado.</b> Cadastre a chave Pix da loja em <a href="#settings" data-go="settings">Configurações</a> e/ou configure MERCADO_PAGO_ACCESS_TOKEN no servidor (cartão). Até lá, os pedidos chegam pelo WhatsApp.</div>' : ""}
-    ${!sum.online_payment && sum.pix_enabled ? '<div class="alert">Cartão desligado: falta MERCADO_PAGO_ACCESS_TOKEN no servidor. Por enquanto o site recebe só Pix.</div>' : ""}
-    ${sum.online_payment && !sum.pix_enabled ? '<div class="alert">Pix direto desligado: cadastre a chave Pix da loja em <a href="#settings" data-go="settings">Configurações</a> para receber Pix sem taxa. Até lá, o Pix passa pelo Mercado Pago.</div>' : ""}
+    ${!sum.online_payment && sum.pix_enabled ? '<div class="alert">Mercado Pago desligado (falta MERCADO_PAGO_ACCESS_TOKEN no servidor): sem cartão, e o Pix usa a chave da loja, com confirmação manual no painel. Com o token, o Pix passa a confirmar sozinho.</div>' : ""}
+
     ${sum.legal_missing ? '<div class="alert"><b>Faltam os dados da loja</b> (nome, CPF/CNPJ, endereço e e-mail) exigidos por lei para venda online. Preencha em <a href="#settings" data-go="settings">Configurações</a>.</div>' : ""}
     ${sum.online_payment && !sum.webhook_secured ? '<div class="alert"><b>Webhook do Mercado Pago sem assinatura.</b> Defina MERCADO_PAGO_WEBHOOK_SECRET. Enquanto isso, os pagamentos são confirmados pela conciliação automática (a cada 10 minutos).</div>' : ""}
     ${!sum.email_notifications ? '<div class="alert">Aviso por e-mail de pedido pago desligado (defina RESEND_API_KEY, EMAIL_FROM e NOTIFY_EMAIL). Confira os pedidos aqui no painel.</div>' : ""}
@@ -92,7 +92,7 @@ function openOrder(o) {
   const phone = String(o.phone || "").replace(/\D/g, "");
   const waNum = phone.length >= 12 ? phone : phone ? "55" + phone : "";
   openDrawer(`Pedido ${esc(o.public_id)}`, `
-    <p>${badge(o.status)} <span class="muted small">· ${o.channel === "online" ? (o.pay_method === "pix" ? "Pix direto pelo site" : "cartão pelo site (Mercado Pago)") : o.channel === "teste" ? "TESTE (pagamento simulado, não é venda)" : "enviado pelo WhatsApp"} · ${when(o.created_at)}</span></p>
+    <p>${badge(o.status)} <span class="muted small">· ${o.channel === "online" ? (o.pay_method === "pix" ? "Pix direto pelo site (confirmação manual)" : o.pay_method === "pix_mp" ? "Pix pelo site (Mercado Pago, automático)" : "cartão pelo site (Mercado Pago)") : o.channel === "teste" ? "TESTE (pagamento simulado, não é venda)" : "enviado pelo WhatsApp"} · ${when(o.created_at)}</span></p>
     ${o.pay_method === "pix" && o.status === "aguardando_pagamento" ? `<div class="alert"><b>Aguardando Pix de ${brl(o.total)}.</b> Confira no app do banco se caiu um Pix com <b>exatamente esse valor</b> (a identificação ${esc(o.public_id)} costuma aparecer no extrato). Depois toque em Confirmar Pix recebido.</div>` : ""}
     <h3>Itens</h3>
     ${o.items.map((i) => `<div class="line"><span>${i.q}× ${esc(i.name)} <span class="muted">(${esc(i.size)})</span></span><span>${brl(i.line)}</span></div>`).join("")}
@@ -103,7 +103,7 @@ function openOrder(o) {
     ${o.channel !== "whatsapp" ? `<h3 style="margin-top:20px">Cliente</h3><dl class="kv">
       <dt>Nome</dt><dd>${esc(o.customer_name)}</dd><dt>E-mail</dt><dd>${esc(o.email)}</dd><dt>Telefone</dt><dd>${esc(o.phone)}</dd>
       ${a ? `<dt>Endereço</dt><dd>${esc(a.street)}, ${esc(a.number)}${a.complement ? " – " + esc(a.complement) : ""}<br>${esc(a.district)} · ${esc(a.city)}/${esc(a.uf)} · CEP ${esc(o.cep)}</dd>` : ""}
-      ${o.pay_method === "pix" ? `<dt>Pagamento</dt><dd>Pix direto na conta da loja${o.mp_status === "pix_confirmado" ? " · confirmado no painel" : ""}</dd>` : `<dt>Mercado Pago</dt><dd>${esc(o.mp_status || "sem pagamento ainda")}${o.mp_payment_id ? ` · nº ${esc(o.mp_payment_id)}` : ""}</dd>`}</dl>`
+      ${o.pay_method === "pix" ? `<dt>Pagamento</dt><dd>Pix direto na conta da loja${o.mp_status === "pix_confirmado" ? " · confirmado no painel" : ""}</dd>` : `<dt>Mercado Pago${o.pay_method === "pix_mp" ? " (Pix)" : ""}</dt><dd>${esc(o.mp_status || "sem pagamento ainda")}${o.mp_payment_id ? ` · nº ${esc(o.mp_payment_id)}` : ""}</dd>`}</dl>`
     : '<p class="muted small">Pedido montado no site e enviado pelo WhatsApp. Confira a conversa para confirmar pagamento e entrega.</p>'}
     <label class="f" for="oStatus">Status</label>
     <select id="oStatus">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${o.status === k ? " selected" : ""}>${v}</option>`).join("")}</select>
@@ -347,8 +347,10 @@ async function renderSettings() {
   api("/payments").then((p) => {
     const mode = { teste: "<b>Modo teste</b> — o Mercado Pago ainda não está ligado. Os clientes finalizam pelo WhatsApp. Você (logado aqui) pode testar a compra pelo site: abra a loja neste mesmo navegador.",
       sandbox: "<b>Mercado Pago de teste (sandbox)</b> — use cartões de teste do Mercado Pago. Nada é cobrado de verdade.",
-      producao: p.pix ? "<b>Mercado Pago ligado</b> — os clientes pagam com cartão pelo site." : "<b>Mercado Pago ligado</b> — os clientes já pagam pelo site (Pix, cartão e boleto)." }[p.mode];
-    $("payInfo").innerHTML = `<p>${p.pix ? `<b>Pix direto ligado</b> — chave <code>${esc(p.pix.key)}</code>, recebedor ${esc(p.pix.name)} (${esc(p.pix.city)}).` : "Pix direto desligado (cadastre a chave Pix acima)."}</p><p>${mode}</p>`
+      producao: "<b>Mercado Pago ligado</b> — Pix automático na tela da loja (confirma sozinho) e cartão pela página do Mercado Pago." }[p.mode];
+    const pixLine = p.mode !== "teste" ? (p.pix ? "A chave Pix acima fica guardada, mas não é usada enquanto o Mercado Pago estiver ligado (o Pix automático tem prioridade)." : "")
+      : p.pix ? `<b>Pix direto ligado</b> — chave <code>${esc(p.pix.key)}</code>, recebedor ${esc(p.pix.name)} (${esc(p.pix.city)}). Confirmação manual no painel, até o Mercado Pago ser ligado.` : "Pix desligado: ligue o Mercado Pago (Pix automático) ou cadastre a chave Pix acima (confirmação manual).";
+    $("payInfo").innerHTML = `<p>${mode}</p>${pixLine ? `<p>${pixLine}</p>` : ""}`
       + (p.mode !== "teste" ? `<p>Aviso automático de pagamento (webhook): ${p.webhook_secured ? "✅ protegido" : "⚠️ falta MERCADO_PAGO_WEBHOOK_SECRET (os pagamentos ainda são confirmados a cada 10 minutos)"}</p><p>Endereço do aviso no Mercado Pago: <code>${esc(p.public_url)}/api/webhooks/mercadopago</code></p>` : "")
       + `<p>Pedidos de teste guardados: <b>${p.test_orders}</b> ${p.test_orders ? '<button class="btn" id="delTests">Apagar pedidos de teste</button>' : ""}</p>`;
     const d = $("delTests");

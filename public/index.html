@@ -263,6 +263,10 @@ footer .legal{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap}footer .legal
 .pix textarea{width:100%;min-height:92px;font:500 12px/1.45 ui-monospace,Menlo,monospace;padding:10px;border:1px solid var(--line);background:var(--tile);resize:none;word-break:break-all;text-transform:none;letter-spacing:0}
 .pix ol{text-align:left;padding-left:20px;margin:14px 0;font-size:14px}
 .pix .obs{text-align:left}
+.pixst{font:600 11px/1 inherit;letter-spacing:.18em;color:var(--gold);margin:18px 0 6px;display:flex;align-items:center;justify-content:center;gap:10px}
+.pixst .dot{width:9px;height:9px;border-radius:50%;background:var(--gold);animation:pixpulse 1.4s ease-in-out infinite}
+@keyframes pixpulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.pixst .dot{animation:none}}
 
 /* ===== Microanimações (public/motion.js) ===== */
 .tabs{position:relative}
@@ -723,9 +727,10 @@ function pixBox(id,p){
   +'<div class="qr" role="img" aria-label="QR Code do Pix">'+p.svg+'</div>'
   +'<label class="fl" for="pixCode" style="text-align:left">Pix copia e cola</label><textarea id="pixCode" readonly>'+esc(p.code)+'</textarea>'
   +'<button class="btn2 g" type="button" id="pixCopy">COPIAR CÓDIGO PIX</button>'
-  +'<ol><li>Abra o app do seu banco e escolha <b>Pix copia e cola</b> (ou leia o QR Code).</li><li>Cole o código: o valor de <b>'+brl(p.amount)+'</b> já vem preenchido.</li><li>Confirme o pagamento. Assim que o Pix cair, confirmamos o pedido e avisamos você.</li></ol>'
-  +'<p class="pixwait obs" role="status" aria-live="polite">Depois de pagar, deixe esta tela aberta: ela mostra <b>Pagamento confirmado</b> assim que conferirmos o seu Pix, e você recebe a confirmação por e-mail.</p>'
-  +'<a class="btn2" target="_blank" rel="noopener" href="'+wa("Oii! Paguei por Pix o pedido "+id+" no site da FINE Imports. Segue o comprovante.")+'">ENVIAR COMPROVANTE NO WHATSAPP</a></div>';
+  +'<ol><li>Abra o app do seu banco e escolha <b>Pix copia e cola</b> (ou leia o QR Code).</li><li>Cole o código: o valor de <b>'+brl(p.amount)+'</b> já vem preenchido.</li><li>Confirme o pagamento no app do banco.</li></ol>'
+  +'<p class="pixst" role="status" aria-live="polite"><span class="dot"></span> AGUARDANDO PAGAMENTO</p>'
+  +'<p class="obs">'+(p.auto?'Deixe esta tela aberta: assim que o banco confirmar o Pix, ela mostra <b>Pagamento confirmado</b> sozinha, e você recebe a confirmação por e-mail.':'Deixe esta tela aberta: assim que o Pix for confirmado, ela mostra <b>Pagamento confirmado</b>, e você recebe a confirmação por e-mail.')+'</p>'
+  +(p.auto?'':'<a class="btn2" target="_blank" rel="noopener" href="'+wa("Oii! Paguei por Pix o pedido "+id+" no site da FINE Imports. Segue o comprovante.")+'">ENVIAR COMPROVANTE NO WHATSAPP</a>')+'</div>';
 }
 // Enquanto a tela do Pix está aberta, consulta o pedido; quando a loja confirma, troca pela confirmação.
 var PIXPOLL=0;
@@ -733,6 +738,7 @@ function watchPix(root,id){clearTimeout(PIXPOLL);var n=0;
  (function tick(){if(!document.body.contains(root.querySelector(".pix")))return;
   fetch("/api/orders/"+encodeURIComponent(id),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(o){
    if(o&&["pago","enviado","entregue","verificar_valor"].indexOf(o.status)>=0){var box=root.querySelector(".pix");if(root.id==="stb")root.innerHTML=pixPaid(o);else if(box)box.outerHTML=pixPaid(o);return}
+   if(o&&o.status==="cancelado"){var bx=root.querySelector(".pix"),msg='<div class="pix stbox"><div class="big">Pix expirado</div><p>O prazo para pagar este Pix terminou e o pedido '+esc(o.public_id)+' foi cancelado. Se ainda quiser os produtos, faça o pedido de novo ou fale com a gente pelo WhatsApp.</p></div>';if(root.id==="stb")root.innerHTML=msg;else if(bx)bx.outerHTML=msg;return}
    PIXPOLL=setTimeout(tick,++n<60?5000:15000)}).catch(function(){PIXPOLL=setTimeout(tick,15000)})})();
 }
 function pixPaid(o){var t=o.status==="verificar_valor"?ST_TXT.verificar_valor:ST_TXT.pago;
@@ -844,7 +850,7 @@ var ST_TXT={
 function showStatus(id,tries){
  fetch("/api/orders/"+encodeURIComponent(id)).then(function(r){return r.json()}).then(function(o){
   if(!o.status){$("stb").innerHTML='<p>Pedido não encontrado.</p>';return}
-  var pixWait=o.status==="aguardando_pagamento"&&o.pay_method==="pix";
+  var pixWait=o.status==="aguardando_pagamento"&&/^pix/.test(o.pay_method||"");
   var t=ST_TXT[pixWait?"aguardando_pix":o.status]||[o.status,""];
   if(o.status==="pago"||(o.status==="aguardando_pagamento"&&/pending|in_process/.test(location.search)))clearBag();
   $("stb").innerHTML='<div class="big">'+t[0]+'</div><p>'+t[1]+'</p><p>Número do pedido:<br><span class="code">'+esc(o.public_id)+'</span></p><p>Total: <b>'+brl(o.total)+'</b></p><a class="btn2 g" target="_blank" rel="noopener" href="'+wa("Oii! Fiz o pedido "+o.public_id+" no site da FINE Imports.")+'">FALAR NO WHATSAPP SOBRE O PEDIDO</a>';

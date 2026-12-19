@@ -138,13 +138,13 @@ async function orderWhatsApp(order, buyer, baseUrl) {
 
 /**
  * Pedido feito no site: o cliente recebe "Recebemos seu pedido" (sem código de pagamento: o Pix fica só na tela do site).
- * No Pix, a loja também é avisada para conferir o pagamento no app do banco. Nunca lança erro.
+ * No Pix com a chave da loja (manual), a loja também é avisada para conferir no app do banco. Nunca lança erro.
  */
-async function orderReceived(order, baseUrl, { pix = false } = {}) {
+async function orderReceived(order, baseUrl, { pix = false, manual = false } = {}) {
   try {
     const o = parse(order);
     if (o.channel === "teste") return; // modo teste: sem e-mail para o "cliente"
-    if (pix) {
+    if (manual) { // Pix na chave da loja: a loja precisa conferir no banco e confirmar no painel
       await sendEmail({
         to: process.env.NOTIFY_EMAIL,
         subject: `Pedido ${o.public_id} aguardando Pix – ${money(o.total)}`,
