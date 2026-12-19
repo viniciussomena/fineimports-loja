@@ -60,6 +60,7 @@ function privacy(s) {
 <li><b>Ao comprar pelo site:</b> nome, e-mail, telefone, CEP e endereço de entrega, e os produtos do pedido.</li>
 <li><b>Ao pagar:</b> no cartão, o pagamento é feito no ambiente do Mercado Pago, e <b>não recebemos nem guardamos</b> números de cartão (só a confirmação e o número do pagamento). No Pix, você paga pelo app do seu banco direto para a conta da loja, e vemos apenas o que o Pix mostra a quem recebe (nome de quem pagou, valor e data).</li>
 <li><b>Ao pedir pelo WhatsApp:</b> registramos os produtos da sacola e a conversa fica no WhatsApp. Se você usar o seu código do Clube FINE, o pedido fica ligado ao seu cadastro.</li>
+<li><b>Ao criar sua conta:</b> nome, WhatsApp, e-mail e uma senha. A senha é guardada de forma embaralhada (hash), e nem a equipe da loja consegue vê-la. Guardamos também seus favoritos e a data do último acesso. Receber ofertas é opcional e separado do cadastro.</li>
 <li><b>Ao se cadastrar no Clube FINE:</b> nome, WhatsApp, e-mail e, se você quiser informar, preferência (feminino, masculino ou ambos), mês de aniversário e cidade. Guardamos também a data e a versão do aceite.</li>
 <li><b>No seu aparelho:</b> a sacola de compras e suas preferências ficam salvas no armazenamento local do navegador para você não perdê-las. Detalhes na <a href="/cookies">Política de cookies</a>.</li>
 </ul>
@@ -169,6 +170,8 @@ function cookies(s) {
 <li><b>Este aviso</b> (<code>fine_cookie_ok</code>): lembra que você já leu o aviso de cookies.</li>
 </ul>
 <p>Esses dados ficam só no seu aparelho. Como são necessários para o funcionamento do site, não pedimos consentimento para eles (LGPD, art. 7º, V e IX), mas você pode apagá-los quando quiser.</p>
+<h2>Cookie da sua conta</h2>
+<p>Quando você entra na sua conta, guardamos o cookie <code>fine_c</code> para você continuar conectado por até 60 dias. Ele não guarda sua senha e deixa de valer quando você clica em "Sair" ou troca a senha. Também guardamos <code>fine_acc_skip</code> (só durante a visita) para não repetir o convite de cadastro.</p>
 <h2>Cookie do painel da loja</h2>
 <p>O cookie <code>fine_admin</code> existe só para a equipe da loja entrar no painel administrativo. Clientes não recebem esse cookie.</p>
 <h2>Serviços de terceiros</h2>

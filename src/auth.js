@@ -52,4 +52,4 @@ function requireAdmin(req, res, next) {
   res.status(401).json({ error: "Faça login" });
 }
 
-module.exports = { login, logout, requireAdmin, isAdmin: readCookie };
+module.exports = { login, logout, requireAdmin, isAdmin: readCookie, sign, safeEq };

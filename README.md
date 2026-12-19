@@ -184,3 +184,11 @@ No plano grátis o servidor "dorme" após 15 minutos sem visitas, e a primeira v
 Banco de dados: o instalador pede o `DATABASE_URL` sem mostrar na tela. Pegue em Supabase > projeto **fineimports** > botão **Connect** > **Session pooler** e troque `[YOUR-PASSWORD]` pela senha do banco (Project Settings > Database > *Reset database password*, se você não tiver a senha). Para trocar depois: `sudo bash /opt/fineimports/scripts/oracle/segredo.sh DATABASE_URL`.
 
 Trocar de hospedagem depois: os dados já estão na Supabase. Leve só `/etc/fineimports.env` e a pasta `/var/lib/fineimports/uploads` (fotos enviadas) para o novo servidor.
+
+## Conta do cliente (cadastro com senha)
+
+- Ao entrar na loja, o visitante vê o convite para criar conta (nome, WhatsApp, e-mail, senha).
+- Com "Exigir cadastro para comprar" ligado (Configurações → Cadastro na loja), favoritar, pôr na sacola e finalizar só funcionam com a conta. O catálogo continua aberto para todos.
+- Receber ofertas é opcional e separado (LGPD). Só quem aceita ganha o voucher de boas-vindas.
+- A senha fica guardada como hash scrypt. O painel nunca mostra a senha.
+- Esqueceu a senha: o cliente chama no WhatsApp, e a loja abre Clientes → cliente → "Gerar senha provisória". O cliente troca depois em "Minha conta".

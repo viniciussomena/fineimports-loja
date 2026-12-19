@@ -61,6 +61,8 @@ test.before(async () => {
   await adminSql(`DROP DATABASE IF EXISTS ${TEST_DB}`);
   await adminSql(`CREATE DATABASE ${TEST_DB}`);
   await init();
+  // Os testes antigos compram sem conta; o teste "conta do cliente" liga a exigência de cadastro.
+  await require("../src/db").setSetting("require_account", false);
   await new Promise((r) => { server = app.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); }); });
 });
 test.after(async () => {
@@ -850,4 +852,109 @@ test("controle de vendas: vendas do site entram sozinhas, venda parcial mostra s
   assert.equal(up.data.received, 150);
   assert.equal((await call(`/sales/${lucas.data.id}`, { method: "DELETE" })).status, 200);
   assert.equal((await call(`/sales/${lucas.data.id}`, { method: "DELETE" })).status, 404);
+});
+
+test("conta do cliente: cadastro com senha, login, favoritos e compra só com conta", async () => {
+  const { setSetting } = require("../src/db");
+  await setSetting("require_account", true);
+  try {
+    const jar = {};
+    const req = async (p, { method = "GET", json, ip = "10.7.7.1", cookie = jar.c } = {}) => {
+      const r = await realFetch(base + p, { method, headers: { "Content-Type": "application/json", "X-Forwarded-For": ip, ...(cookie ? { cookie } : {}) }, body: json ? JSON.stringify(json) : undefined });
+      const sc = r.headers.get("set-cookie");
+      if (sc && /fine_c=/.test(sc)) jar.c = /fine_c=([^;]*)/.exec(sc)[1] ? "fine_c=" + /fine_c=([^;]*)/.exec(sc)[1] : undefined;
+      return { status: r.status, data: await r.json().catch(() => ({})), setCookie: sc };
+    };
+    const cat = (await req("/api/catalog")).data;
+    assert.equal(cat.settings.require_account, true);
+
+    // Sem conta: não finaliza (site nem WhatsApp).
+    const items = [{ code: "F44", size: "50 ML", q: 1 }];
+    const noAcc = await req("/api/checkout", { method: "POST", json: { ...customer, items, method: "card" }, cookie: null });
+    assert.equal(noAcc.status, 401);
+    assert.equal(noAcc.data.account, true);
+    assert.equal((await req("/api/orders/whatsapp", { method: "POST", json: { items }, cookie: null })).status, 401);
+    assert.deepEqual((await req("/api/account", { cookie: null })).data, { customer: null });
+
+    // Cadastro: senha curta, sem aceite dos termos e robô são recusados.
+    const base1 = { name: "Ana Conta", phone: "(82) 98888-1111", email: "Ana@Exemplo.com", password: "segredo123", terms: true, favorites: ["f44", "x y"] };
+    assert.equal((await req("/api/account/signup", { method: "POST", json: { ...base1, password: "123" }, cookie: null })).status, 400);
+    assert.equal((await req("/api/account/signup", { method: "POST", json: { ...base1, terms: false }, cookie: null })).status, 400);
+    const ok = await req("/api/account/signup", { method: "POST", json: base1, cookie: null });
+    assert.equal(ok.status, 200, JSON.stringify(ok.data));
+    assert.match(ok.setCookie, /HttpOnly/);
+    assert.equal(ok.data.customer.email, "ana@exemplo.com");
+    assert.equal(ok.data.customer.offers, false);
+    assert.deepEqual(ok.data.customer.favorites, ["F44"]);
+    assert.equal(ok.data.coupon, undefined, "sem aceite de ofertas, sem voucher");
+    assert.equal(JSON.stringify(ok.data).includes("scrypt"), false, "nunca devolve a senha");
+    const { rows: [row] } = await pool.query("SELECT password_hash, consent FROM customers WHERE email = 'ana@exemplo.com'");
+    assert.match(row.password_hash, /^scrypt\$/);
+    assert.equal(row.consent, 0);
+    // Mesmo WhatsApp ou e-mail de novo: tem que entrar, não criar outra conta.
+    assert.equal((await req("/api/account/signup", { method: "POST", json: { ...base1, email: "outra@exemplo.com" }, cookie: null })).status, 409);
+    assert.equal((await req("/api/account")).data.customer.name, "Ana Conta");
+
+    // Favoritos ficam na conta.
+    assert.deepEqual((await req("/api/account/favorites", { method: "PUT", json: { favorites: ["M58", "F44", "M58"] } })).data, { favorites: ["M58", "F44"] });
+    assert.equal((await req("/api/account/favorites", { method: "PUT", json: { favorites: [] }, cookie: null })).status, 401);
+
+    // Logado: compra fica ligada à conta.
+    const co = await req("/api/checkout", { method: "POST", json: { ...customer, name: "Ana Conta", items, method: "card" } });
+    assert.equal(co.status, 200, JSON.stringify(co.data));
+    const { rows: [ord] } = await pool.query("SELECT customer_id FROM orders WHERE public_id = $1", [co.data.order]);
+    const { rows: [ana] } = await pool.query("SELECT id FROM customers WHERE email = 'ana@exemplo.com'");
+    assert.equal(ord.customer_id, ana.id);
+    const w = await req("/api/orders/whatsapp", { method: "POST", json: { items } });
+    assert.equal(w.status, 200);
+    const { rows: [wo] } = await pool.query("SELECT customer_id, customer_name FROM orders WHERE public_id = $1", [w.data.order]);
+    assert.deepEqual([wo.customer_id, wo.customer_name], [ana.id, "Ana Conta"]);
+
+    // Ofertas depois do cadastro liberam o voucher.
+    const of = await req("/api/account/offers", { method: "POST", json: {} });
+    assert.equal(of.status, 200);
+    assert.match(of.data.coupon, /^FINE-/);
+    assert.equal((await req("/api/account")).data.customer.offers, true);
+
+    // Login: senha errada recusada (mensagem genérica); certo, por e-mail ou WhatsApp, junta favoritos do aparelho.
+    const saved = jar.c;
+    jar.c = undefined;
+    const bad = await req("/api/account/login", { method: "POST", json: { login: "ana@exemplo.com", password: "errada123" }, ip: "10.7.7.2" });
+    assert.equal(bad.status, 401);
+    assert.equal((await req("/api/account/login", { method: "POST", json: { login: "naoexiste@exemplo.com", password: "x" }, ip: "10.7.7.2" })).data.error, bad.data.error);
+    const lg = await req("/api/account/login", { method: "POST", json: { login: "82 98888-1111", password: "segredo123", favorites: ["F72"] }, ip: "10.7.7.2" });
+    assert.equal(lg.status, 200);
+    assert.deepEqual(lg.data.customer.favorites, ["M58", "F44", "F72"]);
+
+    // Troca de senha: derruba os logins antigos.
+    assert.equal((await req("/api/account/password", { method: "POST", json: { current: "errada", password: "novasenha1" } })).status, 401);
+    assert.equal((await req("/api/account/password", { method: "POST", json: { current: "segredo123", password: "novasenha1" } })).status, 200);
+    assert.equal((await req("/api/account", { cookie: saved })).data.customer, null, "cookie antigo não vale mais");
+    assert.equal((await req("/api/account")).data.customer.first_name, "Ana");
+
+    // Painel: vê que tem conta (sem a senha) e gera senha provisória.
+    const admin = await login();
+    const card = await (await realFetch(`${base}/api/admin/customers/${ana.id}`, { headers: { cookie: admin } })).json();
+    assert.equal(card.has_account, true);
+    assert.equal("password_hash" in card, false);
+    const listJson = await (await realFetch(`${base}/api/admin/customers?filter=todos`, { headers: { cookie: admin } })).text();
+    assert.equal(listJson.includes("scrypt"), false);
+    const reset = await (await realFetch(`${base}/api/admin/customers/${ana.id}/password`, { method: "POST", headers: { cookie: admin } })).json();
+    assert.match(reset.password, /^[a-z2-9]{10}$/);
+    assert.equal((await req("/api/account")).data.customer, null, "senha nova derruba a sessão");
+    assert.equal((await req("/api/account/login", { method: "POST", json: { login: "ana@exemplo.com", password: reset.password }, ip: "10.7.7.3" })).status, 200);
+
+    // Quem já estava no Clube FINE (sem senha) cria a senha com o mesmo WhatsApp.
+    await post("/api/leads", { name: "Bia Clube", phone: "82 97777-2222", consent: true }, { "X-Forwarded-For": "10.7.7.4" });
+    const claim = await req("/api/account/signup", { method: "POST", json: { name: "Bia Clube", phone: "82 97777-2222", email: "bia@exemplo.com", password: "senhadabia", terms: true }, cookie: null, ip: "10.7.7.5" });
+    assert.equal(claim.status, 200, JSON.stringify(claim.data));
+    assert.equal(claim.data.customer.offers, true, "mantém o aceite que já tinha");
+    const { rows: bias } = await pool.query("SELECT id FROM customers WHERE phone = '5582977772222'");
+    assert.equal(bias.length, 1);
+
+    // Desligando a exigência no painel, volta a comprar sem conta.
+    await realFetch(`${base}/api/admin/settings`, { method: "PUT", headers: { cookie: admin, "Content-Type": "application/json" }, body: JSON.stringify({ require_account: false }) });
+    assert.equal((await req("/api/catalog")).data.settings.require_account, false);
+    assert.equal((await req("/api/orders/whatsapp", { method: "POST", json: { items }, cookie: null, ip: "10.7.7.6" })).status, 200);
+  } finally { await setSetting("require_account", false); }
 });

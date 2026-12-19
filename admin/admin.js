@@ -177,7 +177,7 @@ function openCustomer(c) {
   const v = (k) => esc(c?.[k] ?? "");
   const phone = c?.phone ? fmtWa(c.phone) : "";
   openDrawer(c ? esc(c.name) : "Novo cadastro", `
-    ${c ? `<p class="muted small">Cadastro em ${when(c.created_at)} · origem: ${esc(SOURCE[c.source] || c.source)}${c.consent ? ` · aceite em ${esc(c.consent_at)} (versão ${esc(c.consent_version)})` : c.unsubscribed_at ? ` · cancelou em ${esc(c.unsubscribed_at)}` : " · sem aceite para ofertas"}${c.orders ? ` · ${c.orders} pedido(s), último em ${esc(c.last_order_at)}` : ""}</p>` : ""}
+    ${c ? `<p class="muted small">Cadastro em ${when(c.created_at)} · origem: ${esc(SOURCE[c.source] || c.source)} · ${c.has_account ? "<b>tem conta no site</b>" : "sem conta no site"}${c.consent ? ` · aceite em ${esc(c.consent_at)} (versão ${esc(c.consent_version)})` : c.unsubscribed_at ? ` · cancelou em ${esc(c.unsubscribed_at)}` : " · sem aceite para ofertas"}${c.orders ? ` · ${c.orders} pedido(s), último em ${esc(c.last_order_at)}` : ""}</p>` : ""}
     ${c ? `<div class="cards" style="margin:4px 0 14px">
       <div class="card"><span class="muted">Compras pagas</span><b>${c.paid_orders}</b><span class="muted small">${c.last_paid_at ? "última em " + when(c.last_paid_at) : "nenhuma ainda"}</span></div>
       <div class="card"><span class="muted">Total gasto</span><b>${brl(c.spent)}</b><span class="muted small">${c.paid_orders ? "média " + brl(c.spent / c.paid_orders) : "&nbsp;"}</span></div>
@@ -198,12 +198,23 @@ function openCustomer(c) {
       <button class="btn primary" id="kSave">Salvar</button>
       ${c?.phone ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(c.phone)}">WhatsApp ↗</a>` : ""}
       ${c?.consent ? '<button class="btn" id="kOut">Cancelar ofertas</button>' : ""}
+      ${c?.has_account ? '<button class="btn" id="kPw" type="button">Gerar senha provisória</button>' : ""}
       ${c ? '<button class="btn danger hold" id="kDel" type="button">Segure para apagar o cadastro</button>' : ""}
     </div>`);
   $("kSave").onclick = async () => {
     try {
       await api("/customers", { method: "POST", body: { name: $("kN").value, phone: $("kP").value, email: $("kE").value, interest: $("kI").value, birth_month: $("kM").value, city: $("kC").value, consent: $("kOk").checked && !$("kOk").disabled } });
       toast("Cadastro salvo"); $("drawer").close(); renderCustomers();
+    } catch (e) { $("kErr").textContent = e.message; }
+  };
+  const pw = $("kPw");
+  if (pw) pw.onclick = async () => {
+    if (!confirm(`Gerar uma senha provisória para ${c.name}? A senha atual deixa de valer.`)) return;
+    try {
+      const r = await api(`/customers/${c.id}/password`, { method: "POST" });
+      const msg = `Oi, ${c.name.split(" ")[0]}! Sua senha provisória no site da FINE Imports é: ${r.password}\nEntre em fineimports.onrender.com e, se quiser, troque em Minha conta > Trocar senha.`;
+      pw.insertAdjacentHTML("afterend", `<div class="alert" style="width:100%">Senha provisória: <b style="font-size:18px;letter-spacing:.06em">${esc(r.password)}</b><br>Ela aparece só agora. Mande para o cliente pelo WhatsApp.${c.phone ? ` <a target="_blank" rel="noopener" href="https://wa.me/${esc(c.phone)}?text=${encodeURIComponent(msg)}">Enviar pelo WhatsApp ↗</a>` : ""}</div>`);
+      pw.remove();
     } catch (e) { $("kErr").textContent = e.message; }
   };
   const out = $("kOut");
@@ -315,6 +326,8 @@ async function renderSettings() {
     <div class="panel"><h3>Preços dos perfumes</h3><p class="muted small">Valem para todos os perfumes da loja.</p>${priceRow("pp", s.perfume_prices)}</div>
     <div class="panel"><h3>Preços dos kits (perfume + hidratante 250 g)</h3>${priceRow("kp", s.kit_prices)}</div>
     <div class="panel"><h3>Brinde</h3><label class="f" for="gift">Compras a partir de (R$) ganham 1 perfume de 15 ml</label><input id="gift" class="w" type="number" step="0.01" min="0" value="${s.gift_threshold}"></div>
+    <div class="panel"><h3>Cadastro na loja</h3><p class="muted small">Ligado: o cliente precisa criar uma conta (com senha) para favoritar, pôr na sacola e finalizar a compra. O catálogo continua aberto para todos. Se as vendas caírem, dá para desligar aqui.</p>
+      <label class="check"><input type="checkbox" id="reqAcc"${s.require_account !== false ? " checked" : ""}> Exigir cadastro para comprar</label></div>
     <div class="panel"><h3>Voucher de boas-vindas</h3><p class="muted small">Desconto que o cliente ganha ao se cadastrar (pop-up da loja). Um código por cliente, válido para 1 compra. Use 0 para desligar.</p><label class="f" for="vPct">Desconto (%)</label><input id="vPct" class="w" type="number" step="1" min="0" max="50" value="${s.welcome_coupon_percent ?? 10}"></div>
     <div class="panel"><h3>Atendimento e entrega</h3>
       <label class="f" for="wa">WhatsApp da loja (com 55 e DDD)</label><input id="wa" class="w" value="${esc(s.whatsapp)}">
@@ -368,7 +381,7 @@ async function renderSettings() {
     document.querySelectorAll("[data-prof]").forEach((i) => profiles[i.dataset.prof] = i.value.split(/[\s,;]+/).filter(Boolean));
     try {
       await api("/settings", { method: "PUT", body: { perfume_prices: table("pp"), kit_prices: table("kp"), gift_threshold: $("gift").value, welcome_coupon_percent: $("vPct").value, whatsapp: $("wa").value, origin_cep: $("cep").value, pickup_enabled: $("pick").checked, pickup_text: $("pickT").value, profiles,
-        local_delivery_enabled: $("locOn").checked, local_delivery_price: $("locP").value, local_delivery_text: $("locT").value,
+        require_account: $("reqAcc").checked, local_delivery_enabled: $("locOn").checked, local_delivery_price: $("locP").value, local_delivery_text: $("locT").value,
         legal_name: $("lName").value, legal_doc: $("lDoc").value, legal_address: $("lAddr").value, contact_email: $("lMail").value,
         pix_key: $("pixK").value, pix_name: $("pixN").value, pix_city: $("pixC").value } });
       toast("Configurações salvas"); $("sErr").textContent = "";

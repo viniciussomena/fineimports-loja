@@ -71,6 +71,14 @@ input::placeholder{color:var(--mute)}
 #vch .msg{min-height:18px;margin:8px 0 0;font-size:13.5px;color:#F3C4C4}
 #vch .code{margin:18px 0 8px;border:1px dashed var(--gold);padding:16px;text-align:center;font:600 clamp(22px,7vw,28px) Inter,sans-serif;letter-spacing:.12em;color:var(--gold);user-select:all}
 #vch .vb p{color:rgba(255,255,255,.8);font-size:14px;margin:8px 0 0}
+#vch h2.ah{font:400 clamp(28px,8vw,34px)/1.15 "Bodoni Moda",Didot,Georgia,serif;margin:14px 0 8px}
+#vch .atabs{display:flex;margin:6px 0 4px;border-bottom:1px solid rgba(255,255,255,.2)}
+#vch .atabs button{flex:1;min-height:46px;color:rgba(255,255,255,.6);font:500 12px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+#vch .atabs button[aria-pressed="true"]{color:#fff;box-shadow:inset 0 -2px 0 var(--gold)}
+#vch .pw{position:relative}#vch .pw button{position:absolute;right:4px;top:4px;min-height:38px;padding:0 10px;color:rgba(255,255,255,.7);font-size:12px;text-decoration:underline}
+#vch .ok a,#vch .vb a{color:var(--gold)}
+#vch .acc dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:6px 0 4px;font-size:14px}#vch .acc dt{color:rgba(255,255,255,.6)}#vch .acc dd{margin:0;word-break:break-word}
+#ab{position:relative}#ab.on::after{content:"";position:absolute;right:6px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--gold)}
 #vtab{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:4;background:var(--gold);color:#0B1A33;font:600 11px Inter,sans-serif;letter-spacing:.14em;padding:12px 16px;min-height:44px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .pr.off span:last-child{color:#2E7D4F}
 .vlink{display:block;width:100%;text-align:left;margin:10px 0 0;padding:12px;border:1px dashed var(--gold);font:500 12px Inter,sans-serif;letter-spacing:.06em;text-transform:none;color:var(--ink);min-height:44px}
@@ -339,7 +347,8 @@ footer .legal{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap}footer .legal
  <button id="mb" aria-label="Menu"><svg width="30" height="12" viewBox="0 0 30 12"><path d="M0 1h30M0 11h30" stroke="currentColor" stroke-width="1.4"/></svg></button>
  <div class="r">
   <button id="sb" aria-label="Buscar perfume"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="9.5" cy="9.5" r="7"/><path d="M15 15l6 6"/></svg></button>
-  <button id="bg" aria-label="Sacola" data-bag style="position:relative"><svg width="22" height="24" viewBox="0 0 22 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 7h16l1 15H2zM7 7a4 4 0 0 1 8 0"/></svg><span class="bn bc">0</span></button>
+  <button id="ab" type="button" aria-label="Minha conta" data-acc><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="11" cy="7" r="4.2"/><path d="M2.5 21c.8-4.6 4.2-7 8.5-7s7.7 2.4 8.5 7"/></svg></button>
+ <button id="bg" aria-label="Sacola" data-bag style="position:relative"><svg width="22" height="24" viewBox="0 0 22 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 7h16l1 15H2zM7 7a4 4 0 0 1 8 0"/></svg><span class="bn bc">0</span></button>
   <a id="wa1" href="#" target="_blank" rel="noopener" aria-label="WhatsApp"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 21l1.6-4.6A9 9 0 1 1 8 19.6z"/></svg></a>
  </div>
 </header>
@@ -481,7 +490,7 @@ function openL(c){
  $("det").className="det gl";if(!$("det").open)$("det").showModal();$("det").scrollTop=0;upd();
 }
 document.addEventListener("click",function(e){var a;
- if(a=e.target.closest("[data-addl]")){var i=lipOf(a.dataset.addl);addX({c:i[0],n:i[2]+" "+i[1],s:i[3].replace(/\s*G$/," g"),p:i[4],api:{code:i[0]}});var sp=a.querySelector("small"),o=sp.textContent;sp.textContent="ADICIONADO ✓";setTimeout(function(){sp.textContent=o},1500)}
+ if(a=e.target.closest("[data-addl]")){var i=lipOf(a.dataset.addl);if(addX({c:i[0],n:i[2]+" "+i[1],s:i[3].replace(/\s*G$/," g"),p:i[4],api:{code:i[0]}})===false)return;var sp=a.querySelector("small"),o=sp.textContent;sp.textContent="ADICIONADO ✓";setTimeout(function(){sp.textContent=o},1500)}
 });
 var HSEL={gold:"F44",black:"M19"};
 function perf(code){return M.concat(F).filter(function(x){return x[0]===code})[0]}
@@ -490,7 +499,7 @@ function hidOf(id){return HID.filter(function(x){return x[0]===id})[0]}
 function brl2(v){return ShopRules.money(v)}
 function salePrice(base,kit){return '<span class="sale-price">'+brl2(ShopRules.price(base,kit))+'</span>'}
 function recBlock(code){var k=kitOf(code);if(!k)return"";return '<div class="rec"><b>Combina com</b>Hidratante '+k[1]+' '+code+', com o mesmo aroma deste perfume. Leve os dois no kit e economize.<button class="btn2" data-openk="'+code+'">VER KIT PERFUME + HIDRATANTE</button></div>'}
-function addX(o){var f=BAG.filter(function(b){return b.c===o.c&&b.n===o.n&&b.s===o.s})[0];if(f){f.q=Math.min(20,f.q+1)}else BAG.push({c:o.c,n:o.n,s:o.s,p:o.p,q:1,api:o.api});upd()}
+function addX(o){if(needAcc()){gate("Para adicionar à sacola, entre ou crie sua conta.",function(){addX(o);if(window.balloon)balloon("Adicionado à sacola ✓",true)});return false}var f=BAG.filter(function(b){return b.c===o.c&&b.n===o.n&&b.s===o.s})[0];if(f){f.q=Math.min(20,f.q+1)}else BAG.push({c:o.c,n:o.n,s:o.s,p:o.p,q:1,api:o.api});upd()}
 function renderX(){
  var t=term,list,h="";
  if(g==="G"){list=LIP.filter(function(i){return (i[0]+" "+i[1]+" "+i[2]).toLowerCase().indexOf(t)>-1});
@@ -522,8 +531,8 @@ function openK(code){
 document.addEventListener("click",function(e){
  var a;
  if(a=e.target.closest("[data-hv]")){var q=a.dataset.hv.split("|");HSEL[q[0]]=q[1];openH(q[0]);return}
- if(a=e.target.closest("[data-addh]")){var id=a.dataset.addh,i=hidOf(id),v=i[6].length?HSEL[id]:"";addX({c:"HIDRATANTE",n:i[1]+(v?" · "+v:""),s:i[3].replace(/\s*G$/," g"),p:i[4],api:{code:"H-"+id,variant:v||undefined}});var sp=a.querySelector("small"),o=sp.textContent;sp.textContent="ADICIONADO ✓";setTimeout(function(){sp.textContent=o},1500);return}
- if(a=e.target.closest("[data-addk]")){var q2=a.dataset.addk.split("|"),k=kitOf(q2[0]),p=perf(q2[0]);addX({c:"KIT",n:q2[0]+" "+p[1]+" + "+k[1]+" "+q2[0],s:q2[1]+" + hidratante 250 g",p:KP[q2[1]],api:{code:"K-"+q2[0],size:q2[1]}});var sp2=a.querySelector("small"),o2=sp2.textContent;sp2.textContent="ADICIONADO ✓";setTimeout(function(){sp2.textContent=o2},1500);return}
+ if(a=e.target.closest("[data-addh]")){var id=a.dataset.addh,i=hidOf(id),v=i[6].length?HSEL[id]:"";if(addX({c:"HIDRATANTE",n:i[1]+(v?" · "+v:""),s:i[3].replace(/\s*G$/," g"),p:i[4],api:{code:"H-"+id,variant:v||undefined}})===false)return;var sp=a.querySelector("small"),o=sp.textContent;sp.textContent="ADICIONADO ✓";setTimeout(function(){sp.textContent=o},1500);return}
+ if(a=e.target.closest("[data-addk]")){var q2=a.dataset.addk.split("|"),k=kitOf(q2[0]),p=perf(q2[0]);if(addX({c:"KIT",n:q2[0]+" "+p[1]+" + "+k[1]+" "+q2[0],s:q2[1]+" + hidratante 250 g",p:KP[q2[1]],api:{code:"K-"+q2[0],size:q2[1]}})===false)return;var sp2=a.querySelector("small"),o2=sp2.textContent;sp2.textContent="ADICIONADO ✓";setTimeout(function(){sp2.textContent=o2},1500);return}
  if(a=e.target.closest("[data-openk]")){openK(a.dataset.openk);return}
 });
 
@@ -573,12 +582,18 @@ document.addEventListener("click",function(e){if(e.target.closest("[data-pay]"))
 
 var FAVK="fine_favs_v1";
 function favList(){try{var a=JSON.parse(localStorage.getItem(FAVK));return Array.isArray(a)?a:[]}catch(e){return []}}
-function favToggle(c){var a=favList(),i=a.indexOf(c);if(i<0)a.push(c);else a.splice(i,1);try{localStorage.setItem(FAVK,JSON.stringify(a))}catch(e){}return i<0}
+function favToggle(c){
+ if(needAcc()){gate("Para salvar seus favoritos, entre ou crie sua conta.",function(){var now=favToggle(c);if(window.balloon)balloon(now?"Salvo nos favoritos ♥":"Removido dos favoritos");if(window.favMount)favMount();var it=document.querySelector('#grid .it[data-c="'+c+'"]');if(it)it.classList.toggle("fav",now)});return null}
+ var a=favList(),i=a.indexOf(c);if(i<0)a.push(c);else a.splice(i,1);setFavs(a);
+ if(ME){ME.favorites=a;fetch("/api/account/favorites",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({favorites:a})}).catch(function(){})}
+ return i<0}
+function setFavs(a){try{localStorage.setItem(FAVK,JSON.stringify(a))}catch(e){}}
 var BAG=[];
 function bagQty(){return BAG.reduce(function(a,b){return a+b.q},0)}
 function bagSum(){return ShopRules.total(BAG)}
 function upd(){var n=bagQty();document.querySelectorAll(".bn").forEach(function(e){e.textContent=n});$("bg").querySelector(".bc").classList.toggle("on",n>0);saveBag()}
 function addItem(code,size){
+ if(needAcc()){gate("Para adicionar à sacola, entre ou crie sua conta.",function(){addItem(code,size);if(window.balloon)balloon("Adicionado à sacola ✓",true)});return false}
  var it=perf(code);if(!it||!Object.prototype.hasOwnProperty.call(PRICE,size))return;
  var f=BAG.filter(function(b){return b.c===code&&b.s===size})[0];
  if(f){f.q=Math.min(20,f.q+1)}else BAG.push({c:code,n:it[1],s:size,p:PRICE[size],q:1,api:{code:code,size:size}});
@@ -618,13 +633,13 @@ function renderBag(){
  var gc=b.querySelector("#giftChoice");if(gc)gc.onchange=function(){GIFT=gc.value;var a=$("finishWhatsApp");if(a)a.href=wa(orderMsg())};
  b.querySelector("[data-close2]").onclick=function(){$("bag").close()};
  var hc=b.querySelector("[data-hold]");if(hc)hc.addEventListener("hold",function(){clearBag();renderBag();if(window.balloon)balloon("Sacola esvaziada")});
- var po=b.querySelector("#payOnline");if(po)po.onclick=renderCheckout;
- b.querySelector("#finishWhatsApp").addEventListener("click",function(){logWhatsApp()});
+ var po=b.querySelector("#payOnline");if(po)po.onclick=function(){gate("Para finalizar a compra, entre ou crie sua conta.",renderCheckout)};
+ b.querySelector("#finishWhatsApp").addEventListener("click",function(e){if(needAcc()){e.preventDefault();gate("Para finalizar a compra, entre ou crie sua conta.",function(){renderBag()})}else logWhatsApp()});
 }
 function openBag(){checkCoupon();renderBag();if(!$("bag").open)$("bag").showModal();$("bag").scrollTop=0}
 document.addEventListener("click",function(e){
  var a=e.target.closest("[data-add]");
- if(a){var q=a.dataset.add.split("|");addItem(q[0],q[1]);var sp=a.querySelector("small"),o=sp.textContent;sp.textContent="ADICIONADO ✓";setTimeout(function(){sp.textContent=o},1500);return}
+ if(a){var q=a.dataset.add.split("|");if(addItem(q[0],q[1])===false)return;var sp=a.querySelector("small"),o=sp.textContent;sp.textContent="ADICIONADO ✓";setTimeout(function(){sp.textContent=o},1500);return}
  if(e.target.closest("[data-bag]"))openBag();
 });
 
@@ -662,6 +677,7 @@ function shipOptions(){
 }
 function chosenShip(){return shipOptions().filter(function(o){return o.id===CO.ship})[0]}
 function renderCheckout(){
+ if(ME){if(!CO.name)CO.name=ME.name||"";if(!CO.email)CO.email=ME.email||"";if(!CO.phone)CO.phone=ME.phone?fmtPhone(ME.phone):""}
  var b=$("bb"),sub=bagSum(),ship=chosenShip(),opts=shipOptions();
  var h='<div class="co"><button class="btn2" id="coBack" style="margin-top:0">← VOLTAR PARA A SACOLA</button>';
  if(CFG.payment_test)h+='<div class="testbar"><b>MODO TESTE</b> — só você vê isto (está logado no painel). Nenhum dinheiro é cobrado; o pedido fica marcado como teste.</div>';
@@ -838,6 +854,101 @@ function clubInit(){
  document.addEventListener("click",function(e){if(e.target.closest("[data-club]")){var m=$("menu");if(m&&m.open)m.close();$("clube").scrollIntoView({behavior:"smooth"})}});
 }
 
+// ---- Conta do cliente: cadastro com senha (obrigatório para favoritar, pôr na sacola e finalizar) ----
+var ME=null,PENDING=null,ACC_TAB="signup",ACC_SKIP="fine_acc_skip";
+function needAcc(){return !!CFG&&CFG.require_account!==false&&!ME}
+// Ação que precisa de conta: faz na hora (logado) ou abre o cadastro e faz depois de entrar.
+function gate(reason,fn){if(!needAcc()){fn();return true}PENDING=fn;if($("bag").open&&reason.indexOf("finalizar")<0)$("bag").close();openAcc("signup",reason);return false}
+function accFields(){var pct=couponPct();return '<div class="atabs" role="tablist"><button type="button" data-atab="signup" aria-pressed="'+(ACC_TAB==="signup")+'">Criar conta</button><button type="button" data-atab="login" aria-pressed="'+(ACC_TAB==="login")+'">Entrar</button></div>'
+ +(ACC_TAB==="signup"?'<form id="aSign" novalidate>'
+  +'<label class="fl" for="a_name">Nome completo</label><input id="a_name" autocomplete="name" maxlength="80" required>'
+  +'<label class="fl" for="a_phone">WhatsApp com DDD</label><input id="a_phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(82) 99999-9999" maxlength="20" required>'
+  +'<label class="fl" for="a_email">E-mail</label><input id="a_email" type="email" autocomplete="email" maxlength="120" required>'
+  +'<label class="fl" for="a_pw">Crie uma senha (mínimo 8 caracteres)</label><div class="pw"><input id="a_pw" type="password" autocomplete="new-password" minlength="8" maxlength="200" required><button type="button" data-pwshow="a_pw">mostrar</button></div>'
+  +'<div class="hp" aria-hidden="true"><label for="a_site">Não preencha</label><input id="a_site" tabindex="-1" autocomplete="off"></div>'
+  +'<label class="ok"><input type="checkbox" id="a_terms"><span>Li e aceito os <a href="/termos" target="_blank" rel="noopener">Termos de uso</a> e a <a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a>.</span></label>'
+  +'<label class="ok"><input type="checkbox" id="a_offers"><span>'+esc(CFG.consent_text||"Aceito receber ofertas da FINE Imports por WhatsApp e e-mail.")+' <b>(opcional)</b>'+(pct?' Marcando, você ganha <b>'+pct+'% OFF</b> na primeira compra.':'')+'</span></label>'
+  +'<p class="msg" id="a_msg" role="alert"></p><button class="btn2 g" id="a_btn" type="submit">Criar minha conta</button></form>'
+ :'<form id="aLogin" novalidate>'
+  +'<label class="fl" for="a_login">WhatsApp ou e-mail</label><input id="a_login" autocomplete="username" maxlength="120" required>'
+  +'<label class="fl" for="a_lpw">Senha</label><div class="pw"><input id="a_lpw" type="password" autocomplete="current-password" maxlength="200" required><button type="button" data-pwshow="a_lpw">mostrar</button></div>'
+  +'<p class="msg" id="a_msg" role="alert"></p><button class="btn2 g" id="a_btn" type="submit">Entrar</button>'
+  +'<p><a target="_blank" rel="noopener" href="'+wa("Oi! Esqueci a senha da minha conta no site da FINE Imports. Meu WhatsApp ou e-mail do cadastro é: ")+'">Esqueci minha senha</a>: chame a gente no WhatsApp e enviamos uma senha provisória.</p></form>')
+ +'<button class="skip" type="button" data-aclose>Agora não, só quero olhar</button>'}
+function accPanel(){
+ var c=activeCoupon();
+ return '<div class="acc"><dl><dt>Nome</dt><dd>'+esc(ME.name)+'</dd><dt>WhatsApp</dt><dd>'+esc(ME.phone?fmtPhone(ME.phone):"—")+'</dd><dt>E-mail</dt><dd>'+esc(ME.email||"—")+'</dd></dl>'
+  +(ME.offers?'<p>Você faz parte do Clube FINE e recebe nossas ofertas. Para sair, responda SAIR em qualquer mensagem.</p>':'<p>Quer receber lançamentos e ofertas exclusivas?'+(couponPct()?' Ganhe <b>'+couponPct()+'% OFF</b> na primeira compra.':'')+'</p><button class="btn2" type="button" id="aOffers">Quero receber ofertas</button>')
+  +(c&&!c.used?'<p>Seu voucher de '+c.pct+'% OFF: <b>'+esc(c.code)+'</b> (já aplicado na sacola).</p>':'')
+  +'<p class="msg" id="a_msg" role="alert"></p>'
+  +'<button class="btn2 g" type="button" id="aFav">Ver meus favoritos</button>'
+  +'<details><summary class="skip" style="text-align:center">Trocar senha</summary><form id="aPass" novalidate><label class="fl" for="a_cur">Senha atual</label><input id="a_cur" type="password" autocomplete="current-password"><label class="fl" for="a_new">Nova senha (mínimo 8)</label><input id="a_new" type="password" autocomplete="new-password" minlength="8"><button class="btn2" type="submit">Salvar nova senha</button></form></details>'
+  +'<button class="skip" type="button" id="aOut">Sair da conta</button></div>'}
+function openAcc(tab,reason){
+ if(tab)ACC_TAB=tab;var pct=couponPct(),d=$("vch");
+ d.innerHTML='<button class="vx" data-aclose aria-label="Fechar">×</button><div class="vh"><span class="vs">'+(ME?'Minha conta':'Conta FINE')+'</span><h2 class="ah">'+(ME?'Olá, '+esc(ME.first_name||ME.name):'Entre ou crie sua conta')+'</h2>'
+  +(ME?'':'<p>'+(reason?esc(reason):'Crie sua conta para salvar favoritos, montar sua sacola e comprar.'+(pct?' Ganhe '+pct+'% OFF na primeira compra.':''))+'</p>')+'</div><div class="vb" id="vBody">'+(ME?accPanel():accFields())+'</div>';
+ wireAcc(d);if(!d.open)d.showModal();d.scrollTop=0;
+}
+function closeAcc(){var d=$("vch");if(d.open)d.close();PENDING=null;if(!ME&&CFG.require_account!==false)$("vtab").hidden=false;try{sessionStorage.setItem(ACC_SKIP,"1")}catch(e){}}
+function accMsg(m){var e=$("a_msg");if(e)e.textContent=m||""}
+function busy(b,on,txt){if(!b)return;b.disabled=on;b.classList.toggle("busy",on);if(txt)b.textContent=txt}
+function wireAcc(d){
+ d.querySelectorAll("[data-atab]").forEach(function(b){b.onclick=function(){ACC_TAB=b.dataset.atab;$("vBody").innerHTML=accFields();wireAcc(d)}});
+ d.querySelectorAll("[data-pwshow]").forEach(function(b){b.onclick=function(){var i=$(b.dataset.pwshow);i.type=i.type==="password"?"text":"password";b.textContent=i.type==="password"?"mostrar":"ocultar"}});
+ var f=$("aSign");if(f)f.onsubmit=function(e){e.preventDefault();accMsg("");
+  var x={name:$("a_name").value.trim().replace(/\s+/g," "),phone:$("a_phone").value.trim(),email:$("a_email").value.trim(),password:$("a_pw").value,website:$("a_site").value,terms:$("a_terms").checked,offers:$("a_offers").checked,favorites:favList()};
+  var bad=checkLead({name:x.name,phone:x.phone,email:x.email,consent:true},true);
+  if(bad){accMsg(bad[1]);var fi=$("a_"+bad[0]);if(fi)fi.focus();return}
+  if(x.password.length<8){accMsg("A senha precisa ter pelo menos 8 caracteres.");$("a_pw").focus();return}
+  if(!x.terms){accMsg("Para criar a conta, aceite os Termos de uso e a Política de privacidade.");return}
+  var b=$("a_btn");busy(b,true,"Criando sua conta…");
+  postJSON("/api/account/signup",x).then(function(r){signedIn(r,true)}).catch(function(err){accMsg(err.message);busy(b,false,"Criar minha conta")});
+ };
+ var l=$("aLogin");if(l)l.onsubmit=function(e){e.preventDefault();accMsg("");
+  var x={login:$("a_login").value.trim(),password:$("a_lpw").value,favorites:favList()};
+  if(!x.login||!x.password){accMsg("Informe seu WhatsApp ou e-mail e a senha.");return}
+  var b=$("a_btn");busy(b,true,"Entrando…");
+  postJSON("/api/account/login",x).then(function(r){signedIn(r,false)}).catch(function(err){accMsg(err.message);busy(b,false,"Entrar")});
+ };
+ var o=$("aOffers");if(o)o.onclick=function(){busy(o,true,"Enviando…");postJSON("/api/account/offers",{}).then(function(r){ME.offers=true;if(r.coupon)gotCoupon(r);renderClub();openAcc();if(r.coupon&&!r.used&&window.balloon)balloon("Voucher de "+(r.percent||couponPct())+"% OFF aplicado ✓")}).catch(function(err){accMsg(err.message);busy(o,false,"Quero receber ofertas")})};
+ var fv=$("aFav");if(fv)fv.onclick=function(){d.close();openFavs()};
+ var pw=$("aPass");if(pw)pw.onsubmit=function(e){e.preventDefault();accMsg("");postJSON("/api/account/password",{current:$("a_cur").value,password:$("a_new").value}).then(function(){accMsg("");if(window.balloon)balloon("Senha alterada ✓");d.close()}).catch(function(err){accMsg(err.message)})};
+ var out=$("aOut");if(out)out.onclick=function(){var done=function(){ME=null;setFavs([]);COUPON=null;saveCoupon();accUI();d.close();if(window.balloon)balloon("Você saiu da conta")};postJSON("/api/account/logout",{}).then(done,done)};
+}
+function openFavs(){filters=["Favoritos"];term="";$("q").value="";document.querySelectorAll(".chp").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.filter==="Favoritos"))});openCat()}
+// Entrou (cadastro ou login): guarda a conta, aplica o voucher e retoma o que a pessoa estava fazendo.
+function signedIn(r,isNew){
+ ME=r.customer;setFavs(ME.favorites||[]);if(r.coupon)gotCoupon(r);accUI();
+ var fn=PENDING;PENDING=null;var d=$("vch");
+ if(isNew&&r.coupon&&!fn){$("vBody").innerHTML='<div class="done">'+voucherHTML(r,ME.name)+'</div>';bindVoucherButtons($("vBody"));return}
+ d.close();if(fn)fn();
+ if(window.balloon)setTimeout(function(){balloon(isNew?(r.coupon&&!r.used?"Conta criada! Voucher de "+(r.percent||couponPct())+"% OFF aplicado ✓":"Conta criada, bem-vindo(a)!"):"Olá de novo, "+(ME.first_name||"")+"!")},fn?900:50);
+}
+function accUI(){$("ab").classList.toggle("on",!!ME);$("ab").setAttribute("aria-label",ME?"Minha conta ("+ME.first_name+")":"Entrar ou criar conta");$("vtab").hidden=!!ME||CFG.require_account===false;renderClub();if(window.render&&$("cat").open)render();if($("bag").open)renderBag()}
+// Seção Clube FINE: com conta, vira o atalho para as ofertas; sem conta, chama para o cadastro.
+function renderClub(){var box=$("clubBox");if(!box)return;
+ if(!ME){box.innerHTML='<div class="done"><p>Crie sua conta FINE para salvar favoritos, montar sua sacola e comprar. Marque que quer receber ofertas e ganhe '+(couponPct()?'<b>'+couponPct()+'% OFF</b> na primeira compra':'acesso às ofertas exclusivas')+'.</p><button class="btn2 g" type="button" data-acc="signup">Criar minha conta</button><button class="btn2" type="button" data-acc="login">Já tenho conta: entrar</button></div>';return}
+ box.innerHTML=ME.offers?'<div class="done" role="status"><b>Você está no Clube FINE, '+esc(ME.first_name)+'</b><p>Você recebe nossos lançamentos e ofertas exclusivas. Para cancelar, responda SAIR em qualquer mensagem.</p></div>'
+  :'<div class="done"><b>Olá, '+esc(ME.first_name)+'</b><p>Quer receber lançamentos e ofertas exclusivas no WhatsApp e e-mail?</p><button class="btn2 g" type="button" data-acc>Quero receber ofertas</button></div>';
+}
+function accInit(){
+ $("vtab").textContent=couponPct()?"Criar conta · "+couponPct()+"% OFF":"Entrar · criar conta";
+ document.addEventListener("click",function(e){
+  var a=e.target.closest("[data-acc],[data-voucher],[data-club]");
+  if(a){e.preventDefault();var m=$("menu");if(m&&m.open)m.close();if(a.hasAttribute("data-club")&&ME){$("clube").scrollIntoView({behavior:"smooth"});return}openAcc(a.dataset.acc||(ME?null:"signup"));return}
+  if(e.target.closest("[data-aclose]"))closeAcc();
+ });
+ $("vch").addEventListener("click",function(e){if(e.target===$("vch"))closeAcc()});
+ $("vch").addEventListener("cancel",function(e){e.preventDefault();closeAcc()});
+ accUI();
+ if(ME||CFG.require_account===false)return;
+ var skip=false;try{skip=!!sessionStorage.getItem(ACC_SKIP)}catch(e){}
+ if(skip||location.search.indexOf("pedido=")>=0)return;
+ // Assim que a pessoa entra: oferece o cadastro (sem atrapalhar quem já abriu um produto).
+ setTimeout(function(){if(ME)return;if(document.querySelector("dialog[open]"))return;openAcc("signup")},1800);
+}
+
 // ---- Status do pedido ao voltar do Mercado Pago ----
 var ST_TXT={
  pago:["Pagamento aprovado!","Recebemos seu pagamento. Vamos separar seu pedido e falar com você pelo WhatsApp sobre a entrega."],
@@ -890,9 +1001,11 @@ function boot(){
   $("legalFoot").textContent=[CFG.legal_name||"FINE Imports",CFG.legal_doc?(CFG.legal_doc.length>14?"CNPJ ":"CPF ")+CFG.legal_doc:"",CFG.legal_address||"",CFG.contact_email||""].filter(Boolean).join(" · ");
   if(CFG.online_payment)$("howTo").textContent="Monte sua sacola e pague pelo site, ou envie o pedido pelo WhatsApp.";
   if(CFG.online_payment)$("payInfo").textContent=(CFG.pay_pix&&CFG.pay_card?"Pix ou cartão de crédito pelo site":CFG.pay_pix?"Pix pelo site":"Pix, cartão de crédito ou boleto pelo site (Mercado Pago)")+", ou combine pelo WhatsApp.";
-  loadCoupon();loadBag();upd();checkCoupon();preloadPhotos();clubInit();voucherInit();cookieNotice();
+  loadCoupon();loadBag();upd();checkCoupon();preloadPhotos();cookieNotice();
+  return fetch("/api/account",{cache:"no-store"}).then(function(r){return r.ok?r.json():{}}).catch(function(){return {}}).then(function(a){ME=a.customer||null;if(ME)setFavs(Array.from(new Set(favList().concat(ME.favorites||[]))));accInit();
   var q=new URLSearchParams(location.search),pid=q.get("pedido");
   if(pid){showStatus(pid,0);history.replaceState(null,"",location.pathname+(/pending|in_process/.test(location.search)?"?status=pending":""))}
+  });
  }).catch(function(){document.querySelector(".info").insertAdjacentHTML("beforebegin",'<p style="text-align:center;padding:20px;text-transform:none">Não foi possível carregar o catálogo. Recarregue a página.</p>')});
 }
 boot();

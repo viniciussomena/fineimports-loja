@@ -100,6 +100,11 @@ END $$;
 -- Forma de pagamento do pedido pelo site: 'pix' (Pix direto na conta da loja) ou 'card' (Mercado Pago).
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_method text;
 
+-- Conta do cliente na loja (cadastro com senha): senha (scrypt), favoritos e último login.
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS password_hash text;
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS favorites text;
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS last_login_at timestamptz;
+
 -- Controle de vendas (aba "Vendas" do painel): vendas do WhatsApp, em mãos e da planilha,
 -- e as do site, copiadas sozinhas quando o pedido é pago (order_ref = "pedido#item").
 CREATE TABLE IF NOT EXISTS sales (

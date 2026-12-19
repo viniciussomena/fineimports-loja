@@ -85,6 +85,7 @@
   // ---------- 6. Botão vira progresso ----------
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-add],[data-addh],[data-addk],[data-addl]"); if (!b) return;
+    if (window.needAcc && needAcc()) return; // sem conta: abre o cadastro em vez de adicionar
     b.classList.remove("prog"); void b.offsetWidth; b.classList.add("prog");
     clearTimeout(b._pt); b._pt = setTimeout(function () { b.classList.remove("prog"); }, 1500);
     setTimeout(function () { balloon("Adicionado à sacola ✓", true); }, 60);
@@ -175,6 +176,7 @@
       + '<path class="ol" d="' + HEART + '" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>';
     slot.querySelector(".lh").onclick = function () {
       var now = favToggle(code), b = this;
+      if (now === null) return; // sem conta: abriu o cadastro
       b.classList.toggle("on", now); b.setAttribute("aria-pressed", String(now));
       b.classList.remove("pop"); void b.offsetWidth; if (now) b.classList.add("pop");
       balloon(now ? "Salvo nos favoritos ♥" : "Removido dos favoritos");

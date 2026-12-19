@@ -152,6 +152,9 @@ async function unsubscribe(token) {
     || !!(await one("SELECT 1 FROM customers WHERE token = ?", token));
 }
 
+// Para o painel: nunca manda a senha (nem o resumo dela); só diz se a pessoa tem conta.
+const pub = (r) => { if (!r) return r; const { password_hash, favorites, ...x } = r; x.has_account = !!password_hash; return x; };
+
 // Lista para o painel. filter: "ativos" (aceitaram e não cancelaram), "todos".
 async function list({ q = "", filter = "ativos", interest = "", limit = 500 } = {}) {
   const where = [], args = [];
@@ -164,7 +167,7 @@ async function list({ q = "", filter = "ativos", interest = "", limit = 500 } = 
   if (t) { where.push("(name ILIKE ? OR email ILIKE ? OR phone LIKE ?)"); args.push(`%${t}%`, `%${t}%`, `%${t.replace(/\D/g, "") || t}%`); }
   const sql = `SELECT c.*, ${PAID_STATS} FROM customers c ${where.length ? "WHERE " + where.join(" AND ") : ""}
     ORDER BY ${["compradores", "recorrentes"].includes(filter) ? "spent DESC, paid_orders DESC," : ""} c.created_at DESC LIMIT ?`;
-  return all(sql, ...args, Math.min(Number(limit) || 500, 5000));
+  return (await all(sql, ...args, Math.min(Number(limit) || 500, 5000))).map(pub);
 }
 const PAID = "o.customer_id = c.id AND o.status IN ('pago','enviado','entregue') AND o.channel <> 'teste'";
 const PAID_STATS = `(SELECT COUNT(*) FROM orders o WHERE ${PAID}) AS paid_orders,
@@ -178,7 +181,7 @@ async function get(id) {
   const c = await one(`SELECT c.*, ${PAID_STATS} FROM customers c WHERE c.id = ?`, n);
   if (!c) return null;
   c.order_list = await all("SELECT public_id, created_at, channel, status, total, discount, coupon FROM orders WHERE customer_id = ? ORDER BY created_at DESC LIMIT 200", c.id);
-  return c;
+  return pub(c);
 }
 
 async function stats() {

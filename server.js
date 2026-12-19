@@ -15,6 +15,7 @@ const backup = require("./src/backup");
 const notify = require("./src/notify");
 const customers = require("./src/customers");
 const sales = require("./src/sales");
+const accounts = require("./src/accounts");
 
 // Em produção, o servidor se recusa a subir com configuração insegura.
 // Render informa o endereço público sozinho; vale como PUBLIC_URL se ela não foi preenchida.
@@ -97,7 +98,7 @@ app.get("/api/catalog", wrap(async (req, res) => {
   const card = mp.enabled() || testing, pixOn = !!pixMode();
   res.setHeader("Cache-Control", testing ? "private, no-store" : "no-cache");
   res.json({
-    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: card || pixOn, pay_card: card, pay_pix: pixOn, pix_auto: pixMode() === "mp", payment_test: testing && card, local_delivery_enabled: s.local_delivery_enabled !== false, local_delivery_price: Number(s.local_delivery_price ?? 7), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN, welcome_coupon_percent: couponPercent(), leads_api: true, consent_text: customers.CONSENT_TEXT, consent_version: customers.CONSENT_VERSION },
+    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: card || pixOn, pay_card: card, pay_pix: pixOn, pix_auto: pixMode() === "mp", payment_test: testing && card, require_account: s.require_account !== false, local_delivery_enabled: s.local_delivery_enabled !== false, local_delivery_price: Number(s.local_delivery_price ?? 7), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN, welcome_coupon_percent: couponPercent(), leads_api: true, consent_text: customers.CONSENT_TEXT, consent_version: customers.CONSENT_VERSION },
     products: products.map(({ active, sort, ...p }) => p),
   });
 }));
@@ -137,6 +138,8 @@ async function couponDiscount(code, subtotal, { required = false, buyer = null }
 app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   const testing = mp.simulation() && auth.isAdmin(req);
   const b = req.body || {};
+  const me = await accounts.current(req);
+  if (!me && accounts.required()) return res.status(401).json({ error: "Entre ou crie sua conta para finalizar a compra.", account: true });
   // Pix: copia e cola na própria tela (Mercado Pago automático ou chave da loja). Cartão: página do Mercado Pago.
   const mode = pixMode();
   const method = b.method === "pix" ? (mode === "mp" ? "pix_mp" : "pix") : "card";
@@ -162,8 +165,14 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   const cup = await couponDiscount(b.coupon, subtotal, { required: !!b.coupon, buyer: { email, phone } });
   // Cliente entra no cadastro (a "conta" dele na loja); só recebe campanhas se marcou o aceite.
   let customerId = cup.customer_id;
-  try { customerId = (await customers.upsert({ name, phone, email, city: address?.city }, { source: "checkout", consent: b.marketing === true, order: true })).id; }
-  catch (e) { console.error("cadastro no checkout:", e.message); }
+  if (me) {
+    // Logado: o pedido fica na conta dele (o telefone/e-mail digitados no pedido podem ser outros, ex.: presente).
+    customerId = me.id;
+    await run("UPDATE customers SET orders = orders + 1, last_order_at = now(), consent = CASE WHEN ? THEN 1 ELSE consent END, consent_at = CASE WHEN ? AND consent = 0 THEN now() ELSE consent_at END, updated_at = now() WHERE id = ?", b.marketing === true, b.marketing === true, me.id);
+  } else {
+    try { customerId = (await customers.upsert({ name, phone, email, city: address?.city }, { source: "checkout", consent: b.marketing === true, order: true })).id; }
+    catch (e) { console.error("cadastro no checkout:", e.message); }
+  }
   const order = {
     public_id: newPublicId(), channel: testing && method === "card" ? "teste" : "online", status: "aguardando_pagamento", pay_method: method,
     customer_name: name, email, phone, cep: String(b.cep || "").replace(/\D/g, "") || null,
@@ -198,23 +207,63 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
 
 // Pedido enviado pelo WhatsApp: fica registrado no painel como "a confirmar".
 app.post("/api/orders/whatsapp", throttle(20, 60 * 60e3), wrap(async (req, res) => {
+  const me = await accounts.current(req);
+  if (!me && accounts.required()) return res.status(401).json({ error: "Entre ou crie sua conta para finalizar a compra.", account: true });
   const { items, subtotal, gift } = await priceCart(req.body?.items, req.body?.gift);
   const id = newPublicId();
   // Cliente com cupom: o pedido fica ligado à conta dele (o desconto só vale se o cupom ainda não foi usado).
   const cup = await couponDiscount(req.body?.coupon, subtotal);
   const order = {
-    public_id: id, channel: "whatsapp", status: "whatsapp", customer_name: null, email: null, phone: null, cep: null,
+    public_id: id, channel: "whatsapp", status: "whatsapp", customer_name: me?.name || null, email: me?.email || null, phone: me?.phone || null, cep: null,
     address: null, shipping_name: null, shipping_price: 0, subtotal, total: round(subtotal - cup.discount), gift_code: gift, items: JSON.stringify(items), notes: null,
-    customer_id: cup.customer_id, coupon: cup.discount ? cup.coupon : null, discount: cup.discount,
+    customer_id: me?.id || cup.customer_id, coupon: cup.discount ? cup.coupon : null, discount: cup.discount,
   };
   await insertOrder(order);
   res.json({ order: id });
   // Aviso por e-mail para a loja (depois de responder: o cliente não espera pelo e-mail).
   // Já respondemos: qualquer erro daqui em diante só vai para o log (não pode derrubar o servidor).
   try {
-    const buyer = cup.customer_id ? await one("SELECT name, phone, email FROM customers WHERE id = ?", cup.customer_id) : null;
+    const buyer = order.customer_id ? await one("SELECT name, phone, email FROM customers WHERE id = ?", order.customer_id) : null;
     notify.orderWhatsApp(order, buyer, baseUrl(req));
   } catch (e) { console.error("aviso do pedido pelo WhatsApp falhou:", e.message); }
+}));
+
+// ---------- Conta do cliente (cadastro com senha) ----------
+const noStore = (_req, res, next) => { res.set("Cache-Control", "no-store"); next(); };
+// Voucher de boas-vindas para quem aceitou receber ofertas (o mesmo do Clube FINE).
+async function welcomeCoupon(id) {
+  const pct = couponPercent();
+  if (!pct) return {};
+  const c = await customers.ensureCoupon(id);
+  return c.returning ? { returning: true } : { coupon: c.code, percent: pct, used: c.used };
+}
+app.get("/api/account", noStore, wrap(async (req, res) => res.json({ customer: accounts.view(await accounts.current(req)) })));
+app.post("/api/account/signup", noStore, throttle(10, 60 * 60e3), wrap(async (req, res) => {
+  const c = await accounts.signup(req.body || {});
+  accounts.setSession(req, res, c);
+  res.json({ customer: accounts.view(c), ...(c.consent ? await welcomeCoupon(c.id) : {}) });
+}));
+app.post("/api/account/login", noStore, throttle(15, 10 * 60e3), wrap(async (req, res) => {
+  const c = await accounts.login(req.body || {});
+  accounts.setSession(req, res, c);
+  res.json({ customer: accounts.view(c) });
+}));
+app.post("/api/account/logout", noStore, (_req, res) => { accounts.clearSession(res); res.json({ ok: true }); });
+const signedIn = wrap(async (req, res, next) => {
+  req.customer = await accounts.current(req);
+  if (!req.customer) return res.status(401).json({ error: "Entre na sua conta", account: true });
+  next();
+});
+app.put("/api/account/favorites", noStore, throttle(120, 60e3), signedIn, wrap(async (req, res) => res.json({ favorites: await accounts.saveFavorites(req.customer, req.body?.favorites) })));
+app.post("/api/account/offers", noStore, throttle(10, 60 * 60e3), signedIn, wrap(async (req, res) => {
+  // Aceite para receber ofertas, dado depois do cadastro (ex.: na seção Clube FINE). Libera o voucher.
+  await customers.upsert({ name: req.customer.name, phone: req.customer.phone, email: req.customer.email }, { source: "cadastro", consent: true });
+  res.json({ ok: true, ...(await welcomeCoupon(req.customer.id)) });
+}));
+app.post("/api/account/password", noStore, throttle(10, 60 * 60e3), signedIn, wrap(async (req, res) => {
+  const c = await accounts.changePassword(req.customer, req.body || {});
+  accounts.setSession(req, res, c);
+  res.json({ ok: true });
 }));
 
 // Cadastro do Clube FINE (formulário da loja). Exige o aceite explícito.
@@ -508,6 +557,7 @@ const EDITABLE_SETTINGS = {
   },
   legal_address: (v) => clip(v, 200),
   pix_key: (v) => pix.normalizeKey(clip(v, 80)),
+  require_account: (v) => v !== false,
   pix_name: (v) => clip(v, 60),
   pix_city: (v) => clip(v, 40),
   contact_email: (v) => { const e = clip(v, 120); if (e && !/^\S+@\S+\.\S+$/.test(e)) throw new Error("E-mail de contato inválido"); return e; },
@@ -554,6 +604,12 @@ admin.get("/customers/:id", wrap(async (req, res) => {
 admin.post("/customers", wrap(async (req, res) => {
   // Cadastro feito pela loja (ex.: cliente do balcão). O aceite precisa ter sido dado pela pessoa.
   res.json(await customers.upsert(req.body || {}, { source: "admin", consent: req.body?.consent === true }));
+}));
+// Cliente esqueceu a senha (pediu pelo WhatsApp): o painel gera uma senha provisória, mostrada uma única vez.
+admin.post("/customers/:id/password", wrap(async (req, res) => {
+  const pw = await accounts.resetPassword(req.params.id);
+  if (!pw) return res.status(404).json({ error: "Cliente não encontrado" });
+  res.json({ password: pw });
 }));
 admin.delete("/customers/:id", wrap(async (req, res) => {
   if (!(await customers.remove(req.params.id))) return res.status(404).json({ error: "Cliente não encontrado" });
