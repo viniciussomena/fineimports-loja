@@ -24,7 +24,7 @@ function waLink(phone, name, pid) {
   const d = String(phone || "").replace(/\D/g, "");
   if (d.length < 10) return esc(phone);
   const num = d.length >= 12 ? d : "55" + d;
-  const text = encodeURIComponent(`Oi, ${name || ""}! Aqui é da FINE Imports, sobre o seu pedido ${pid}.`);
+  const text = encodeURIComponent(pid ? `Oi, ${name || ""}! Aqui é da FINE Imports, sobre o seu pedido ${pid}.` : `Oi, ${name || ""}! Aqui é da FINE Imports. Seja bem-vindo(a)!`);
   return `<a href="https://wa.me/${num}?text=${text}">${esc(phone)}</a>`;
 }
 
@@ -188,4 +188,20 @@ async function testEmail() {
   } catch (e) { return { ok: false, message: "Não foi possível falar com o Resend: " + e.message }; }
 }
 
-module.exports = { sendEmail, orderPaid, orderWhatsApp, orderReceived, testEmail, enabled, receivedEmail, paidEmail };
+/** Novo cadastro na loja (conta com senha ou Clube FINE): avisa a loja por e-mail. Nunca lança erro. */
+async function newSignup(c, baseUrl, { kind = "conta" } = {}) {
+  try {
+    const what = kind === "clube" ? "cadastro no Clube FINE" : "conta criada no site";
+    await sendEmail({
+      to: process.env.NOTIFY_EMAIL,
+      subject: `Novo cadastro: ${String(c.name || "").slice(0, 60)} (${kind === "clube" ? "Clube FINE" : "conta no site"})`,
+      ...(c.email ? { replyTo: c.email } : {}),
+      html: `<p><b>Novo ${what}.</b></p>
+        <p>Nome: ${esc(c.name)}<br>WhatsApp: ${waLink(c.phone, String(c.name || "").split(" ")[0], "")}<br>E-mail: ${esc(c.email || "—")}<br>
+        Aceitou receber ofertas: <b>${c.offers ? "sim" : "não"}</b></p>
+        <p><a href="${esc(baseUrl)}/admin/#customers">Ver no painel (Clientes)</a></p>`,
+    });
+  } catch (e) { console.error("aviso de novo cadastro falhou:", e.message); }
+}
+
+module.exports = { sendEmail, orderPaid, orderWhatsApp, orderReceived, newSignup, testEmail, enabled, receivedEmail, paidEmail };

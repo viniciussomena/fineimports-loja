@@ -1087,3 +1087,16 @@ test("cartão: ao voltar do Mercado Pago, a tela do pedido confirma o pagamento 
   assert.ok(sent.some((e) => e.to[0] === "dono@loja.exemplo" && /pago|venda|pedido/i.test(e.subject)), "aviso para a loja");
   assert.ok(sent.some((e) => e.to[0] === "cartao@exemplo.com" && /confirmado/i.test(e.subject)), "aviso para o cliente");
 });
+
+test("novo cadastro (conta ou Clube FINE) avisa a loja por e-mail", async () => {
+  const before = emails.length;
+  const r = await realFetch(base + "/api/account/signup", { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": "10.5.0.1" }, body: JSON.stringify({ name: "Davi Aviso", phone: "82 93131-5555", email: "davi.aviso@exemplo.com", password: "senhadavi1", terms: true }) });
+  assert.equal(r.status, 200);
+  await realFetch(base + "/api/leads", { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": "10.5.0.2" }, body: JSON.stringify({ name: "Eva Clube", phone: "82 93131-6666", email: "eva.clube@exemplo.com", consent: true }) });
+  await new Promise((ok) => setTimeout(ok, 80));
+  const sent = emails.slice(before).filter((e) => e.to[0] === "dono@loja.exemplo" && /Novo cadastro/.test(e.subject));
+  assert.equal(sent.length, 2);
+  assert.match(sent[0].subject, /Davi Aviso.*conta no site/);
+  assert.match(sent[0].html, /ofertas: <b>não<\/b>/);
+  assert.match(sent[1].subject, /Eva Clube.*Clube FINE/);
+});

@@ -253,6 +253,7 @@ app.post("/api/account/signup", noStore, throttle(10, 60 * 60e3), wrap(async (re
   const c = await accounts.signup(req.body || {});
   accounts.setSession(req, res, c);
   res.json({ customer: accounts.view(c), ...(c.consent ? await welcomeCoupon(c.id) : {}) });
+  notify.newSignup({ name: c.name, phone: c.phone, email: c.email, offers: !!c.consent }, baseUrl(req)); // depois de responder
 }));
 app.post("/api/account/login", noStore, throttle(15, 10 * 60e3), wrap(async (req, res) => {
   const c = await accounts.login(req.body || {});
@@ -283,7 +284,8 @@ app.post("/api/leads", throttle(8, 60 * 60e3), wrap(async (req, res) => {
   const b = req.body || {};
   if (b.website) return res.json({ ok: true }); // campo invisível: preenchido só por robôs
   if (b.consent !== true) throw new Error("Marque o aceite para receber as ofertas");
-  const { id } = await customers.upsert(b, { source: "cadastro", consent: true });
+  const { id, created } = await customers.upsert(b, { source: "cadastro", consent: true });
+  if (created) { const n = await one("SELECT name, phone, email FROM customers WHERE id = ?", id); notify.newSignup({ ...n, offers: true }, baseUrl(req), { kind: "clube" }); }
   const pct = couponPercent();
   if (!pct) return res.json({ ok: true });
   const c = await customers.ensureCoupon(id);
