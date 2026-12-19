@@ -751,3 +751,92 @@ test("chave Pix: aceita os formatos do Banco Central e recusa o resto", () => {
   assert.throws(() => normalizeKey("82993813588x1"));
   assert.throws(() => normalizeKey("+1 555 123 4567"));
 });
+
+test("controle de vendas: vendas do site entram sozinhas, venda parcial mostra saldo, planilha importa e exporta", async () => {
+  const ExcelJS = require("exceljs");
+  const calc = require("../admin/sales-calc.js");
+  assert.equal((await realFetch(base + "/api/admin/sales")).status, 401);
+  const cookie = await login();
+  const call = async (p, opts = {}) => {
+    const r = await realFetch(base + "/api/admin" + p, { ...opts, headers: { cookie, ...(opts.json ? { "Content-Type": "application/json" } : {}), ...opts.headers }, body: opts.json ? JSON.stringify(opts.json) : opts.body });
+    const ct = r.headers.get("content-type") || "";
+    return { status: r.status, data: ct.includes("json") ? await r.json() : Buffer.from(await r.arrayBuffer()) };
+  };
+
+  // Pedido pago no site (com cupom não, preço cheio) aparece no controle uma única vez.
+  const { order, total } = await (await post("/api/checkout", { ...customer, items: [{ code: "M58", size: "100 ML", q: 1 }] }, { "X-Forwarded-For": "10.9.9.1" })).json();
+  payments["777001"] = { id: 777001, status: "approved", external_reference: order, transaction_amount: total };
+  await post("/api/webhooks/mercadopago", { type: "payment", data: { id: "777001" } });
+  let d = (await call("/sales")).data;
+  const site = d.sales.filter((s) => s.order_ref === order + "#0");
+  assert.equal(site.length, 1);
+  assert.equal(site[0].source, "site");
+  assert.equal(site[0].product, "100 ml");
+  assert.equal(site[0].code, "M58");
+  assert.equal((await call("/sales")).data.sales.filter((s) => s.order_ref === order + "#0").length, 1, "não duplica");
+
+  // Parâmetros com custo; produto repetido é recusado.
+  const params = [{ name: "15 ml", price: 60, cost: 24.5, delivery: 5, min_margin: 0.5 }, { name: "100 ml", price: 195, cost: 89.5, delivery: 5, min_margin: 0.5 }];
+  assert.equal((await call("/sales-config", { method: "PUT", json: { params: [...params, { name: "100 ML", price: 1 }] } })).status, 400);
+  assert.equal((await call("/sales-config", { method: "PUT", json: { params, goal: { count: 20, revenue: "" } } })).status, 200);
+
+  // Venda em mãos, paga em parte no Pix: R$ 115 de R$ 150, resto até 05/01.
+  const lucas = await call("/sales", { method: "POST", json: { sold_on: "19/12/2026", customer: "Lucas Teste", code: "m88", product: "100 ml", qty: 1, unit_price: "150", delivery: "0", pay_method: "Pix", received: "115", due_on: "2027-01-05" } });
+  assert.equal(lucas.status, 200);
+  assert.equal(lucas.data.code, "M88");
+  assert.equal(lucas.data.sold_on, "2026-12-19");
+  const x = calc.row(lucas.data, params);
+  assert.deepEqual([x.revenue, x.cost, x.profit, x.balance], [150, 89.5, 60.5, 35]);
+  assert.equal((await call("/sales", { method: "POST", json: { product: "" } })).status, 400);
+  assert.equal((await call("/sales", { method: "POST", json: { product: "15 ml", sold_on: "31-12" } })).status, 400);
+
+  // Importa uma planilha no formato da "Controle de Vendas" (cabeçalho na linha 5, aba Parâmetros).
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Vendas");
+  ws.getRow(5).values = ["Nº", "Data", "Cliente", "Código do produto", "Produto", "Qtd", "Preço unit. (R$)", "Faturamento (R$)", "Custo dos produtos (R$)", "Custo de entrega (R$)", "Outros custos: taxa / brinde (R$)", "Custo total (R$)", "Lucro (R$)", "Margem de lucro", "Pagamento", "Entrega real (R$) opcional", "Recebimento", "Preço praticado (R$) opcional", "Já recebido (R$) opcional"];
+  ws.getRow(6).values = [{ formula: "ROW()-5", result: 1 }, null, "Cliente A", "F72", "15 ml", 1, { formula: "60", result: 60 }, null, null, null, 0];
+  ws.getRow(7).values = [{ formula: "ROW()-5", result: 2 }, new Date(Date.UTC(2026, 10, 5)), "Cliente B", "F56", "15 ml", 1, null, null, null, null, 0, null, null, null, "A receber", null, null, 54];
+  ws.getRow(8).values = [{ formula: "ROW()-5", result: "" }];
+  const wp = wb.addWorksheet("Parâmetros");
+  wp.getRow(5).values = ["Produto", "Preço de venda (R$)", "Custo de compra (R$)", "Custo de entrega (R$)", "Custo total unit. (R$)", "Margem mínima desejada"];
+  wp.getRow(6).values = ["15 ml", 60, 24.5, 5, { formula: "C6+D6", result: 29.5 }, 0.5];
+  wp.getRow(7).values = ["100 ml", 195, 89.5, 5, { formula: "C7+D7", result: 94.5 }, 0.5];
+  const buf = Buffer.from(await wb.xlsx.writeBuffer());
+  for (let i = 0; i < 2; i++) {
+    const imp = await call("/sales/import", { method: "POST", body: buf, headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } });
+    assert.equal(imp.status, 200, JSON.stringify(imp.data));
+    assert.deepEqual(imp.data, { imported: 2, params: true });
+  }
+  assert.equal((await call("/sales/import", { method: "POST", body: Buffer.from("não é planilha") })).status, 400);
+  d = (await call("/sales")).data;
+  const fromSheet = d.sales.filter((s) => s.source === "planilha");
+  assert.equal(fromSheet.length, 2, "reimportar substitui, não duplica");
+  assert.ok(d.sales.some((s) => s.customer === "Lucas Teste"), "venda lançada no painel continua");
+  const b = fromSheet.find((s) => s.customer === "Cliente B");
+  assert.equal(b.sold_on, "2026-11-05");
+  assert.equal(calc.row(b, d.params).balance, 54);
+  assert.equal(d.goal.count, 20);
+
+  // Exporta a planilha atualizada e confere as contas.
+  const ex = await call("/sales.xlsx");
+  assert.equal(ex.status, 200);
+  const back = new ExcelJS.Workbook();
+  await back.xlsx.load(ex.data);
+  assert.deepEqual(back.worksheets.map((w) => w.name), ["Painel", "Vendas", "Mais vendidos", "Parâmetros"]);
+  const vendas = back.getWorksheet("Vendas");
+  const lucasRow = [...Array(vendas.rowCount).keys()].map((i) => vendas.getRow(i + 1)).find((r) => r.getCell(3).value === "Lucas Teste");
+  assert.equal(lucasRow.getCell(13).value, 60.5);
+  assert.equal(lucasRow.getCell(17).value, 35);
+
+  // Pedido do site cancelado sai do controle.
+  const { rows: [o] } = await pool.query("SELECT id FROM orders WHERE public_id = $1", [order]);
+  await realFetch(`${base}/api/admin/orders/${o.id}`, { method: "PATCH", headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify({ status: "cancelado" }) });
+  d = (await call("/sales")).data;
+  assert.equal(d.sales.filter((s) => s.order_ref === order + "#0").length, 0);
+
+  // Editar e apagar.
+  const up = await call(`/sales/${lucas.data.id}`, { method: "PUT", json: { ...lucas.data, received: 150 } });
+  assert.equal(up.data.received, 150);
+  assert.equal((await call(`/sales/${lucas.data.id}`, { method: "DELETE" })).status, 200);
+  assert.equal((await call(`/sales/${lucas.data.id}`, { method: "DELETE" })).status, 404);
+});

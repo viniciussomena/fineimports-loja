@@ -68,3 +68,21 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--in
 .btn.hold::before{content:"";position:absolute;inset:0;background:rgba(190,40,60,.22);transform:scaleX(0);transform-origin:left;transition:transform .2s;pointer-events:none}
 .btn.hold.holding::before{transform:scaleX(1);transition:transform var(--hold,1.2s) linear}
 .ok{color:var(--ok,#3fb27f)}
+
+/* Controle de vendas */
+.neg{color:var(--bad)}.warn{color:var(--warn)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table.flat tbody tr{cursor:default}table.flat tbody tr:hover{background:none}
+tr.tot td{font-weight:600;background:#FAFBFC;cursor:default}
+.sbars{display:grid;gap:10px;margin-top:12px}
+.sbar{display:grid;grid-template-columns:96px 1fr auto;gap:10px;align-items:center}
+.sbar>div{background:#EEF0F3;height:14px}.sbar i{display:block;height:100%}
+.sbar b{font-weight:500;font-size:13px;min-width:84px;text-align:right}
+.prog{background:#EEF0F3;height:10px;margin:2px 0 4px}.prog i{display:block;height:100%;background:var(--gold)}
+table.params input{width:100%;min-width:78px;padding:7px;border:1px solid var(--line)}
+table.params input[data-k="min_margin"]{width:60px;min-width:0}
+@media(max-width:720px){.grid3{grid-template-columns:1fr 1fr}.sbar{grid-template-columns:72px 1fr auto}}
+.slist{display:none}
+.srow{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-top:0;padding:12px 14px;cursor:pointer;font:inherit;color:inherit}
+.slist .srow:first-child{border-top:1px solid var(--line)}.srow .num{text-align:right;white-space:nowrap}.srow.tot{background:#FAFBFC;cursor:default}
+@media(max-width:720px){.slist{display:block}.stable{display:none}.sbar b{min-width:0}}

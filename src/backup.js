@@ -10,7 +10,7 @@ const { all, DATA_DIR } = require("./db");
 
 const DIR = path.join(DATA_DIR, "backups");
 const KEEP = Math.max(1, Number(process.env.BACKUP_KEEP) || 14);
-const TABLES = ["products", "settings", "customers", "orders"];
+const TABLES = ["products", "settings", "customers", "orders", "sales"];
 
 async function dump(file) {
   const data = { format: "fineimports-backup-1", created_at: new Date().toISOString(), tables: {} };

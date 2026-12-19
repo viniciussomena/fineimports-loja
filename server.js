@@ -14,6 +14,7 @@ const legal = require("./src/legal");
 const backup = require("./src/backup");
 const notify = require("./src/notify");
 const customers = require("./src/customers");
+const sales = require("./src/sales");
 
 // Em produção, o servidor se recusa a subir com configuração insegura.
 // Render informa o endereço público sozinho; vale como PUBLIC_URL se ela não foi preenchida.
@@ -557,6 +558,31 @@ admin.post("/customers", wrap(async (req, res) => {
 admin.delete("/customers/:id", wrap(async (req, res) => {
   if (!(await customers.remove(req.params.id))) return res.status(404).json({ error: "Cliente não encontrado" });
   res.json({ ok: true });
+}));
+
+// Controle de vendas (aba "Vendas" do painel).
+admin.get("/sales", wrap(async (_req, res) => res.json(await sales.list())));
+admin.post("/sales", wrap(async (req, res) => res.json(await sales.create(req.body || {}))));
+admin.put("/sales/:id", wrap(async (req, res) => {
+  const s = await sales.update(req.params.id, req.body || {});
+  if (!s) return res.status(404).json({ error: "Venda não encontrada" });
+  res.json(s);
+}));
+admin.delete("/sales/:id", wrap(async (req, res) => {
+  if (!(await sales.remove(req.params.id))) return res.status(404).json({ error: "Venda não encontrada" });
+  res.json({ ok: true });
+}));
+admin.put("/sales-config", wrap(async (req, res) => res.json(await sales.saveConfig(req.body || {}))));
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+admin.post("/sales/import", express.raw({ type: () => true, limit: "10mb" }), wrap(async (req, res) => {
+  if (!Buffer.isBuffer(req.body) || req.body[0] !== 0x50 || req.body[1] !== 0x4b) return res.status(400).json({ error: "Envie o arquivo da planilha (.xlsx)" });
+  res.json(await sales.importXlsx(req.body));
+}));
+admin.get("/sales.xlsx", wrap(async (_req, res) => {
+  const buf = await sales.exportXlsx();
+  res.setHeader("Content-Type", XLSX);
+  res.setHeader("Content-Disposition", `attachment; filename="FINE_Imports_Controle_de_Vendas_${new Date().toISOString().slice(0, 10)}.xlsx"`);
+  res.send(Buffer.from(buf));
 }));
 
 // Situação do pagamento pelo site (para o painel mostrar o que falta).

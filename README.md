@@ -18,6 +18,18 @@ npm start               # http://localhost:3000  ·  painel: http://localhost:30
 npm test                # testes automáticos da API (usam um Postgres local: TEST_DATABASE_URL, padrão porta 5433)
 ```
 
+## Controle de vendas (aba "Vendas" do painel)
+
+A planilha "Controle de Vendas" dentro do painel: **Painel** (faturamento, custo, lucro, margem, ticket médio,
+meta do mês, valores a receber, desempenho por produto e top 3), **Vendas** (registro), **Mais vendidos** e **Parâmetros**
+(preço, custo de compra e de entrega por produto). As contas são as mesmas da planilha (`admin/sales-calc.js`).
+
+- **Vendas do site** entram sozinhas quando o pedido é pago (e saem se for cancelado ou reembolsado).
+- **Vendas do WhatsApp / em mãos**: botão "+ Nova venda". Pagamento parcial: preencha "Já recebido" e "Receber até".
+- **Importar planilha**: traz as abas Vendas e Parâmetros do .xlsx; reimportar substitui só as vendas da importação anterior.
+- **Baixar planilha**: gera um .xlsx com Painel, Vendas, Mais vendidos e Parâmetros.
+- Os dados ficam só no banco (tabela `sales`), nunca no código: o repositório é público.
+
 ## Pix na tela da loja
 
 O cliente escolhe **Pix** e vê o **código copia e cola** e o **QR Code** na própria loja, com o valor exato do

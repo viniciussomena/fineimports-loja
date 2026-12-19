@@ -16,6 +16,8 @@ types.setTypeParser(1700, (v) => Number(v));
 const parseTs = types.getTypeParser(1184);
 const fmtTs = (d) => d.toISOString().replace("T", " ").slice(0, 19);
 types.setTypeParser(1184, (v) => fmtTs(parseTs(v)));
+// Colunas "date" (controle de vendas) ficam como texto "AAAA-MM-DD", sem fuso horário.
+types.setTypeParser(1082, (v) => v);
 
 function sslFor(url) {
   if (!url || /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url) || /host=\/|%2F/i.test(url)) return false;
