@@ -32,7 +32,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .brandnote{flex-basis:100%;max-width:640px;margin:14px auto 0;font-size:11px;line-height:1.6;color:var(--mute);text-transform:none;letter-spacing:0}
 .ck{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:5;max-width:560px;margin:0 auto;background:#0B1A33;color:#fff;padding:14px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:400 13px/1.5 Inter,sans-serif;text-transform:none;letter-spacing:0}
-.ck p{margin:0;flex:1}.ck a{color:var(--gold);text-decoration:underline;text-underline-offset:2px}.ck button{background:var(--gold);color:#0B1A33;border:0;font:600 12px Inter,sans-serif;letter-spacing:.1em;padding:12px 16px;min-height:44px;cursor:pointer}
+.ck[hidden]{display:none}.ck p{margin:0;flex:1}.ck a{color:var(--gold);text-decoration:underline;text-underline-offset:2px}.ck button{background:var(--gold);color:#0B1A33;border:0;font:600 12px Inter,sans-serif;letter-spacing:.1em;padding:12px 16px;min-height:44px;cursor:pointer}
 body.ckon{padding-bottom:150px}
 body.ckon #vtab{bottom:calc(env(safe-area-inset-bottom,0px) + 104px)}
 .bar{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 16px) 20px 16px;color:#fff}
@@ -438,7 +438,7 @@ footer .legal{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap}footer .legal
   <button class="skip" type="button" data-vclose>Agora não</button>
  </form></div>
 </dialog>
-<button id="vtab" type="button" hidden data-voucher>Ganhe 10% OFF</button>
+<button id="vtab" type="button" hidden data-voucher>10% OFF na 1ª compra</button>
 <dialog id="menu" class="full menu" aria-label="Menu">
  <div class="ph"><span></span><button class="x" data-close aria-label="Fechar">×</button></div>
  <div class="mb">
@@ -630,7 +630,7 @@ function totalsBlock(){
  h+='<div class="pr"><b>TOTAL</b><b>'+brl(sub-off)+'</b></div>';
  if(c&&c.promo){if(!off&&c.min&&sub<c.min)h+='<p class="cupn">O cupom '+esc(c.code)+' vale para compras a partir de '+brl(c.min)+'.</p>';h+='<button class="vlink" type="button" data-cuprm>Remover o cupom '+esc(c.code)+'</button>'}
  else h+='<details class="cupf"><summary>Tenho um cupom de desconto</summary><div class="cupr"><input id="cupIn" aria-label="Código do cupom" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"><button class="btn2" type="button" data-cupok>Aplicar</button></div><p class="cupm" id="cupMsg" role="status"></p></details>';
- if(!c&&couponPct())h+='<button class="vlink" type="button" data-voucher>Ganhe '+couponPct()+'% OFF nesta compra: resgatar meu voucher →</button>';
+ if(!c&&couponPct())h+='<button class="vlink" type="button" data-voucher>Primeira compra? Ganhe '+couponPct()+'% OFF: resgatar meu voucher →</button>';
  return h;
 }
 function giftBlock(amount){
@@ -844,7 +844,7 @@ function voucherHTML(r,name){
  var first=esc((name||"").split(" ")[0]);
  if(r&&r.returning)return '<p>Que bom te ver de novo, '+first+'! Você já é cliente FINE.</p><p>O voucher de boas-vindas é só para a primeira compra, mas agora você recebe nossas ofertas exclusivas de cliente.</p><button class="btn2 g" type="button" id="vGo">Ver perfumes</button>';
  if(!r||!r.coupon)return '<p>Obrigado, '+first+'! Cadastro feito.</p>';
- return (r.used?'<p>'+first+', você já tem um cadastro com a gente. Seu código de cliente é:</p>':'<p>Pronto, '+first+'! Este é o seu voucher de <b>'+(r.percent||couponPct())+'% OFF</b>:</p>')
+ return (r.used?'<p>'+first+', você já tem um cadastro com a gente. Seu código de cliente é:</p>':'<p>Pronto, '+first+'! Este é o seu voucher de <b>'+(r.percent||couponPct())+'% OFF</b>, válido só na primeira compra:</p>')
   +'<div class="code" id="vCode">'+esc(r.coupon)+'</div>'
   +(r.used?'<p>O desconto de boas-vindas já foi usado em uma compra anterior.</p>':'<p>Já deixamos o desconto aplicado na sua sacola. Vale para 1 compra, no site ou pelo WhatsApp.</p>')
   +'<button class="btn2" type="button" id="vCopy">Copiar código</button><button class="btn2 g" type="button" id="vGo">Ver perfumes</button>';
@@ -861,7 +861,7 @@ function openVoucher(){
 function closeVoucher(){if($("vch").open)$("vch").close();if(!COUPON)$("vtab").hidden=false;try{localStorage.setItem(VSKIP,String(Date.now()))}catch(e){}}
 function voucherInit(){
  var pct=couponPct();if(!pct)return;
- $("vPct").textContent=pct;$("vtab").textContent="Ganhe "+pct+"% OFF";
+ $("vPct").textContent=pct;$("vtab").textContent=pct+"% OFF na 1ª compra";
  if(CFG.consent_text)$("v_okText").textContent=CFG.consent_text;
  document.addEventListener("click",function(e){
   if(e.target.closest("[data-voucher]")){e.preventDefault();if($("bag").open)$("bag").close();openVoucher()}
@@ -921,7 +921,7 @@ function accPanel(){
  var c=activeCoupon();
  return '<div class="acc"><dl><dt>Nome</dt><dd>'+esc(ME.name)+'</dd><dt>WhatsApp</dt><dd>'+esc(ME.phone?fmtPhone(ME.phone):"—")+'</dd><dt>E-mail</dt><dd>'+esc(ME.email||"—")+'</dd></dl>'
   +(ME.offers?'<p>Você faz parte do Clube FINE e recebe nossas ofertas. Para sair, responda SAIR em qualquer mensagem.</p>':'<p>Quer receber lançamentos e ofertas exclusivas?'+(couponPct()?' Ganhe <b>'+couponPct()+'% OFF</b> na primeira compra.':'')+'</p><button class="btn2" type="button" id="aOffers">Quero receber ofertas</button>')
-  +(c&&!c.used?'<p>Seu voucher de '+c.pct+'% OFF: <b>'+esc(c.code)+'</b> (já aplicado na sacola).</p>':'')
+  +(c&&!c.used?'<p>Seu voucher de '+c.pct+'% OFF na primeira compra: <b>'+esc(c.code)+'</b> (já aplicado na sacola).</p>':'')
   +'<p class="msg" id="a_msg" role="alert"></p>'
   +'<button class="btn2 g" type="button" id="aFav">Ver meus favoritos</button>'
   +'<details><summary class="skip" style="text-align:center">Trocar senha</summary><form id="aPass" novalidate><label class="fl" for="a_cur">Senha atual</label><input id="a_cur" type="password" autocomplete="current-password"><label class="fl" for="a_new">Nova senha (mínimo 8)</label><input id="a_new" type="password" autocomplete="new-password" minlength="8"><button class="btn2" type="submit">Salvar nova senha</button></form></details>'
@@ -965,7 +965,7 @@ function signedIn(r,isNew){
  var fn=PENDING;PENDING=null;var d=$("vch");
  if(isNew&&r.coupon&&!fn){$("vBody").innerHTML='<div class="done">'+voucherHTML(r,ME.name)+'</div>';bindVoucherButtons($("vBody"));return}
  d.close();if(fn)fn();
- if(window.balloon)setTimeout(function(){balloon(isNew?(r.coupon&&!r.used?"Conta criada! Voucher de "+(r.percent||couponPct())+"% OFF aplicado ✓":"Conta criada, bem-vindo(a)!"):"Olá de novo, "+(ME.first_name||"")+"!")},fn?900:50);
+ if(window.balloon)setTimeout(function(){balloon(isNew?(r.coupon&&!r.used?"Conta criada! "+(r.percent||couponPct())+"% OFF na 1ª compra aplicado ✓":"Conta criada, bem-vindo(a)!"):"Olá de novo, "+(ME.first_name||"")+"!")},fn?900:50);
 }
 function accUI(){$("ab").classList.toggle("on",!!ME);$("ab").setAttribute("aria-label",ME?"Minha conta ("+ME.first_name+")":"Entrar ou criar conta");$("vtab").hidden=!!ME||CFG.require_account===false;renderClub();if(window.render&&$("cat").open)render();if($("bag").open)renderBag()}
 // Seção Clube FINE: com conta, vira o atalho para as ofertas; sem conta, chama para o cadastro.
@@ -975,7 +975,7 @@ function renderClub(){var box=$("clubBox");if(!box)return;
   :'<div class="done"><b>Olá, '+esc(ME.first_name)+'</b><p>Quer receber lançamentos e ofertas exclusivas no WhatsApp e e-mail?</p><button class="btn2 g" type="button" data-acc>Quero receber ofertas</button></div>';
 }
 function accInit(){
- $("vtab").textContent=couponPct()?"Criar conta · "+couponPct()+"% OFF":"Entrar · criar conta";
+ $("vtab").textContent=couponPct()?"Criar conta · "+couponPct()+"% OFF na 1ª compra":"Entrar · criar conta";
  document.addEventListener("click",function(e){
   var a=e.target.closest("[data-acc],[data-voucher],[data-club]");
   if(a){e.preventDefault();var m=$("menu");if(m&&m.open)m.close();if(a.hasAttribute("data-club")&&ME){$("clube").scrollIntoView({behavior:"smooth"});return}openAcc(a.dataset.acc||(ME?null:"signup"));return}
@@ -1024,8 +1024,9 @@ var ST_TXT={
  verificar_valor:["Pagamento em análise","Recebemos um pagamento e estamos conferindo. Vamos falar com você pelo WhatsApp."],
  enviado:["Pedido enviado","Seu pedido já está a caminho."],entregue:["Pedido entregue","Obrigado por comprar com a FINE Imports!"],
  reembolsado:["Pagamento reembolsado","Este pagamento foi devolvido."]};
+var PAYID="";
 function showStatus(id,tries){
- fetch("/api/orders/"+encodeURIComponent(id)).then(function(r){return r.json()}).then(function(o){
+ fetch("/api/orders/"+encodeURIComponent(id)+(PAYID?"?payment_id="+encodeURIComponent(PAYID):"")).then(function(r){return r.json()}).then(function(o){
   if(!o.status){$("stb").innerHTML='<p>Pedido não encontrado.</p>';return}
   var pixWait=o.status==="aguardando_pagamento"&&/^pix/.test(o.pay_method||"");
   var t=ST_TXT[pixWait?"aguardando_pix":o.status]||[o.status,""];
@@ -1033,7 +1034,7 @@ function showStatus(id,tries){
   $("stb").innerHTML='<div class="big">'+t[0]+'</div><p>'+t[1]+'</p><p>Número do pedido:<br><span class="code">'+esc(o.public_id)+'</span></p><p>Total: <b>'+brl(o.total)+'</b></p><a class="btn2 g" target="_blank" rel="noopener" href="'+wa("Oii! Fiz o pedido "+o.public_id+" no site da FINE Imports.")+'">FALAR NO WHATSAPP SOBRE O PEDIDO</a>';
   if(!$("st").open)$("st").showModal();
   if(pixWait){if(!tries)fetch("/api/orders/"+encodeURIComponent(id)+"/pix").then(function(r){return r.ok?r.json():null}).then(function(p){if(p&&$("st").open){$("stb").insertAdjacentHTML("beforeend",pixBox(o.public_id,p));wirePix($("stb"));watchPix($("stb"),o.public_id)}}).catch(function(){});return}
-  if(o.status==="aguardando_pagamento"&&(tries||0)<24)setTimeout(function(){if($("st").open)showStatus(id,(tries||0)+1)},5000);
+  if(o.status==="aguardando_pagamento"&&(tries||0)<40)setTimeout(function(){if($("st").open)showStatus(id,(tries||0)+1)},(tries||0)<10?3000:6000);
  }).catch(function(){});
 }
 
@@ -1069,7 +1070,7 @@ function boot(){
   if(CFG.online_payment)$("payInfo").textContent=(CFG.pay_pix&&CFG.pay_card?"Pix ou cartão de crédito pelo site":CFG.pay_pix?"Pix pelo site":"Pix, cartão de crédito ou boleto pelo site (Mercado Pago)")+", ou combine pelo WhatsApp.";
   loadCoupon();loadBag();upd();checkCoupon();preloadPhotos();cookieNotice();
   return fetch("/api/account",{cache:"no-store"}).then(function(r){return r.ok?r.json():{}}).catch(function(){return {}}).then(function(a){ME=a.customer||null;if(ME)setFavs(Array.from(new Set(favList().concat(ME.favorites||[]))));accInit();if(ME)syncBag();
-  var q=new URLSearchParams(location.search),pid=q.get("pedido"),cup=q.get("cupom");
+  var q=new URLSearchParams(location.search),pid=q.get("pedido"),cup=q.get("cupom");PAYID=/^\d{6,20}$/.test(q.get("payment_id")||"")?q.get("payment_id"):/^\d{6,20}$/.test(q.get("collection_id")||"")?q.get("collection_id"):"";
   if(cup){applyPromo(cup);history.replaceState(null,"",location.pathname)}
   if(pid){showStatus(pid,0);history.replaceState(null,"",location.pathname+(/pending|in_process/.test(location.search)?"?status=pending":""))}
   });

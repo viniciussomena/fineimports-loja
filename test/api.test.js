@@ -1079,7 +1079,7 @@ test("cartão: ao voltar do Mercado Pago, a tela do pedido confirma o pagamento 
   const r = await (await post("/api/checkout", { ...customer, email: "cartao@exemplo.com", phone: "82 95555-4444", items: [{ code: "M43", size: "15 ML", q: 1 }], method: "card" }, { "X-Forwarded-For": "10.6.0.1" })).json();
   assert.ok(r.url);
   payments["990001"] = { id: 990001, status: "approved", external_reference: r.order, transaction_amount: r.total, payment_method_id: "visa" };
-  const st = await (await realFetch(base + "/api/orders/" + r.order)).json();
+  const st = await (await realFetch(base + "/api/orders/" + r.order + "?payment_id=990001")).json();
   assert.equal(st.status, "pago");
   assert.equal(st.channel, undefined);
   await new Promise((ok) => setTimeout(ok, 50));

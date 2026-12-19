@@ -317,7 +317,13 @@ app.get("/api/orders/:pid", wrap(async (req, res) => {
   if ((o.pay_method === "pix_mp" || (o.pay_method === "card" && o.channel === "online")) && o.status === "aguardando_pagamento" && mp.enabled() && Date.now() - (lastPixCheck.get(pid) || 0) > 15e3) {
     lastPixCheck.set(pid, Date.now());
     if (lastPixCheck.size > 5000) lastPixCheck.clear();
-    try { if (await syncOrder(pid)) o = await q(); } catch (e) { console.error("consulta do Pix", pid, e.message); }
+    // Cartão: o Mercado Pago devolve o cliente com o número do pagamento (payment_id). Consultar esse pagamento direto
+    // é instantâneo; a busca por pedido pode demorar alguns segundos para achar o pagamento novo.
+    const payId = /^\d{6,20}$/.test(String(req.query.payment_id || "")) ? String(req.query.payment_id) : null;
+    try {
+      const r = payId ? await applyPayment(payId).catch(() => null) : null;
+      if (r && r.order === pid) o = await q(); else if (await syncOrder(pid)) o = await q();
+    } catch (e) { console.error("consulta do pagamento", pid, e.message); }
   }
   delete o.channel;
   res.set("Cache-Control", "no-store").json(o);
