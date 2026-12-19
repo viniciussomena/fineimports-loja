@@ -255,6 +255,14 @@ footer .legal{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap}footer .legal
 .stbox{text-transform:none;letter-spacing:0;font-size:15px;line-height:1.6}
 .stbox .big{font:400 26px/1.25 "Bodoni Moda",Georgia,serif;margin:10px 0 14px}
 .stbox .code{font:500 13px ui-monospace,Menlo,monospace;background:var(--tile);padding:10px 12px;display:inline-block;margin:6px 0}
+/* Pix direto: QR Code e copia e cola */
+.pix{text-transform:none;letter-spacing:0;font-size:15px;line-height:1.6;text-align:center}
+.pix .qr{width:220px;max-width:70vw;margin:14px auto 6px;background:#fff;padding:8px;border:1px solid var(--line)}
+.pix .qr svg{display:block;width:100%;height:auto}
+.pix .amt{font:400 30px/1.2 "Bodoni Moda",Georgia,serif;margin:6px 0 2px}
+.pix textarea{width:100%;min-height:92px;font:500 12px/1.45 ui-monospace,Menlo,monospace;padding:10px;border:1px solid var(--line);background:var(--tile);resize:none;word-break:break-all;text-transform:none;letter-spacing:0}
+.pix ol{text-align:left;padding-left:20px;margin:14px 0;font-size:14px}
+.pix .obs{text-align:left}
 
 /* ===== Microanimações (public/motion.js) ===== */
 .tabs{position:relative}
@@ -553,7 +561,7 @@ function preloadPhotos(){Object.keys(PHOTO).forEach(function(c){new Image().src=
 function notesBlock(c){var n=window.PerfumeNotes&&PerfumeNotes.get(c);if(!n)return"";
  return '<div class="notes"><div class="l">NOTAS OLFATIVAS</div><div class="nr"><b>FAMÍLIA</b><span>'+esc(n.family)+'</span></div><div class="nr"><b>TOPO</b><span>'+esc(n.top)+'</span></div><div class="nr"><b>CORAÇÃO</b><span>'+esc(n.heart)+'</span></div><div class="nr"><b>FUNDO</b><span>'+esc(n.base)+'</span></div><div class="nr"><b>IDEAL PARA</b><span>'+esc(n.ideal)+'</span></div><small>Baseado nos perfis das fragrâncias de referência. Pode haver pequenas diferenças.</small></div>'}
 function openPay(){
- $("pb").innerHTML=(CFG.online_payment?'<div class="pcard"><div class="l2">PAGUE PELO SITE</div><p>Pix, cartão de crédito (com parcelamento) ou boleto, em ambiente seguro do Mercado Pago. O pedido é confirmado na hora em que o pagamento é aprovado.</p><button class="btn2 g" data-bag>IR PARA A SACOLA</button></div>':'')
+ $("pb").innerHTML=(CFG.online_payment?'<div class="pcard"><div class="l2">PAGUE PELO SITE</div><p>'+payText()+'</p><button class="btn2 g" data-bag>IR PARA A SACOLA</button></div>':'')
   +'<div class="pcard"><div class="l2">PELO WHATSAPP</div><p>Prefere falar com a gente? Envie o pedido pelo WhatsApp e combine pagamento e entrega com a nossa equipe.</p><a class="btn2'+(CFG.online_payment?'':' g')+'" href="'+wa(MSG.e)+'" target="_blank" rel="noopener">COMBINAR PELO WHATSAPP</a></div>';
  if($("menu").open)$("menu").close();if(!$("pay").open)$("pay").showModal();
 }
@@ -596,7 +604,7 @@ function renderBag(){
   var perfume=!!perf(x.c),kit=x.c==="KIT";
   var size=perfume||kit?'<select data-size="'+i+'" aria-label="Tamanho de '+esc(x.n)+'">'+Object.keys(PRICE).map(function(z){var selected=perfume?x.s===z:x.s.indexOf(z)===0;return '<option value="'+z+'"'+(selected?' selected':'')+'>'+z.toLowerCase()+(kit?' + hidratante 250 g':'')+'</option>'}).join("")+'</select>':'<span class="obs">'+esc(x.s)+'</span>';
   return '<div class="bi"><div><b>'+(perfume?x.c+' ':'')+esc(x.n)+'</b>'+size+'</div><div class="lp">'+brl(x.q*ShopRules.itemPrice(x))+'</div><div class="qt"><button data-q="'+i+'|-1" aria-label="Diminuir quantidade de '+esc(x.n)+'">−</button><input type="number" min="1" max="20" step="1" value="'+x.q+'" data-qty="'+i+'" aria-label="Quantidade de '+esc(x.n)+'"><button data-q="'+i+'|1" aria-label="Aumentar quantidade de '+esc(x.n)+'">+</button><button data-remove="'+i+'" aria-label="Remover '+esc(x.n)+'">×</button></div></div>';
- }).join("")+totalsBlock()+giftBlock(bagSum())+(CFG.online_payment?'<button class="btn2 g" id="payOnline">Pagar pelo site · Pix ou cartão</button><div class="or">OU</div>':'')
+ }).join("")+totalsBlock()+giftBlock(bagSum())+(CFG.online_payment?'<button class="btn2 g" id="payOnline">Pagar pelo site · '+(CFG.pay_pix&&!CFG.pay_card?'Pix':'Pix ou cartão')+'</button><div class="or">OU</div>':'')
   +'<a class="btn2'+(CFG.online_payment?'':' g')+'" id="finishWhatsApp" target="_blank" rel="noopener" href="'+wa(orderMsg())+'">Finalizar pelo WhatsApp</a><button class="btn2" data-close2>CONTINUAR COMPRANDO</button><button class="btn2 hold" type="button" data-hold data-hold-ms="1100" aria-label="Esvaziar sacola: mantenha pressionado">SEGURE PARA ESVAZIAR A SACOLA</button>';
  function refresh(){upd();renderBag()}
  b.querySelectorAll("[data-q]").forEach(function(k){k.onclick=function(){var a=k.dataset.q.split("|"),x=BAG[+a[0]];x.q=Math.min(20,x.q+(+a[1]));if(x.q<1)BAG.splice(+a[0],1);refresh()}});
@@ -637,7 +645,10 @@ function logWhatsApp(){try{navigator.sendBeacon("/api/orders/whatsapp",new Blob(
 function postJSON(url,body){return fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||"Erro");return d})})}
 
 // ---- Checkout (pagamento pelo site) ----
-var CO={name:"",email:"",phone:"",cep:"",street:"",number:"",complement:"",district:"",city:"",uf:"",ship:"",options:null};
+var CO={name:"",email:"",phone:"",cep:"",street:"",number:"",complement:"",district:"",city:"",uf:"",ship:"",options:null,pay:""};
+// Formas de pagamento pelo site: Pix direto na conta da loja e/ou cartão pelo Mercado Pago.
+function payMethods(){var m=[];if(CFG.pay_pix)m.push("pix");if(CFG.pay_card)m.push("card");return m}
+function chosenPay(){var m=payMethods();if(m.indexOf(CO.pay)<0)CO.pay=m[0]||"";return CO.pay}
 function field(id,label,attrs){return '<label class="fl" for="co_'+id+'">'+label+'</label><input id="co_'+id+'" data-co="'+id+'" value="'+esc(CO[id]||"")+'" '+(attrs||"")+'>'}
 function shipOptions(){
  var o=CO.options;
@@ -661,13 +672,18 @@ function renderCheckout(){
  if(ship&&ship.id!=="pickup"){
   h+=(CFG.shipping_quotes?'':field("cep","CEP",'inputmode="numeric" maxlength="9"'))+field("street","Rua",'autocomplete="address-line1"')+'<div class="row"><div>'+field("number","Número")+'</div><div>'+field("complement","Complemento")+'</div></div>'+field("district","Bairro")+'<div class="row3"><div>'+field("city","Cidade",'autocomplete="address-level2"')+'</div><div>'+field("uf","UF",'maxlength="2" autocomplete="address-level1"')+'</div></div>';
  }
+ var pm=payMethods(),pm1=chosenPay();
+ h+='<h4>Pagamento</h4>';
+ if(pm.length>1)h+=pm.map(function(m){return '<label class="ship"><input type="radio" name="pay" value="'+m+'"'+(m===pm1?' checked':'')+'><span><b>'+(m==="pix"?'Pix':'Cartão de crédito')+'</b><small>'+(m==="pix"?'Código copia e cola e QR Code, na hora':'Em ambiente seguro do Mercado Pago, com parcelamento')+'</small></span></label>'}).join("");
+ else h+='<p class="obs">'+(pm1==="pix"?'Pagamento por Pix: o código copia e cola e o QR Code aparecem na próxima tela.':'Pagamento com cartão em ambiente seguro do Mercado Pago.')+'</p>';
  h+='<div class="pr" style="margin-top:18px"><b>TOTAL</b><b>'+brl(sub-off+(ship?ship.price:0))+'</b></div>';
  h+='<label class="ok"><input type="checkbox" id="co_mkt"'+(CO.marketing?' checked':'')+'><span>'+esc(CFG.consent_text||"Aceito receber ofertas da FINE Imports por WhatsApp e e-mail.")+' (opcional)</span></label>';
- h+='<div class="err" id="coErr" role="alert"></div><button class="btn2 g" id="coPay">IR PARA O PAGAMENTO</button><p class="obs">Você será levado ao Mercado Pago para pagar com Pix, cartão ou boleto. Ao concluir, volta para cá com a confirmação.</p><p class="obs">Ao continuar, você concorda com os <a href="/termos" target="_blank" rel="noopener">Termos de uso</a>, a <a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a> e a política de <a href="/trocas" target="_blank" rel="noopener">Trocas, devoluções e reembolso</a> (arrependimento em até 7 dias).</p></div>';
+ h+='<div class="err" id="coErr" role="alert"></div><button class="btn2 g" id="coPay">'+payLabel()+'</button><p class="obs">'+(pm1==="pix"?'Você verá o Pix com o valor exato do pedido. Confirmamos o pagamento e avisamos por e-mail e WhatsApp.':CFG.pay_pix?'Você será levado ao Mercado Pago para pagar com cartão. Ao concluir, volta para cá com a confirmação.':'Você será levado ao Mercado Pago para pagar com Pix, cartão ou boleto. Ao concluir, volta para cá com a confirmação.')+'</p><p class="obs">Ao continuar, você concorda com os <a href="/termos" target="_blank" rel="noopener">Termos de uso</a>, a <a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a> e a política de <a href="/trocas" target="_blank" rel="noopener">Trocas, devoluções e reembolso</a> (arrependimento em até 7 dias).</p></div>';
  b.innerHTML=h;$("bag").scrollTop=0;
  b.querySelectorAll("[data-co]").forEach(function(i){i.oninput=function(){CO[i.dataset.co]=i.value}});
  $("coBack").onclick=renderBag;
  b.querySelectorAll('input[name="ship"]').forEach(function(r){r.onchange=function(){CO.ship=r.value;renderCheckout()}});
+ b.querySelectorAll('input[name="pay"]').forEach(function(r){r.onchange=function(){CO.pay=r.value;renderCheckout()}});
  var cep=$("co_cep");if(cep)cep.onchange=function(){lookupCep(CO.cep)};
  var qb=$("coQuote");if(qb)qb.onclick=function(){quote(qb)};
  $("coPay").onclick=function(){pay($("coPay"))};
@@ -685,17 +701,36 @@ function lookupCep(c){c=String(c||"").replace(/\D/g,"");if(c.length!==8)return;
  fetch("https://viacep.com.br/ws/"+c+"/json/").then(function(r){return r.json()}).then(function(d){if(d.erro)return;
   CO.street=CO.street||d.logradouro||"";CO.district=CO.district||d.bairro||"";CO.city=d.localidade||CO.city;CO.uf=d.uf||CO.uf;
   ["street","district","city","uf"].forEach(function(k){var i=$("co_"+k);if(i)i.value=CO[k]})}).catch(function(){})}
+function payText(){return CFG.pay_pix&&CFG.pay_card?"Pix na hora, com código copia e cola, ou cartão de crédito com parcelamento em ambiente seguro do Mercado Pago.":CFG.pay_pix?"Pix na hora, com código copia e cola e QR Code no valor exato do pedido.":"Pix, cartão de crédito (com parcelamento) ou boleto, em ambiente seguro do Mercado Pago. O pedido é confirmado na hora em que o pagamento é aprovado."}
+function payLabel(){return chosenPay()==="pix"?"GERAR PIX":"IR PARA O PAGAMENTO"}
 function pay(btn){
  var ship=chosenShip();if(!ship){err("Escolha a forma de entrega.");return}
- btn.disabled=true;btn.textContent="GERANDO PAGAMENTO…";err("");
- postJSON("/api/checkout",{items:apiItems(),gift:GIFT,name:CO.name,email:CO.email,phone:CO.phone,cep:CO.cep,shipping:ship.id,marketing:!!CO.marketing,coupon:bagOff()?COUPON.code:undefined,
+ btn.disabled=true;btn.textContent=chosenPay()==="pix"?"GERANDO PIX…":"GERANDO PAGAMENTO…";err("");
+ postJSON("/api/checkout",{items:apiItems(),gift:GIFT,name:CO.name,email:CO.email,phone:CO.phone,cep:CO.cep,shipping:ship.id,marketing:!!CO.marketing,coupon:bagOff()?COUPON.code:undefined,method:chosenPay(),
   address:{street:CO.street,number:CO.number,complement:CO.complement,district:CO.district,city:CO.city,uf:CO.uf}})
-  .then(function(d){try{localStorage.setItem("fine_last_order",d.order)}catch(e){}location.href=d.url})
+  .then(function(d){try{localStorage.setItem("fine_last_order",d.order)}catch(e){}
+   // Pix: o pedido já existe; a sacola esvazia e a tela mostra o código para pagar.
+   if(d.pix){clearBag();$("bb").innerHTML='<div class="co">'+pixBox(d.order,d.pix)+'<button class="btn2" data-close2>CONTINUAR NA LOJA</button></div>';wirePix($("bb"));$("bb").querySelector("[data-close2]").onclick=function(){$("bag").close()};$("bag").scrollTop=0;return}
+   location.href=d.url})
   .catch(function(e){
    // Cupom recusado pelo servidor: tira o desconto da tela e mostra o motivo.
    if(/cupom/i.test(e.message)&&COUPON){if(/usado/.test(e.message))COUPON.used=true;else COUPON=null;saveCoupon();renderCheckout()}
-   err(e.message);var b2=$("coPay");if(b2){b2.disabled=false;b2.textContent="IR PARA O PAGAMENTO"}});
+   err(e.message);var b2=$("coPay");if(b2){b2.disabled=false;b2.textContent=payLabel()}});
 }
+// Tela do Pix: QR Code (SVG gerado pelo servidor), código copia e cola e passo a passo.
+function pixBox(id,p){
+ return '<div class="pix"><h4>Pague com Pix</h4><div class="amt">'+brl(p.amount)+'</div><small style="color:var(--mute)">Pedido '+esc(id)+' · para '+esc(p.name)+'</small>'
+  +'<div class="qr" role="img" aria-label="QR Code do Pix">'+p.svg+'</div>'
+  +'<label class="fl" for="pixCode" style="text-align:left">Pix copia e cola</label><textarea id="pixCode" readonly>'+esc(p.code)+'</textarea>'
+  +'<button class="btn2 g" type="button" id="pixCopy">COPIAR CÓDIGO PIX</button>'
+  +'<ol><li>Abra o app do seu banco e escolha <b>Pix copia e cola</b> (ou leia o QR Code).</li><li>Cole o código: o valor de <b>'+brl(p.amount)+'</b> já vem preenchido.</li><li>Confirme o pagamento. Assim que o Pix cair, confirmamos o pedido e avisamos você.</li></ol>'
+  +'<p class="obs">Também mandamos este código para o seu e-mail. Se preferir, envie o comprovante pelo WhatsApp para agilizar.</p>'
+  +'<a class="btn2" target="_blank" rel="noopener" href="'+wa("Oii! Paguei por Pix o pedido "+id+" no site da FINE Imports. Segue o comprovante.")+'">ENVIAR COMPROVANTE NO WHATSAPP</a></div>';
+}
+function wirePix(root){var b=root.querySelector("#pixCopy"),t=root.querySelector("#pixCode");if(!b||!t)return;
+ b.onclick=function(){var done=function(){b.textContent="CÓDIGO COPIADO ✓";setTimeout(function(){b.textContent="COPIAR CÓDIGO PIX"},2500)};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(done,function(){t.select();try{document.execCommand("copy");done()}catch(e){}});
+  else{t.select();try{document.execCommand("copy");done()}catch(e){}}}}
 
 // ---- Clube FINE e voucher de boas-vindas (cadastro com aceite) ----
 var COUPON=null,CK="fine_coupon_v1",VSKIP="fine_voucher_skip";
@@ -791,6 +826,7 @@ function clubInit(){
 var ST_TXT={
  pago:["Pagamento aprovado!","Recebemos seu pagamento. Vamos separar seu pedido e falar com você pelo WhatsApp sobre a entrega."],
  aguardando_pagamento:["Aguardando pagamento","Se você pagou com Pix, a confirmação costuma chegar em instantes. Boleto pode levar até 2 dias úteis."],
+ aguardando_pix:["Aguardando o Pix","Se você já pagou, fique tranquilo: confirmamos o Pix e avisamos você por e-mail e WhatsApp. Se ainda não pagou, use o código abaixo."],
  cancelado:["Pagamento não aprovado","O pagamento foi recusado ou cancelado. Sua sacola continua salva: você pode tentar de novo ou finalizar pelo WhatsApp."],
  verificar_valor:["Pagamento em análise","Recebemos um pagamento e estamos conferindo. Vamos falar com você pelo WhatsApp."],
  enviado:["Pedido enviado","Seu pedido já está a caminho."],entregue:["Pedido entregue","Obrigado por comprar com a FINE Imports!"],
@@ -798,10 +834,12 @@ var ST_TXT={
 function showStatus(id,tries){
  fetch("/api/orders/"+encodeURIComponent(id)).then(function(r){return r.json()}).then(function(o){
   if(!o.status){$("stb").innerHTML='<p>Pedido não encontrado.</p>';return}
-  var t=ST_TXT[o.status]||[o.status,""];
+  var pixWait=o.status==="aguardando_pagamento"&&o.pay_method==="pix";
+  var t=ST_TXT[pixWait?"aguardando_pix":o.status]||[o.status,""];
   if(o.status==="pago"||(o.status==="aguardando_pagamento"&&/pending|in_process/.test(location.search)))clearBag();
   $("stb").innerHTML='<div class="big">'+t[0]+'</div><p>'+t[1]+'</p><p>Número do pedido:<br><span class="code">'+esc(o.public_id)+'</span></p><p>Total: <b>'+brl(o.total)+'</b></p><a class="btn2 g" target="_blank" rel="noopener" href="'+wa("Oii! Fiz o pedido "+o.public_id+" no site da FINE Imports.")+'">FALAR NO WHATSAPP SOBRE O PEDIDO</a>';
   if(!$("st").open)$("st").showModal();
+  if(pixWait){if(!tries)fetch("/api/orders/"+encodeURIComponent(id)+"/pix").then(function(r){return r.ok?r.json():null}).then(function(p){if(p&&$("st").open){$("stb").insertAdjacentHTML("beforeend",pixBox(o.public_id,p));wirePix($("stb"))}}).catch(function(){});return}
   if(o.status==="aguardando_pagamento"&&(tries||0)<24)setTimeout(function(){if($("st").open)showStatus(id,(tries||0)+1)},5000);
  }).catch(function(){});
 }
@@ -835,7 +873,7 @@ function boot(){
   $("phoneFoot").textContent=fmtPhone(WHATSAPP);
   $("legalFoot").textContent=[CFG.legal_name||"FINE Imports",CFG.legal_doc?(CFG.legal_doc.length>14?"CNPJ ":"CPF ")+CFG.legal_doc:"",CFG.legal_address||"",CFG.contact_email||""].filter(Boolean).join(" · ");
   if(CFG.online_payment)$("howTo").textContent="Monte sua sacola e pague pelo site, ou envie o pedido pelo WhatsApp.";
-  if(CFG.online_payment)$("payInfo").textContent="Pix, cartão de crédito ou boleto pelo site (Mercado Pago), ou combine pelo WhatsApp.";
+  if(CFG.online_payment)$("payInfo").textContent=(CFG.pay_pix&&CFG.pay_card?"Pix ou cartão de crédito pelo site":CFG.pay_pix?"Pix pelo site":"Pix, cartão de crédito ou boleto pelo site (Mercado Pago)")+", ou combine pelo WhatsApp.";
   loadCoupon();loadBag();upd();checkCoupon();preloadPhotos();clubInit();voucherInit();cookieNotice();
   var q=new URLSearchParams(location.search),pid=q.get("pedido");
   if(pid){showStatus(pid,0);history.replaceState(null,"",location.pathname+(/pending|in_process/.test(location.search)?"?status=pending":""))}

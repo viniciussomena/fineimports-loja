@@ -1,6 +1,6 @@
 "use strict";
 // Avisos por e-mail via Resend (resend.com). Sem RESEND_API_KEY + EMAIL_FROM, nada é enviado.
-// - Para a loja (NOTIFY_EMAIL): "novo pedido pago" e "novo pedido pelo WhatsApp".
+// - Para a loja (NOTIFY_EMAIL): "novo pedido pago", "pedido aguardando Pix" e "novo pedido pelo WhatsApp".
 // - Para o cliente: confirmação do pagamento com o número do pedido.
 const { money } = require("./shop");
 
@@ -81,6 +81,38 @@ async function orderWhatsApp(order, buyer, baseUrl) {
   } catch (e) { console.error("aviso de pedido pelo WhatsApp falhou:", e.message); }
 }
 
+/**
+ * Pedido em Pix direto: avisa a loja (conferir o Pix no app do banco e confirmar no painel)
+ * e manda ao cliente o código copia e cola, caso ele feche a tela antes de pagar. Nunca lança erro.
+ */
+async function orderPixPending(order, code, baseUrl) {
+  try {
+    const o = { ...order, items: typeof order.items === "string" ? JSON.parse(order.items) : order.items };
+    await sendEmail({
+      to: process.env.NOTIFY_EMAIL,
+      subject: `Pedido ${o.public_id} aguardando Pix – ${money(o.total)}`,
+      replyTo: o.email,
+      html: `<div style="font:14px/1.6 Arial,sans-serif;max-width:520px">
+        <p style="font-size:16px"><b>Pedido ${esc(o.public_id)}: cliente vai pagar por Pix (${money(o.total)}).</b></p>
+        <p>Quando o Pix cair no app do banco, confira o valor e toque em <b>Confirmar Pix recebido</b> no pedido, no painel.</p>
+        <p><b>Cliente:</b> ${esc(o.customer_name)}<br><b>WhatsApp:</b> ${waLink(o.phone, o.customer_name, o.public_id)}<br><b>E-mail:</b> ${esc(o.email)}</p>
+        ${itemsTable(o)}
+        <p><a href="${esc(baseUrl)}/admin/#orders">Abrir o painel</a></p></div>`,
+    });
+    await sendEmail({
+      to: o.email,
+      subject: `FINE Imports – Pix do pedido ${o.public_id} (${money(o.total)})`,
+      replyTo: process.env.NOTIFY_EMAIL,
+      html: `<div style="font:14px/1.6 Arial,sans-serif;max-width:520px"><p>Olá, ${esc(o.customer_name)}!</p>
+        <p>Recebemos o seu pedido <b>${esc(o.public_id)}</b>. Para pagar, abra o app do seu banco, escolha <b>Pix copia e cola</b> e cole o código abaixo. O valor de <b>${money(o.total)}</b> já vem preenchido.</p>
+        <p style="word-break:break-all;background:#f4ebd9;padding:12px;font:13px monospace">${esc(code)}</p>
+        <p>Assim que o Pix for confirmado, avisamos você e separamos o pedido.</p>
+        ${itemsTable(o)}
+        <p>O código também fica disponível em <a href="${esc(baseUrl)}/?pedido=${esc(o.public_id)}">${esc(baseUrl)}/?pedido=${esc(o.public_id)}</a>.</p></div>`,
+    });
+  } catch (e) { console.error("aviso do pedido Pix falhou:", e.message); }
+}
+
 /** Botão "Enviar e-mail de teste" do painel: tenta enviar e explica o problema, se houver. */
 async function testEmail() {
   const to = process.env.NOTIFY_EMAIL || "";
@@ -103,4 +135,4 @@ async function testEmail() {
   } catch (e) { return { ok: false, message: "Não foi possível falar com o Resend: " + e.message }; }
 }
 
-module.exports = { sendEmail, orderPaid, orderWhatsApp, testEmail, enabled };
+module.exports = { sendEmail, orderPaid, orderWhatsApp, orderPixPending, testEmail, enabled };

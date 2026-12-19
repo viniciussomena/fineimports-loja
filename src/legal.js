@@ -58,7 +58,7 @@ function privacy(s) {
 <h2>Quais dados coletamos</h2>
 <ul>
 <li><b>Ao comprar pelo site:</b> nome, e-mail, telefone, CEP e endereço de entrega, e os produtos do pedido.</li>
-<li><b>Ao pagar:</b> o pagamento é feito no ambiente do Mercado Pago. <b>Não recebemos nem guardamos</b> números de cartão; recebemos apenas a confirmação e o número do pagamento.</li>
+<li><b>Ao pagar:</b> no cartão, o pagamento é feito no ambiente do Mercado Pago, e <b>não recebemos nem guardamos</b> números de cartão (só a confirmação e o número do pagamento). No Pix, você paga pelo app do seu banco direto para a conta da loja, e vemos apenas o que o Pix mostra a quem recebe (nome de quem pagou, valor e data).</li>
 <li><b>Ao pedir pelo WhatsApp:</b> registramos os produtos da sacola e a conversa fica no WhatsApp. Se você usar o seu código do Clube FINE, o pedido fica ligado ao seu cadastro.</li>
 <li><b>Ao se cadastrar no Clube FINE:</b> nome, WhatsApp, e-mail e, se você quiser informar, preferência (feminino, masculino ou ambos), mês de aniversário e cidade. Guardamos também a data e a versão do aceite.</li>
 <li><b>No seu aparelho:</b> a sacola de compras e suas preferências ficam salvas no armazenamento local do navegador para você não perdê-las. Detalhes na <a href="/cookies">Política de cookies</a>.</li>
@@ -75,7 +75,8 @@ function privacy(s) {
 </ul>
 <h2>Com quem compartilhamos</h2>
 <ul>
-<li><b>Mercado Pago</b>, para processar o pagamento.</li>
+<li><b>Mercado Pago</b>, para processar o pagamento com cartão.</li>
+<li><b>Banco da loja</b>, que recebe os pagamentos por Pix.</li>
 <li><b>Correios / Melhor Envio</b>, quando há entrega, para calcular o frete e enviar o pedido.</li>
 <li><b>ViaCEP</b>, serviço público consultado com o CEP digitado para preencher o endereço.</li>
 <li>Prestadores que mantêm o site funcionando, só para essa finalidade: hospedagem do site (Render), banco de dados (Supabase, servidores em São Paulo), envio de e-mails de aviso (Resend) e WhatsApp (Meta), quando você fala com a gente por lá.</li>
@@ -89,7 +90,7 @@ function privacy(s) {
 <p>Você pode, a qualquer momento, pedir: confirmação de que tratamos seus dados, acesso, correção, anonimização ou eliminação dos dados desnecessários, portabilidade, informação sobre compartilhamentos e revisão do consentimento (art. 18 da LGPD). Faça o pedido ${contact}. Respondemos em até 15 dias.</p>
 <p>Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD): <a href="https://www.gov.br/anpd" rel="noopener">gov.br/anpd</a>.</p>
 <h2>Segurança</h2>
-<p>O site usa conexão criptografada (HTTPS), o acesso ao painel da loja é protegido por senha e os valores dos pedidos são conferidos diretamente com o Mercado Pago.</p>`, s);
+<p>O site usa conexão criptografada (HTTPS), o acesso ao painel da loja é protegido por senha e os valores dos pedidos são conferidos diretamente com o Mercado Pago ou no extrato da conta da loja (Pix).</p>`, s);
 }
 
 function returns(s) {
@@ -135,7 +136,7 @@ function terms(s) {
 <h2>Preços, pagamento e pedido</h2>
 <ul>
 <li>Os preços estão em reais e podem mudar sem aviso, mas o valor que vale é o mostrado no resumo do seu pedido no momento da compra.</li>
-<li>Antes de pagar você vê o resumo com os produtos, o frete e o total. O pedido só é confirmado depois que o pagamento é aprovado pelo Mercado Pago (Pix, cartão ou boleto) ou combinado com a nossa equipe pelo WhatsApp.</li>
+<li>Antes de pagar você vê o resumo com os produtos, o frete e o total. O pedido só é confirmado depois que o pagamento é aprovado pelo Mercado Pago (cartão), depois que confirmamos o recebimento do Pix na conta da loja ou quando é combinado com a nossa equipe pelo WhatsApp. O Pix é gerado com o valor exato do pedido; pague o valor indicado.</li>
 <li>Se houver erro evidente de preço ou falta de estoque, avisamos você e você escolhe entre aguardar, trocar de produto ou receber todo o dinheiro de volta.</li>
 <li>O voucher de boas-vindas é pessoal, vale para 1 compra (a primeira) e não pode ser trocado por dinheiro nem somado a outras promoções, salvo aviso em contrário.</li>
 </ul>

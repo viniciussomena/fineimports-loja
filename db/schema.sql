@@ -97,6 +97,9 @@ BEGIN
   END IF;
 END $$;
 
+-- Forma de pagamento do pedido pelo site: 'pix' (Pix direto na conta da loja) ou 'card' (Mercado Pago).
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_method text;
+
 ALTER TABLE uploads   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE products  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE settings  ENABLE ROW LEVEL SECURITY;

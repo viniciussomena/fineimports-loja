@@ -18,7 +18,21 @@ npm start               # http://localhost:3000  ·  painel: http://localhost:30
 npm test                # testes automáticos da API (usam um Postgres local: TEST_DATABASE_URL, padrão porta 5433)
 ```
 
-## Como o pagamento chega na sua conta bancária
+## Pix direto na conta da loja (ex.: Nubank PJ)
+
+O Pix pode cair direto na conta bancária da loja, sem passar pelo Mercado Pago e sem taxa:
+
+1. No painel, em **Configurações → Pix direto na conta da loja**, preencha a **chave Pix** da conta
+   (CNPJ, CPF, e-mail, telefone com +55 ou chave aleatória), o nome do recebedor e a cidade. Salve.
+2. No site, o cliente escolhe **Pix** e recebe o **código copia e cola** e o **QR Code** com o valor exato
+   do pedido (calculado no servidor) e o número do pedido. O código também vai para o e-mail dele.
+3. O banco não avisa o site quando o Pix cai. Confira no app do banco e, no pedido, toque em
+   **Confirmar Pix recebido**: o pedido vira "Pago", o cupom conta como usado e o cliente recebe o e-mail.
+
+Com a chave preenchida, o Mercado Pago fica **só com cartão**. Apague a chave para voltar a receber
+Pix e boleto pelo Mercado Pago. O código segue o padrão BR Code do Banco Central (`src/pix.js`).
+
+## Como o pagamento com cartão chega na sua conta bancária
 
 1. Crie (ou use) uma conta **Mercado Pago** no CPF ou CNPJ da loja e cadastre sua **conta bancária** lá
    (Seu perfil → Transferências / Contas bancárias).

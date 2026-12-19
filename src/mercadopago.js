@@ -1,5 +1,6 @@
 "use strict";
-// Integração com o Mercado Pago (Checkout Pro: Pix, cartão e boleto na página do Mercado Pago).
+// Integração com o Mercado Pago (Checkout Pro: cartão na página do Mercado Pago; Pix e boleto também,
+// quando a loja não recebe o Pix direto na própria conta).
 // O dinheiro cai na conta Mercado Pago da loja e de lá é transferido para a conta bancária cadastrada lá.
 const crypto = require("crypto");
 
@@ -35,8 +36,11 @@ function simulatePayment(order, result) {
   return pay;
 }
 
-/** Cria a preferência de pagamento de um pedido e devolve o link de pagamento. */
-async function createPreference(order, baseUrl) {
+/**
+ * Cria a preferência de pagamento de um pedido e devolve o link de pagamento.
+ * cardOnly: a loja recebe Pix direto na própria conta; no Mercado Pago ficam só os cartões.
+ */
+async function createPreference(order, baseUrl, { cardOnly = false } = {}) {
   if (simulation()) return { id: `sim-${order.public_id}`, url: `${baseUrl}/pagamento-teste?pedido=${encodeURIComponent(order.public_id)}` };
   // Com cupom, vai um item só com o valor dos produtos já com desconto (o Mercado Pago não aceita item negativo).
   const items = order.discount > 0
@@ -60,6 +64,8 @@ async function createPreference(order, baseUrl) {
       auto_return: "approved",
       notification_url: baseUrl.startsWith("https://") ? `${baseUrl}/api/webhooks/mercadopago` : undefined,
       statement_descriptor: "FINE IMPORTS",
+      // Pix (bank_transfer) e boleto (ticket) ficam de fora quando o Pix é recebido direto pela loja.
+      payment_methods: cardOnly ? { excluded_payment_types: [{ id: "bank_transfer" }, { id: "ticket" }] } : undefined,
       expires: true,
       expiration_date_to: new Date(Date.now() + 3 * 864e5).toISOString(),
     }),

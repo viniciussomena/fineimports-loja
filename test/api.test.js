@@ -583,3 +583,90 @@ test("páginas legais: termos, cookies e reembolso; fontes servidas pelo própri
   assert.equal((await realFetch(base + "/fonts/fonts.css")).status, 200);
   assert.match(await (await realFetch(base + "/sitemap.xml")).text(), /\/termos<\/loc>/);
 });
+
+test("Pix direto: copia e cola no valor exato, cartão só no Mercado Pago e confirmação manual no painel", async () => {
+  const cookie = await login();
+  const put = (body) => realFetch(base + "/api/admin/settings", { method: "PUT", headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const { crc16 } = require("../src/pix");
+  let n = 0;
+  const ip = () => ({ "X-Forwarded-For": "10.6.6." + ++n });
+
+  // Sem chave: Pix desligado e pedido Pix recusado.
+  assert.equal((await (await realFetch(base + "/api/catalog")).json()).settings.pay_pix, false);
+  assert.equal((await post("/api/checkout", { ...customer, method: "pix", items: [{ code: "M01", size: "15 ML", q: 1 }] }, ip())).status, 400);
+
+  // Chave inválida é recusada; CNPJ com pontuação é aceito e guardado só com números.
+  assert.equal((await put({ pix_key: "12345" })).status, 400);
+  const saved = await (await put({ pix_key: "12.345.678/0001-99", pix_name: "Fine Imports Perfumaria Ltda ME", pix_city: "Maceió" })).json();
+  assert.equal(saved.pix_key, "12345678000199");
+  const cat = (await (await realFetch(base + "/api/catalog")).json()).settings;
+  assert.equal(cat.pay_pix, true);
+  assert.equal(cat.pay_card, true);
+  assert.ok(!("pix_key" in cat), "a chave não vai no catálogo público");
+
+  // Pedido Pix: o valor vem do servidor (preço do navegador é ignorado) e o código traz chave, valor e pedido.
+  const prefsBefore = prefs.length, mailsBefore = emails.length;
+  const r = await post("/api/checkout", { ...customer, method: "pix", items: [{ code: "M51", size: "100 ML", q: 1, price: 1 }] }, ip());
+  const body = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(body));
+  assert.equal(prefs.length, prefsBefore, "Pix não passa pelo Mercado Pago");
+  const { code } = body.pix;
+  assert.equal(body.pix.amount, body.total);
+  assert.ok(code.includes("0014br.gov.bcb.pix011412345678000199"));
+  assert.ok(code.includes(`54${String(body.total.toFixed(2).length).padStart(2, "0")}${body.total.toFixed(2)}`));
+  assert.ok(code.includes("5925FINE IMPORTS PERFUMARIA L"), "nome sem acento, até 25 letras");
+  assert.ok(code.includes("6006MACEIO"));
+  assert.ok(code.includes(`05${String(body.order.length).padStart(2, "0")}${body.order}`));
+  assert.equal(code.slice(-4), crc16(code.slice(0, -4)));
+  assert.match(body.pix.svg, /^<svg/);
+  await new Promise((res) => setTimeout(res, 50));
+  const sent = emails.slice(mailsBefore);
+  assert.deepEqual(sent.map((e) => e.to[0]).sort(), ["dono@loja.exemplo", "maria@exemplo.com"]);
+  assert.ok(sent.find((e) => e.to[0] === "maria@exemplo.com").html.includes(code), "cliente recebe o copia e cola");
+
+  // O cliente que fechou a tela consegue pegar o mesmo código de novo.
+  const status = await (await realFetch(base + `/api/orders/${body.order}`)).json();
+  assert.equal(status.status, "aguardando_pagamento");
+  assert.equal(status.pay_method, "pix");
+  assert.equal((await (await realFetch(base + `/api/orders/${body.order}/pix`)).json()).code, code);
+
+  // Conciliação e "reconsultar" não procuram Pix direto no Mercado Pago.
+  await reconcilePending();
+  const list = await (await realFetch(base + "/api/admin/orders?q=" + body.order, { headers: { cookie } })).json();
+  const o = list[0];
+  assert.equal(o.status, "aguardando_pagamento");
+  assert.equal((await realFetch(base + `/api/admin/orders/${o.id}/sync`, { method: "POST", headers: { cookie } })).status, 400);
+  assert.equal((await (await realFetch(base + "/api/admin/summary", { headers: { cookie } })).json()).pix_waiting >= 1, true);
+
+  // Confirmação no painel: vira pago, avisa por e-mail uma vez e não confirma de novo.
+  assert.equal((await post(`/api/admin/orders/${o.id}/confirm-pix`, {})).status, 401);
+  const before = emails.length;
+  const c = await realFetch(base + `/api/admin/orders/${o.id}/confirm-pix`, { method: "POST", headers: { cookie } });
+  assert.equal(c.status, 200);
+  assert.equal((await c.json()).status, "pago");
+  await new Promise((res) => setTimeout(res, 50));
+  assert.equal(emails.length, before + 2);
+  assert.match(emails.at(-2).subject, /pago/);
+  assert.equal((await realFetch(base + `/api/admin/orders/${o.id}/confirm-pix`, { method: "POST", headers: { cookie } })).status, 400);
+  assert.equal((await realFetch(base + `/api/orders/${body.order}/pix`)).status, 409);
+
+  // Com Pix direto ligado, o Mercado Pago fica só com cartão.
+  await post("/api/checkout", { ...customer, method: "card", items: [{ code: "M01", size: "15 ML", q: 1 }] }, ip());
+  assert.deepEqual(prefs.at(-1).payment_methods.excluded_payment_types.map((t) => t.id).sort(), ["bank_transfer", "ticket"]);
+
+  // Chave vazia desliga o Pix e o Mercado Pago volta a oferecer Pix e boleto.
+  assert.equal((await (await put({ pix_key: "" })).json()).pix_key, "");
+  assert.equal((await (await realFetch(base + "/api/catalog")).json()).settings.pay_pix, false);
+  await post("/api/checkout", { ...customer, items: [{ code: "M01", size: "15 ML", q: 1 }] }, ip());
+  assert.equal(prefs.at(-1).payment_methods, undefined);
+});
+
+test("chave Pix: aceita os formatos do Banco Central e recusa o resto", () => {
+  const { normalizeKey } = require("../src/pix");
+  assert.equal(normalizeKey("loja@Fine.com.br"), "loja@fine.com.br");
+  assert.equal(normalizeKey("+55 (82) 99381-3588"), "+5582993813588");
+  assert.equal(normalizeKey("123.456.789-09"), "12345678909");
+  assert.equal(normalizeKey("123E4567-E12B-12D1-A456-426655440000"), "123e4567-e12b-12d1-a456-426655440000");
+  assert.throws(() => normalizeKey("82993813588x1"));
+  assert.throws(() => normalizeKey("+1 555 123 4567"));
+});

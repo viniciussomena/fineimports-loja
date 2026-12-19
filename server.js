@@ -8,6 +8,7 @@ const express = require("express");
 const { one, all, run, tx, init, DATA_DIR, settings, setSetting, rowToProduct } = require("./src/db");
 const { priceCart, quoteShipping, round, isLocalCep } = require("./src/shop");
 const mp = require("./src/mercadopago");
+const pix = require("./src/pix");
 const auth = require("./src/auth");
 const legal = require("./src/legal");
 const backup = require("./src/backup");
@@ -78,9 +79,10 @@ app.get("/api/catalog", wrap(async (req, res) => {
   const products = (await all("SELECT * FROM products WHERE active = 1 ORDER BY sort, code")).map(rowToProduct);
   // Modo de teste: sem credenciais do Mercado Pago, só o dono logado no painel vê o pagamento pelo site.
   const testing = mp.simulation() && auth.isAdmin(req);
+  const card = mp.enabled() || testing, pixOn = pix.enabled();
   res.setHeader("Cache-Control", testing ? "private, no-store" : "no-cache");
   res.json({
-    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: mp.enabled() || testing, payment_test: testing, local_delivery_enabled: s.local_delivery_enabled !== false, local_delivery_price: Number(s.local_delivery_price ?? 7), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN, welcome_coupon_percent: couponPercent(), leads_api: true, consent_text: customers.CONSENT_TEXT, consent_version: customers.CONSENT_VERSION },
+    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: card || pixOn, pay_card: card, pay_pix: pixOn, payment_test: testing && card, local_delivery_enabled: s.local_delivery_enabled !== false, local_delivery_price: Number(s.local_delivery_price ?? 7), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN, welcome_coupon_percent: couponPercent(), leads_api: true, consent_text: customers.CONSENT_TEXT, consent_version: customers.CONSENT_VERSION },
     products: products.map(({ active, sort, ...p }) => p),
   });
 }));
@@ -93,7 +95,7 @@ app.post("/api/shipping", throttle(40, 60e3), wrap(async (req, res) => {
 function newPublicId() {
   return crypto.randomBytes(5).toString("hex").toUpperCase(); // ex.: 9F3A1C07B2
 }
-const ORDER_COLS = ["public_id", "channel", "status", "customer_name", "email", "phone", "cep", "address", "shipping_name", "shipping_price", "subtotal", "total", "gift_code", "items", "notes", "customer_id", "coupon", "discount"];
+const ORDER_COLS = ["public_id", "channel", "status", "customer_name", "email", "phone", "cep", "address", "shipping_name", "shipping_price", "subtotal", "total", "gift_code", "items", "notes", "customer_id", "coupon", "discount", "pay_method"];
 const insertOrder = (o) => run(`INSERT INTO orders (${ORDER_COLS.join(", ")}) VALUES (${ORDER_COLS.map(() => "?").join(", ")})`, ...ORDER_COLS.map((k) => o[k] ?? null));
 
 // Cupom de boas-vindas: o desconto é sempre calculado aqui, nunca vem do navegador.
@@ -119,8 +121,11 @@ async function couponDiscount(code, subtotal, { required = false, buyer = null }
 
 app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   const testing = mp.simulation() && auth.isAdmin(req);
-  if (!mp.enabled() && !testing) throw new Error("Pagamento online ainda não está disponível. Finalize pelo WhatsApp.");
   const b = req.body || {};
+  // Pix: direto na conta da loja (copia e cola gerado aqui). Cartão: página do Mercado Pago.
+  const method = b.method === "pix" ? "pix" : "card";
+  if (method === "pix" && !pix.enabled()) throw new Error("Pix pelo site ainda não está disponível. Escolha cartão ou finalize pelo WhatsApp.");
+  if (method === "card" && !mp.enabled() && !testing) throw new Error(pix.enabled() ? "Pagamento com cartão ainda não está disponível. Escolha Pix ou finalize pelo WhatsApp." : "Pagamento online ainda não está disponível. Finalize pelo WhatsApp.");
   const { items, subtotal, gift } = await priceCart(b.items, b.gift);
   const name = clip(b.name, 80), email = clip(b.email, 120), phone = clip(b.phone, 30).replace(/[^\d+() -]/g, "");
   if (name.length < 3) throw new Error("Informe seu nome completo");
@@ -144,14 +149,21 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   try { customerId = (await customers.upsert({ name, phone, email, city: address?.city }, { source: "checkout", consent: b.marketing === true, order: true })).id; }
   catch (e) { console.error("cadastro no checkout:", e.message); }
   const order = {
-    public_id: newPublicId(), channel: testing ? "teste" : "online", status: "aguardando_pagamento",
+    public_id: newPublicId(), channel: testing && method === "card" ? "teste" : "online", status: "aguardando_pagamento", pay_method: method,
     customer_name: name, email, phone, cep: String(b.cep || "").replace(/\D/g, "") || null,
     address: address && JSON.stringify(address), shipping_name: ship.name, shipping_price: ship.price,
     subtotal, total: round(subtotal - cup.discount + ship.price), gift_code: gift, items: JSON.stringify(items), notes: clip(b.notes, 500) || null,
     customer_id: customerId, coupon: cup.discount ? cup.coupon : null, discount: cup.discount,
   };
   await insertOrder(order);
-  const pref = await mp.createPreference({ ...order, items }, baseUrl(req));
+  if (method === "pix") {
+    const p = await pix.forOrder(order);
+    res.json({ order: order.public_id, total: order.total, pix: p });
+    // Avisos por e-mail (loja: conferir o Pix; cliente: código para pagar). Nunca derrubam a resposta.
+    notify.orderPixPending({ ...order, items }, p.code, baseUrl(req));
+    return;
+  }
+  const pref = await mp.createPreference({ ...order, items }, baseUrl(req), { cardOnly: pix.enabled() });
   await run("UPDATE orders SET mp_preference = ? WHERE public_id = ?", pref.id, order.public_id);
   res.json({ url: pref.url, order: order.public_id, total: order.total });
 }));
@@ -199,9 +211,17 @@ app.get("/api/coupon", throttle(60, 60 * 60e3), wrap(async (req, res) => {
 }));
 
 app.get("/api/orders/:pid", wrap(async (req, res) => {
-  const o = await one("SELECT public_id, status, total, created_at, shipping_name FROM orders WHERE public_id = ?", String(req.params.pid).toUpperCase().slice(0, 20));
+  const o = await one("SELECT public_id, status, total, created_at, shipping_name, pay_method FROM orders WHERE public_id = ?", String(req.params.pid).toUpperCase().slice(0, 20));
   if (!o) return res.status(404).json({ error: "Pedido não encontrado" });
   res.json(o);
+}));
+
+// Pix de um pedido que ainda espera pagamento (para o cliente que fechou a tela poder pagar depois).
+app.get("/api/orders/:pid/pix", throttle(60, 60e3), wrap(async (req, res) => {
+  const o = await one("SELECT public_id, status, total, pay_method FROM orders WHERE public_id = ?", String(req.params.pid).toUpperCase().slice(0, 20));
+  if (!o || o.pay_method !== "pix") return res.status(404).json({ error: "Pedido não encontrado" });
+  if (o.status !== "aguardando_pagamento") return res.status(409).json({ error: "Este pedido não está aguardando pagamento" });
+  res.set("Cache-Control", "no-store").json(await pix.forOrder(o));
 }));
 
 // Mapeia o status do pagamento no Mercado Pago para o status do pedido.
@@ -254,7 +274,8 @@ async function syncOrder(publicId) {
 // para nenhum pagamento ficar sem baixa se um aviso do Mercado Pago se perder.
 async function reconcilePending() {
   if (!mp.enabled()) return;
-  const pending = await all("SELECT public_id FROM orders WHERE channel = 'online' AND status = 'aguardando_pagamento' AND created_at > now() - interval '3 days'");
+  // Pedidos em Pix direto não passam pelo Mercado Pago: a loja confirma no painel.
+  const pending = await all("SELECT public_id FROM orders WHERE channel = 'online' AND status = 'aguardando_pagamento' AND coalesce(pay_method, '') <> 'pix' AND created_at > now() - interval '3 days'");
   for (const { public_id } of pending) {
     try { await syncOrder(public_id); } catch (e) { console.error("conciliação", public_id, e.message); }
   }
@@ -315,6 +336,8 @@ admin.get("/summary", wrap(async (_req, res) => {
     to_ship: r.to_ship,
     whatsapp_open: r.whatsapp_open,
     online_payment: mp.enabled(),
+    pix_enabled: pix.enabled(),
+    pix_waiting: Number((await one("SELECT COUNT(*) AS n FROM orders WHERE pay_method = 'pix' AND status = 'aguardando_pagamento'")).n),
     shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN,
     webhook_secured: mp.webhookSecured(),
     email_notifications: notify.enabled() && !!process.env.NOTIFY_EMAIL,
@@ -350,8 +373,28 @@ admin.post("/orders/:id/sync", wrap(async (req, res) => {
   const o = await orderById(req.params.id);
   if (!o) return res.status(404).json({ error: "Pedido não encontrado" });
   if (o.channel === "whatsapp") throw new Error("Pedido feito pelo WhatsApp: não há pagamento online");
+  if (o.pay_method === "pix") throw new Error("Pedido em Pix direto: confira no app do banco e use \"Confirmar Pix recebido\"");
   if (!(await syncOrder(o.public_id))) throw new Error("Nenhum pagamento encontrado no Mercado Pago para este pedido");
   res.json(parseOrder(await orderById(o.id)));
+}));
+
+// Pix direto: a loja viu o dinheiro no app do banco e confirma o pedido (vira "pago", conta o cupom e avisa por e-mail).
+admin.post("/orders/:id/confirm-pix", wrap(async (req, res) => {
+  const r = await tx(async () => {
+    const o = Number.isSafeInteger(Number(req.params.id)) ? await one("SELECT * FROM orders WHERE id = ? FOR UPDATE", Number(req.params.id)) : null;
+    if (!o) return null;
+    if (o.pay_method !== "pix") throw new Error("Este pedido não é de Pix direto");
+    if (o.status !== "aguardando_pagamento") throw new Error("Este pedido não está aguardando pagamento");
+    let status = "pago";
+    // Voucher de uso único já usado em outro pedido pago: vai para conferência, como no Mercado Pago.
+    if (o.coupon && o.discount > 0 && await customers.couponUsedByOther(o.coupon, o.public_id)) status = "verificar_valor";
+    await run("UPDATE orders SET status = ?, mp_status = 'pix_confirmado', updated_at = now() WHERE id = ?", status, o.id);
+    await syncCoupon(o, status);
+    if (status === "pago") notify.orderPaid({ ...o, status }, (process.env.PUBLIC_URL || "").replace(/\/$/, ""));
+    return o.id;
+  });
+  if (!r) return res.status(404).json({ error: "Pedido não encontrado" });
+  res.json(parseOrder(await orderById(r)));
 }));
 
 admin.get("/products", wrap(async (_req, res) => {
@@ -426,6 +469,9 @@ const EDITABLE_SETTINGS = {
     return d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : d.length === 11 ? d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4") : "";
   },
   legal_address: (v) => clip(v, 200),
+  pix_key: (v) => pix.normalizeKey(clip(v, 80)),
+  pix_name: (v) => clip(v, 60),
+  pix_city: (v) => clip(v, 40),
   contact_email: (v) => { const e = clip(v, 120); if (e && !/^\S+@\S+\.\S+$/.test(e)) throw new Error("E-mail de contato inválido"); return e; },
   profiles: (v) => { if (!v || typeof v !== "object") throw new Error("Perfis inválidos"); return Object.fromEntries(Object.entries(v).map(([k, list]) => [clip(k, 30), (Array.isArray(list) ? list : []).map((c) => clip(c, 20).toUpperCase())])); },
 };
@@ -479,6 +525,7 @@ admin.delete("/customers/:id", wrap(async (req, res) => {
 // Situação do pagamento pelo site (para o painel mostrar o que falta).
 admin.get("/payments", wrap(async (_req, res) => res.json({
   mode: mp.enabled() ? (mp.sandbox() ? "sandbox" : "producao") : "teste",
+  pix: pix.receiver(),
   webhook_secured: mp.webhookSecured(),
   public_url: (process.env.PUBLIC_URL || "").replace(/\/$/, ""),
   test_orders: Number((await one("SELECT COUNT(*) AS n FROM orders WHERE channel = 'teste'")).n),

@@ -57,7 +57,10 @@ async function renderOrders() {
   const el = $("tab-orders");
   const [sum, orders] = await Promise.all([api("/summary"), api(`/orders?status=${encodeURIComponent(orderFilter.status)}&q=${encodeURIComponent(orderFilter.q)}`)]);
   el.innerHTML = `
-    ${!sum.online_payment ? '<div class="alert"><b>Pagamento online desligado.</b> Configure MERCADO_PAGO_ACCESS_TOKEN no servidor para ativar Pix e cartão no site. Até lá, os pedidos chegam pelo WhatsApp.</div>' : ""}
+    ${sum.pix_waiting ? `<div class="alert"><b>${sum.pix_waiting} pedido(s) aguardando Pix.</b> Quando o dinheiro cair no app do banco, abra o pedido e toque em <b>Confirmar Pix recebido</b>. <a href="#" data-pixwait>Ver pedidos</a></div>` : ""}
+    ${!sum.online_payment && !sum.pix_enabled ? '<div class="alert"><b>Pagamento pelo site desligado.</b> Cadastre a chave Pix da loja em <a href="#settings" data-go="settings">Configurações</a> e/ou configure MERCADO_PAGO_ACCESS_TOKEN no servidor (cartão). Até lá, os pedidos chegam pelo WhatsApp.</div>' : ""}
+    ${!sum.online_payment && sum.pix_enabled ? '<div class="alert">Cartão desligado: falta MERCADO_PAGO_ACCESS_TOKEN no servidor. Por enquanto o site recebe só Pix.</div>' : ""}
+    ${sum.online_payment && !sum.pix_enabled ? '<div class="alert">Pix direto desligado: cadastre a chave Pix da loja em <a href="#settings" data-go="settings">Configurações</a> para receber Pix sem taxa. Até lá, o Pix passa pelo Mercado Pago.</div>' : ""}
     ${sum.legal_missing ? '<div class="alert"><b>Faltam os dados da loja</b> (nome, CPF/CNPJ, endereço e e-mail) exigidos por lei para venda online. Preencha em <a href="#settings" data-go="settings">Configurações</a>.</div>' : ""}
     ${sum.online_payment && !sum.webhook_secured ? '<div class="alert"><b>Webhook do Mercado Pago sem assinatura.</b> Defina MERCADO_PAGO_WEBHOOK_SECRET. Enquanto isso, os pagamentos são confirmados pela conciliação automática (a cada 10 minutos).</div>' : ""}
     ${!sum.email_notifications ? '<div class="alert">Aviso por e-mail de pedido pago desligado (defina RESEND_API_KEY, EMAIL_FROM e NOTIFY_EMAIL). Confira os pedidos aqui no painel.</div>' : ""}
@@ -79,6 +82,8 @@ async function renderOrders() {
   $("fQ").onchange = (e) => { orderFilter.q = e.target.value; renderOrders(); };
   $("fRefresh").onclick = renderOrders;
   el.querySelectorAll("[data-go]").forEach((a) => a.onclick = (e) => { e.preventDefault(); go(a.dataset.go); });
+  const pw = el.querySelector("[data-pixwait]");
+  if (pw) pw.onclick = (e) => { e.preventDefault(); orderFilter.status = "aguardando_pagamento"; renderOrders(); };
   el.querySelectorAll("tbody tr[data-id]").forEach((tr) => tr.onclick = () => openOrder(orders.find((o) => o.id === Number(tr.dataset.id))));
 }
 
@@ -87,7 +92,8 @@ function openOrder(o) {
   const phone = String(o.phone || "").replace(/\D/g, "");
   const waNum = phone.length >= 12 ? phone : phone ? "55" + phone : "";
   openDrawer(`Pedido ${esc(o.public_id)}`, `
-    <p>${badge(o.status)} <span class="muted small">· ${o.channel === "online" ? "pago pelo site" : o.channel === "teste" ? "TESTE (pagamento simulado, não é venda)" : "enviado pelo WhatsApp"} · ${when(o.created_at)}</span></p>
+    <p>${badge(o.status)} <span class="muted small">· ${o.channel === "online" ? (o.pay_method === "pix" ? "Pix direto pelo site" : "cartão pelo site (Mercado Pago)") : o.channel === "teste" ? "TESTE (pagamento simulado, não é venda)" : "enviado pelo WhatsApp"} · ${when(o.created_at)}</span></p>
+    ${o.pay_method === "pix" && o.status === "aguardando_pagamento" ? `<div class="alert"><b>Aguardando Pix de ${brl(o.total)}.</b> Confira no app do banco se caiu um Pix com <b>exatamente esse valor</b> (a identificação ${esc(o.public_id)} costuma aparecer no extrato). Depois toque em Confirmar Pix recebido.</div>` : ""}
     <h3>Itens</h3>
     ${o.items.map((i) => `<div class="line"><span>${i.q}× ${esc(i.name)} <span class="muted">(${esc(i.size)})</span></span><span>${brl(i.line)}</span></div>`).join("")}
     ${o.gift_code !== null ? `<div class="line"><span>Brinde: perfume 15 ml ${esc(o.gift_code || "(fragrância não escolhida)")}</span><span>—</span></div>` : ""}
@@ -97,7 +103,7 @@ function openOrder(o) {
     ${o.channel !== "whatsapp" ? `<h3 style="margin-top:20px">Cliente</h3><dl class="kv">
       <dt>Nome</dt><dd>${esc(o.customer_name)}</dd><dt>E-mail</dt><dd>${esc(o.email)}</dd><dt>Telefone</dt><dd>${esc(o.phone)}</dd>
       ${a ? `<dt>Endereço</dt><dd>${esc(a.street)}, ${esc(a.number)}${a.complement ? " – " + esc(a.complement) : ""}<br>${esc(a.district)} · ${esc(a.city)}/${esc(a.uf)} · CEP ${esc(o.cep)}</dd>` : ""}
-      <dt>Mercado Pago</dt><dd>${esc(o.mp_status || "sem pagamento ainda")}${o.mp_payment_id ? ` · nº ${esc(o.mp_payment_id)}` : ""}</dd></dl>`
+      ${o.pay_method === "pix" ? `<dt>Pagamento</dt><dd>Pix direto na conta da loja${o.mp_status === "pix_confirmado" ? " · confirmado no painel" : ""}</dd>` : `<dt>Mercado Pago</dt><dd>${esc(o.mp_status || "sem pagamento ainda")}${o.mp_payment_id ? ` · nº ${esc(o.mp_payment_id)}` : ""}</dd>`}</dl>`
     : '<p class="muted small">Pedido montado no site e enviado pelo WhatsApp. Confira a conversa para confirmar pagamento e entrega.</p>'}
     <label class="f" for="oStatus">Status</label>
     <select id="oStatus">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${o.status === k ? " selected" : ""}>${v}</option>`).join("")}</select>
@@ -106,12 +112,20 @@ function openOrder(o) {
     <p class="err" id="oErr"></p>
     <div class="actions">
       <button class="btn primary" id="oSave">Salvar</button>
-      ${o.channel !== "whatsapp" ? '<button class="btn" id="oSync">Reconsultar pagamento</button>' : ""}
+      ${o.pay_method === "pix" && o.status === "aguardando_pagamento" ? `<button class="btn primary" id="oPix">Confirmar Pix recebido (${brl(o.total)})</button>` : ""}
+      ${o.channel !== "whatsapp" && o.pay_method !== "pix" ? '<button class="btn" id="oSync">Reconsultar pagamento</button>' : ""}
       ${waNum ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${waNum}?text=${encodeURIComponent(`Oi, ${o.customer_name || ""}! Aqui é da FINE Imports, sobre o seu pedido ${o.public_id}.`)}">WhatsApp do cliente ↗</a>` : ""}
     </div>`);
   $("oSave").onclick = async () => {
     try { await api(`/orders/${o.id}`, { method: "PATCH", body: { status: $("oStatus").value, notes: $("oNotes").value } }); toast("Pedido salvo"); $("drawer").close(); renderOrders(); }
     catch (e) { $("oErr").textContent = e.message; }
+  };
+  const px = $("oPix");
+  if (px) px.onclick = async () => {
+    if (!confirm(`Confirma que o Pix de ${brl(o.total)} do pedido ${o.public_id} caiu na conta? O pedido vira "Pago" e o cliente recebe o e-mail de confirmação.`)) return;
+    px.disabled = true;
+    try { const n = await api(`/orders/${o.id}/confirm-pix`, { method: "POST" }); toast("Pix confirmado: " + (STATUS[n.status] || n.status)); openOrder(n); renderOrders(); }
+    catch (e) { $("oErr").textContent = e.message; px.disabled = false; }
   };
   const sync = $("oSync");
   if (sync) sync.onclick = async () => {
@@ -310,6 +324,11 @@ async function renderSettings() {
       <label class="check"><input type="checkbox" id="locOn"${s.local_delivery_enabled !== false ? " checked" : ""}> Entrega em Maceió (só CEPs 57000-000 a 57099-999)</label>
       <label class="f" for="locP">Preço da entrega em Maceió (R$)</label><input id="locP" class="w" type="number" step="0.01" min="0" value="${s.local_delivery_price ?? 7}">
       <label class="f" for="locT">Nome da entrega na loja</label><input id="locT" class="w" value="${esc(s.local_delivery_text || "Entrega")}"></div>
+    <div class="panel"><h3>Pix direto na conta da loja</h3>
+      <p class="muted small">Com a chave preenchida, o cliente escolhe Pix no site e recebe o código copia e cola e o QR Code com o valor exato do pedido. O dinheiro cai direto na conta (ex.: Nubank PJ), sem taxa, e o cartão continua pelo Mercado Pago. O banco não avisa o site: confira o Pix no app e toque em <b>Confirmar Pix recebido</b> no pedido. Deixe a chave vazia para desligar.</p>
+      <label class="f" for="pixK">Chave Pix (CNPJ, CPF, e-mail, telefone com +55 ou chave aleatória)</label><input id="pixK" class="w" value="${esc(s.pix_key || "")}" autocomplete="off">
+      <label class="f" for="pixN">Nome do recebedor (como aparece no banco do cliente; até 25 letras)</label><input id="pixN" class="w" value="${esc(s.pix_name || "")}" placeholder="FINE IMPORTS">
+      <label class="f" for="pixC">Cidade do recebedor</label><input id="pixC" class="w" value="${esc(s.pix_city || "")}" placeholder="MACEIO"></div>
     <div class="panel"><h3>Dados da loja (aparecem no rodapé e nas páginas legais)</h3>
       <p class="muted small">Exigidos para venda online (Decreto 7.962/2013). Veja as páginas <a href="/privacidade" target="_blank">Privacidade</a> e <a href="/trocas" target="_blank">Trocas</a>.</p>
       <label class="f" for="lName">Nome ou razão social</label><input id="lName" class="w" value="${esc(s.legal_name || "")}" placeholder="ex.: FINE Imports Comércio de Perfumes Ltda">
@@ -328,8 +347,8 @@ async function renderSettings() {
   api("/payments").then((p) => {
     const mode = { teste: "<b>Modo teste</b> — o Mercado Pago ainda não está ligado. Os clientes finalizam pelo WhatsApp. Você (logado aqui) pode testar a compra pelo site: abra a loja neste mesmo navegador.",
       sandbox: "<b>Mercado Pago de teste (sandbox)</b> — use cartões de teste do Mercado Pago. Nada é cobrado de verdade.",
-      producao: "<b>Mercado Pago ligado</b> — os clientes já pagam pelo site (Pix, cartão e boleto)." }[p.mode];
-    $("payInfo").innerHTML = `<p>${mode}</p>`
+      producao: p.pix ? "<b>Mercado Pago ligado</b> — os clientes pagam com cartão pelo site." : "<b>Mercado Pago ligado</b> — os clientes já pagam pelo site (Pix, cartão e boleto)." }[p.mode];
+    $("payInfo").innerHTML = `<p>${p.pix ? `<b>Pix direto ligado</b> — chave <code>${esc(p.pix.key)}</code>, recebedor ${esc(p.pix.name)} (${esc(p.pix.city)}).` : "Pix direto desligado (cadastre a chave Pix acima)."}</p><p>${mode}</p>`
       + (p.mode !== "teste" ? `<p>Aviso automático de pagamento (webhook): ${p.webhook_secured ? "✅ protegido" : "⚠️ falta MERCADO_PAGO_WEBHOOK_SECRET (os pagamentos ainda são confirmados a cada 10 minutos)"}</p><p>Endereço do aviso no Mercado Pago: <code>${esc(p.public_url)}/api/webhooks/mercadopago</code></p>` : "")
       + `<p>Pedidos de teste guardados: <b>${p.test_orders}</b> ${p.test_orders ? '<button class="btn" id="delTests">Apagar pedidos de teste</button>' : ""}</p>`;
     const d = $("delTests");
@@ -348,7 +367,8 @@ async function renderSettings() {
     try {
       await api("/settings", { method: "PUT", body: { perfume_prices: table("pp"), kit_prices: table("kp"), gift_threshold: $("gift").value, welcome_coupon_percent: $("vPct").value, whatsapp: $("wa").value, origin_cep: $("cep").value, pickup_enabled: $("pick").checked, pickup_text: $("pickT").value, profiles,
         local_delivery_enabled: $("locOn").checked, local_delivery_price: $("locP").value, local_delivery_text: $("locT").value,
-        legal_name: $("lName").value, legal_doc: $("lDoc").value, legal_address: $("lAddr").value, contact_email: $("lMail").value } });
+        legal_name: $("lName").value, legal_doc: $("lDoc").value, legal_address: $("lAddr").value, contact_email: $("lMail").value,
+        pix_key: $("pixK").value, pix_name: $("pixN").value, pix_city: $("pixC").value } });
       toast("Configurações salvas"); $("sErr").textContent = "";
     } catch (e) { $("sErr").textContent = e.message; }
   };
