@@ -192,3 +192,10 @@ Trocar de hospedagem depois: os dados já estão na Supabase. Leve só `/etc/fin
 - Receber ofertas é opcional e separado (LGPD). Só quem aceita ganha o voucher de boas-vindas.
 - A senha fica guardada como hash scrypt. O painel nunca mostra a senha.
 - Esqueceu a senha: o cliente chama no WhatsApp, e a loja abre Clientes → cliente → "Gerar senha provisória". O cliente troca depois em "Minha conta".
+
+## Cupons de desconto (aba "Cupons" do painel)
+
+- Crie códigos como NATAL30 ou VIP50: desconto em % (até 90%) ou em R$, compra mínima, validade (último dia), limite total de usos e "1 por cliente".
+- O cliente digita o código na sacola ("Tenho um cupom de desconto") ou abre o link `/?cupom=CODIGO`, que já aplica o desconto. O painel tem os botões "Copiar link" e "Mandar no WhatsApp".
+- O servidor recalcula o desconto em toda compra. Um uso conta quando o pedido é pago. Se dois pedidos pagos passarem do limite ao mesmo tempo, o segundo fica em "verificar valor".
+- Vale um cupom por pedido. O voucher de boas-vindas (FINE-XXXXXX) continua em Configurações.

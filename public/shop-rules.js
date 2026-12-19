@@ -27,10 +27,14 @@
   function gift(amount) { return amount >= giftThreshold; }
   function giftRemaining(amount) { return round(Math.max(0, giftThreshold - amount)); }
   function money(amount) { return "R$ " + amount.toFixed(2).replace(".", ","); }
-  // Desconto do cupom de boas-vindas (o servidor recalcula; aqui é só para mostrar).
+  // Desconto do cupom (o servidor recalcula; aqui é só para mostrar).
+  // Voucher de boas-vindas: { code, pct }. Cupom promocional: { code, pct } ou { code, val } (R$), com compra mínima opcional (min).
   function discount(amount, coupon) {
-    return coupon && coupon.code && !coupon.used && coupon.pct > 0 ? round(amount * coupon.pct / 100) : 0;
+    if (!coupon || !coupon.code || coupon.used || (coupon.min && amount < coupon.min)) return 0;
+    if (coupon.val > 0) return round(Math.min(amount, coupon.val));
+    return coupon.pct > 0 ? round(amount * coupon.pct / 100) : 0;
   }
+  function label(coupon) { return coupon.val > 0 ? money(coupon.val) + " off" : coupon.pct + "% off"; }
   function message(items, giftCode, coupon) {
     var lines = ["Olá! Quero fazer um pedido na FINE Imports:"];
     items.forEach(function (item) {
@@ -40,10 +44,10 @@
     var amount = total(items), off = discount(amount, coupon);
     if (off) {
       lines.push("Subtotal: " + money(amount));
-      lines.push("Cupom " + coupon.code + " (" + coupon.pct + "% off): -" + money(off));
+      lines.push("Cupom " + coupon.code + " (" + label(coupon) + "): -" + money(off));
     }
     lines.push("Total: " + money(round(amount - off)));
-    if (coupon && coupon.code && !off) lines.push("Meu código de cliente: " + coupon.code);
+    if (coupon && coupon.code && !off && !coupon.promo) lines.push("Meu código de cliente: " + coupon.code);
     if (gift(amount)) lines.push("Brinde: 1 perfume FINE 15 ml" + (giftCode ? " (" + giftCode + ")" : ""));
     return lines.join("\n");
   }
@@ -53,5 +57,5 @@
     if (cfg.gift_threshold != null) { giftThreshold = Number(cfg.gift_threshold); root.ShopRules.giftThreshold = giftThreshold; }
     if (cfg.profiles) profiles = cfg.profiles;
   }
-  root.ShopRules = { regular: regular, price: price, itemPrice: itemPrice, giftThreshold: giftThreshold, giftRemaining: giftRemaining, profiles: profiles, normalize: normalize, matches: matches, total: total, discount: discount, gift: gift, money: money, message: message, configure: configure };
+  root.ShopRules = { regular: regular, price: price, itemPrice: itemPrice, giftThreshold: giftThreshold, giftRemaining: giftRemaining, profiles: profiles, normalize: normalize, matches: matches, total: total, discount: discount, label: label, gift: gift, money: money, message: message, configure: configure };
 })(globalThis);

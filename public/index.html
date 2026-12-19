@@ -81,6 +81,7 @@ input::placeholder{color:var(--mute)}
 #ab{position:relative}#ab.on::after{content:"";position:absolute;right:6px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--gold)}
 #vtab{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:4;background:var(--gold);color:#0B1A33;font:600 11px Inter,sans-serif;letter-spacing:.14em;padding:12px 16px;min-height:44px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .pr.off span:last-child{color:#2E7D4F}
+.cupf{margin:12px 0 0;font:400 13px Inter,sans-serif;text-transform:none}.cupf summary{cursor:pointer;padding:10px 0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;min-height:44px;display:flex;align-items:center}.cupr{display:flex;gap:8px}.cupr input{flex:1;min-width:0;padding:12px;border:1px solid #cfc6b4;font:500 15px Inter,sans-serif;text-transform:uppercase;letter-spacing:.06em}.cupr .btn2{width:auto;padding:0 18px;margin:0}.cupm{margin:6px 0 0;font-size:12px;color:#B3261E;min-height:1em}.cupn{margin:8px 0 0;font:400 12px Inter,sans-serif;text-transform:none;color:#8a6d1f}
 .vlink{display:block;width:100%;text-align:left;margin:10px 0 0;padding:12px;border:1px dashed var(--gold);font:500 12px Inter,sans-serif;letter-spacing:.06em;text-transform:none;color:var(--ink);min-height:44px}
 .club{background:linear-gradient(175deg,#0B1530 0%,#081026 60%,#03060F 100%);color:#fff;margin-top:60px}
 .club .cw{max-width:1000px;margin:0 auto;padding:56px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:36px;align-items:start}
@@ -604,8 +605,10 @@ function orderMsg(){return ShopRules.message(BAG,GIFT,activeCoupon())}
 function bagOff(){return ShopRules.discount(bagSum(),activeCoupon())}
 function totalsBlock(){
  var sub=bagSum(),off=bagOff(),c=activeCoupon(),h="";
- if(off)h+='<div class="pr"><span>Subtotal</span><span>'+brl(sub)+'</span></div><div class="pr off"><span>Cupom '+esc(c.code)+' ('+c.pct+'% off)</span><span>−'+brl(off)+'</span></div>';
+ if(off)h+='<div class="pr"><span>Subtotal</span><span>'+brl(sub)+'</span></div><div class="pr off"><span>Cupom '+esc(c.code)+' ('+ShopRules.label(c)+')</span><span>−'+brl(off)+'</span></div>';
  h+='<div class="pr"><b>TOTAL</b><b>'+brl(sub-off)+'</b></div>';
+ if(c&&c.promo){if(!off&&c.min&&sub<c.min)h+='<p class="cupn">O cupom '+esc(c.code)+' vale para compras a partir de '+brl(c.min)+'.</p>';h+='<button class="vlink" type="button" data-cuprm>Remover o cupom '+esc(c.code)+'</button>'}
+ else h+='<details class="cupf"><summary>Tenho um cupom de desconto</summary><div class="cupr"><input id="cupIn" aria-label="Código do cupom" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"><button class="btn2" type="button" data-cupok>Aplicar</button></div><p class="cupm" id="cupMsg" role="status"></p></details>';
  if(!c&&couponPct())h+='<button class="vlink" type="button" data-voucher>Ganhe '+couponPct()+'% OFF nesta compra: resgatar meu voucher →</button>';
  return h;
 }
@@ -682,7 +685,7 @@ function renderCheckout(){
  var h='<div class="co"><button class="btn2" id="coBack" style="margin-top:0">← VOLTAR PARA A SACOLA</button>';
  if(CFG.payment_test)h+='<div class="testbar"><b>MODO TESTE</b> — só você vê isto (está logado no painel). Nenhum dinheiro é cobrado; o pedido fica marcado como teste.</div>';
  h+='<h4>Resumo</h4>'+BAG.map(function(x){return '<div class="pr"><span>'+x.q+'× '+(perf(x.c)?x.c+' ':'')+esc(x.n)+' <small style="color:var(--mute)">('+esc(x.s.toLowerCase())+')</small></span><span>'+brl(x.q*ShopRules.itemPrice(x))+'</span></div>'}).join("");
- var off=bagOff(),cc=activeCoupon();if(off)h+='<div class="pr off"><span>Cupom '+esc(cc.code)+' ('+cc.pct+'% off)</span><span>−'+brl(off)+'</span></div>';
+ var off=bagOff(),cc=activeCoupon();if(off)h+='<div class="pr off"><span>Cupom '+esc(cc.code)+' ('+ShopRules.label(cc)+')</span><span>−'+brl(off)+'</span></div>';
  if(ShopRules.gift(sub))h+='<div class="pr"><span>Brinde: perfume FINE 15 ml'+(GIFT?' ('+GIFT+')':'')+'</span><span>R$ 0,00</span></div>';
  h+='<h4>Seus dados</h4>'+field("name","Nome completo",'autocomplete="name" required')+field("email","E-mail",'type="email" autocomplete="email" required')+field("phone","Telefone / WhatsApp",'type="tel" autocomplete="tel" required');
  h+='<h4>Entrega</h4>';
@@ -734,7 +737,7 @@ function pay(btn){
    location.href=d.url})
   .catch(function(e){
    // Cupom recusado pelo servidor: tira o desconto da tela e mostra o motivo.
-   if(/cupom/i.test(e.message)&&COUPON){if(/usado/.test(e.message))COUPON.used=true;else COUPON=null;saveCoupon();renderCheckout()}
+   if(/cupom/i.test(e.message)&&COUPON&&COUPON.promo){dropPromo();renderCheckout()}else if(/cupom/i.test(e.message)&&COUPON){if(/usado/.test(e.message))COUPON.used=true;else COUPON=null;saveCoupon();renderCheckout()}
    err(e.message);var b2=$("coPay");if(b2){b2.disabled=false;b2.textContent=payLabel()}});
 }
 // Tela do Pix: QR Code (SVG gerado pelo servidor), código copia e cola e passo a passo.
@@ -770,9 +773,25 @@ function loadCoupon(){try{COUPON=JSON.parse(localStorage.getItem(CK)||"null")}ca
 function saveCoupon(){try{COUPON?localStorage.setItem(CK,JSON.stringify(COUPON)):localStorage.removeItem(CK)}catch(e){}}
 // Com servidor: confere se o voucher guardado no aparelho ainda vale (já usado = some o desconto).
 var CCHK=0;function checkCoupon(){if(!CFG.leads_api||!COUPON||!COUPON.code||COUPON.used||Date.now()-CCHK<6e4)return;CCHK=Date.now();
- fetch("/api/coupon?code="+encodeURIComponent(COUPON.code)).then(function(r){return r.ok?r.json():null}).then(function(d){if(d&&d.usable===false&&COUPON&&!COUPON.used){COUPON.used=true;saveCoupon();upd();if($("bag").open)renderBag()}}).catch(function(){})}
+ fetch("/api/coupon?code="+encodeURIComponent(COUPON.code)).then(function(r){return r.ok?r.json():null}).then(function(d){if(d&&d.usable===false&&COUPON&&COUPON.promo){var why=d.reason;dropPromo();if(why&&window.balloon)balloon(why);return}if(d&&d.usable===false&&COUPON&&!COUPON.used){COUPON.used=true;saveCoupon();upd();if($("bag").open)renderBag()}}).catch(function(){})}
 function couponPct(){var n=Number(CFG.welcome_coupon_percent);return n>0&&n<=50?n:0}
-function activeCoupon(){return COUPON&&COUPON.code?{code:COUPON.code,pct:COUPON.pct||couponPct(),used:!!COUPON.used}:null}
+function activeCoupon(){return COUPON&&COUPON.code?{code:COUPON.code,pct:COUPON.val?0:(COUPON.pct||couponPct()),val:COUPON.val||0,min:COUPON.min||0,promo:!!COUPON.promo,used:!!COUPON.used}:null}
+// Cupom promocional (criado no painel, aba "Cupons"): o cliente digita na sacola ou abre um link com ?cupom=CODIGO.
+// O voucher de boas-vindas que estava guardado fica em COUPON.prev e volta se o cliente remover o cupom.
+function dropPromo(){if(COUPON&&COUPON.promo){COUPON=COUPON.prev||null;saveCoupon();upd();if($("bag").open)renderBag()}}
+function applyPromo(code,msg){code=String(code||"").trim().toUpperCase();var say=function(t){if(msg)msg.textContent=t;else if(window.balloon)balloon(t)};
+ if(!code){say("Digite o código do cupom.");return Promise.resolve(false)}
+ return fetch("/api/coupon?code="+encodeURIComponent(code),{cache:"no-store"}).then(function(r){if(r.status===429)throw new Error("Muitas tentativas. Tente de novo mais tarde.");return r.json()}).then(function(d){
+  if(!d.promo){say(d.usable&&COUPON&&COUPON.code===code?"Esse cupom já está aplicado.":"Cupom não encontrado. Confira o código.");return false}
+  if(!d.usable){say(d.reason||"Esse cupom não vale agora.");return false}
+  var p=d.promo,prev=COUPON&&COUPON.promo?COUPON.prev:COUPON;
+  COUPON={code:p.code,pct:p.kind==="pct"?p.value:0,val:p.kind==="brl"?p.value:0,min:p.min||0,promo:true,prev:prev||null};saveCoupon();upd();if($("bag").open)renderBag();
+  if(window.balloon)balloon("Cupom "+p.code+" aplicado: "+ShopRules.label(activeCoupon())+" ✓");return true;
+ }).catch(function(e){say(e.message&&/tentativas/.test(e.message)?e.message:"Não foi possível conferir o cupom. Tente de novo.");return false})}
+document.addEventListener("click",function(e){var t=e.target.closest("[data-cupok],[data-cuprm]");if(!t)return;
+ if(t.hasAttribute("data-cuprm")){dropPromo();return}
+ var i=$("cupIn");t.disabled=true;applyPromo(i&&i.value,$("cupMsg")).then(function(){t.disabled=false})});
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="cupIn"){e.preventDefault();var b=document.querySelector("[data-cupok]");if(b)b.click()}});
 // Código no formato FINE-XXXXXX (só na loja estática; com servidor, quem gera é o servidor).
 function genCode(){var a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",r=new Uint8Array(6),s="";crypto.getRandomValues(r);for(var i=0;i<6;i++)s+=a[r[i]%a.length];return "FINE-"+s}
 function checkLead(d,needEmail){
@@ -1003,7 +1022,8 @@ function boot(){
   if(CFG.online_payment)$("payInfo").textContent=(CFG.pay_pix&&CFG.pay_card?"Pix ou cartão de crédito pelo site":CFG.pay_pix?"Pix pelo site":"Pix, cartão de crédito ou boleto pelo site (Mercado Pago)")+", ou combine pelo WhatsApp.";
   loadCoupon();loadBag();upd();checkCoupon();preloadPhotos();cookieNotice();
   return fetch("/api/account",{cache:"no-store"}).then(function(r){return r.ok?r.json():{}}).catch(function(){return {}}).then(function(a){ME=a.customer||null;if(ME)setFavs(Array.from(new Set(favList().concat(ME.favorites||[]))));accInit();
-  var q=new URLSearchParams(location.search),pid=q.get("pedido");
+  var q=new URLSearchParams(location.search),pid=q.get("pedido"),cup=q.get("cupom");
+  if(cup){applyPromo(cup);history.replaceState(null,"",location.pathname)}
   if(pid){showStatus(pid,0);history.replaceState(null,"",location.pathname+(/pending|in_process/.test(location.search)?"?status=pending":""))}
   });
  }).catch(function(){document.querySelector(".info").insertAdjacentHTML("beforebegin",'<p style="text-align:center;padding:20px;text-transform:none">Não foi possível carregar o catálogo. Recarregue a página.</p>')});

@@ -36,7 +36,7 @@ $("loginForm").onsubmit = async (e) => {
 $("logout").onclick = async () => { await api("/logout", { method: "POST" }); showLogin(); };
 
 // ---------- Abas ----------
-const TABS = { orders: renderOrders, sales: () => renderSales(), customers: renderCustomers, products: renderProducts, settings: renderSettings };
+const TABS = { orders: renderOrders, sales: () => renderSales(), coupons: () => renderCoupons(), customers: renderCustomers, products: renderProducts, settings: renderSettings };
 document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => go(b.dataset.tab));
 function go(tab) {
   document.querySelectorAll("[data-tab]").forEach((b) => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));

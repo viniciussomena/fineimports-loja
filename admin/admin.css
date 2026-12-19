@@ -86,3 +86,11 @@ table.params input[data-k="min_margin"]{width:60px;min-width:0}
 .srow{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-top:0;padding:12px 14px;cursor:pointer;font:inherit;color:inherit}
 .slist .srow:first-child{border-top:1px solid var(--line)}.srow .num{text-align:right;white-space:nowrap}.srow.tot{background:#FAFBFC;cursor:default}
 @media(max-width:720px){.slist{display:block}.stable{display:none}.sbar b{min-width:0}}
+
+/* aba Cupons */
+.clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:12px}
+.ccard{display:flex;flex-direction:column;gap:6px;text-align:left;padding:16px;border:1px solid #e4ddd0;background:#fff;border-radius:10px;cursor:pointer;font:inherit;color:inherit}
+.ccard:hover{border-color:#b8963e}
+.ctop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ccode{font-size:17px;letter-spacing:.06em}
+.coff{font-size:22px;font-weight:600;color:#2E7D4F}

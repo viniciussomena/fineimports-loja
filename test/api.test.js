@@ -958,3 +958,67 @@ test("conta do cliente: cadastro com senha, login, favoritos e compra só com co
     assert.equal((await req("/api/orders/whatsapp", { method: "POST", json: { items }, cookie: null, ip: "10.7.7.6" })).status, 200);
   } finally { await setSetting("require_account", false); }
 });
+
+const one2 = (pid) => require("../src/db").one("SELECT * FROM orders WHERE public_id = ?", pid);
+test("cupons promocionais: criados no painel, % ou R$, mínimo, limite de usos, 1 por cliente e validade", async () => {
+  const cookie = await login();
+  const call = async (p, method = "GET", json) => {
+    const r = await realFetch(base + "/api/admin" + p, { method, headers: { cookie, ...(json ? { "Content-Type": "application/json" } : {}) }, body: json ? JSON.stringify(json) : undefined });
+    return { status: r.status, data: await r.json() };
+  };
+  assert.equal((await realFetch(base + "/api/admin/coupons")).status, 401);
+  // Validações
+  assert.equal((await call("/coupons", "POST", { code: "X", kind: "pct", value: 10 })).status, 400);
+  assert.equal((await call("/coupons", "POST", { code: "MUITO", kind: "pct", value: 95 })).status, 400);
+  assert.equal((await call("/coupons", "POST", { code: "FINE-ABC234", kind: "pct", value: 10 })).status, 400);
+  const a = await call("/coupons", "POST", { code: "vip40", kind: "pct", value: 40, max_uses: 1, once_per_customer: true });
+  assert.equal(a.status, 200);
+  assert.equal((await call("/coupons", "POST", { code: "VIP40", kind: "pct", value: 10 })).status, 400, "código repetido");
+  assert.equal((await call("/coupons", "POST", { code: "MENOS50", kind: "brl", value: 50, min_subtotal: 300 })).status, 200);
+  assert.equal((await call("/coupons", "POST", { code: "VENCIDO", kind: "pct", value: 30, expires_on: "01/01/2026" })).status, 200);
+
+  // Conferência pública (o que a sacola usa)
+  let q = await (await realFetch(base + "/api/coupon?code=vip40")).json();
+  assert.deepEqual([q.usable, q.promo.kind, q.promo.value], [true, "pct", 40]);
+  q = await (await realFetch(base + "/api/coupon?code=VENCIDO")).json();
+  assert.deepEqual([q.usable, q.reason], [false, "Esse cupom expirou"]);
+
+  const buyer = { ...customer, email: "cupom1@exemplo.com", phone: "(82) 98888-0001" };
+  const items = [{ code: "M58", size: "100 ML", q: 1 }];
+  // Vencido e mínimo não atingido são recusados com o motivo.
+  let r = await post("/api/checkout", { ...buyer, items, coupon: "VENCIDO" }, { "X-Forwarded-For": "10.7.0.1" });
+  assert.equal(r.status, 400);
+  assert.match((await r.json()).error, /expirou/);
+  r = await post("/api/checkout", { ...buyer, items, coupon: "MENOS50" }, { "X-Forwarded-For": "10.7.0.1" });
+  assert.match((await r.json()).error, /a partir de R\$ 300,00/);
+  // R$ 50 fixo com 2 perfumes (acima do mínimo).
+  r = await (await post("/api/checkout", { ...buyer, items: [{ code: "M58", size: "100 ML", q: 2 }], coupon: "menos50" }, { "X-Forwarded-For": "10.7.0.1" })).json();
+  const o2 = await one2(r.order);
+  assert.equal(Number(o2.discount), 50);
+  assert.equal(o2.coupon, "MENOS50");
+
+  // 40%: calculado pelo servidor.
+  r = await (await post("/api/checkout", { ...buyer, items, coupon: "VIP40" }, { "X-Forwarded-For": "10.7.0.2" })).json();
+  const o = await one2(r.order);
+  assert.equal(Number(o.discount), Math.round(Number(o.subtotal) * 40) / 100);
+  payments["881001"] = { id: 881001, status: "approved", external_reference: r.order, transaction_amount: r.total };
+  await post("/api/webhooks/mercadopago", { type: "payment", data: { id: "881001" } });
+  assert.equal((await one2(r.order)).status, "pago");
+  // Limite de 1 uso atingido: esgotou para todos.
+  q = await (await realFetch(base + "/api/coupon?code=VIP40")).json();
+  assert.deepEqual([q.usable, q.reason], [false, "Esse cupom esgotou"]);
+  r = await post("/api/checkout", { ...buyer, email: "outra@exemplo.com", phone: "(82) 98888-0002", items, coupon: "VIP40" }, { "X-Forwarded-For": "10.7.0.3" });
+  assert.match((await r.json()).error, /esgotou/);
+
+  // Painel mostra usos e totais; pausar desliga o cupom.
+  const list = (await call("/coupons")).data.coupons;
+  const vip = list.find((c) => c.code === "VIP40");
+  assert.equal(vip.uses, 1);
+  assert.equal(vip.discount_total, Number(o.discount));
+  const menos = list.find((c) => c.code === "MENOS50");
+  assert.equal((await call("/coupons/" + menos.id, "PUT", { active: false })).status, 200);
+  q = await (await realFetch(base + "/api/coupon?code=MENOS50")).json();
+  assert.equal(q.usable, false);
+  assert.equal((await call("/coupons/" + menos.id, "DELETE")).status, 200);
+  assert.equal((await call("/coupons")).data.coupons.some((c) => c.code === "MENOS50"), false);
+});

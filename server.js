@@ -15,6 +15,7 @@ const backup = require("./src/backup");
 const notify = require("./src/notify");
 const customers = require("./src/customers");
 const sales = require("./src/sales");
+const coupons = require("./src/coupons");
 const accounts = require("./src/accounts");
 
 // Em produção, o servidor se recusa a subir com configuração insegura.
@@ -121,6 +122,13 @@ const couponPercent = () => {
   return n > 0 && n <= 50 ? n : 0;
 };
 async function couponDiscount(code, subtotal, { required = false, buyer = null } = {}) {
+  // Cupom promocional (aba "Cupons" do painel): vale para qualquer cliente, dentro das regras do cupom.
+  const promo = code ? await coupons.find(code) : null;
+  if (promo) {
+    const r = await coupons.check(promo, subtotal, buyer || {});
+    if (r.error && required) throw new Error(r.error);
+    return { customer_id: null, coupon: promo.code, discount: r.discount };
+  }
   const pct = couponPercent();
   const c = code ? await customers.findCoupon(code) : null;
   // Só vale na primeira compra: o banco confere se o dono do cupom (ou este e-mail/WhatsApp) já tem pedido pago.
@@ -162,7 +170,7 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   };
   if (address && (!address.street || !address.number || !address.city || !address.uf)) throw new Error("Preencha o endereço de entrega");
 
-  const cup = await couponDiscount(b.coupon, subtotal, { required: !!b.coupon, buyer: { email, phone } });
+  const cup = await couponDiscount(b.coupon, subtotal, { required: !!b.coupon, buyer: { email, phone, ...(me ? { customer_id: me.id } : {}) } });
   // Cliente entra no cadastro (a "conta" dele na loja); só recebe campanhas se marcou o aceite.
   let customerId = cup.customer_id;
   if (me) {
@@ -212,7 +220,7 @@ app.post("/api/orders/whatsapp", throttle(20, 60 * 60e3), wrap(async (req, res) 
   const { items, subtotal, gift } = await priceCart(req.body?.items, req.body?.gift);
   const id = newPublicId();
   // Cliente com cupom: o pedido fica ligado à conta dele (o desconto só vale se o cupom ainda não foi usado).
-  const cup = await couponDiscount(req.body?.coupon, subtotal);
+  const cup = await couponDiscount(req.body?.coupon, subtotal, { buyer: me ? { customer_id: me.id, email: me.email, phone: me.phone } : null });
   const order = {
     public_id: id, channel: "whatsapp", status: "whatsapp", customer_name: me?.name || null, email: me?.email || null, phone: me?.phone || null, cep: null,
     address: null, shipping_name: null, shipping_price: 0, subtotal, total: round(subtotal - cup.discount), gift_code: gift, items: JSON.stringify(items), notes: null,
@@ -282,6 +290,12 @@ app.post("/api/leads", throttle(8, 60 * 60e3), wrap(async (req, res) => {
 
 // O navegador pergunta se o voucher guardado ainda vale (só sim/não; não revela de quem é o código).
 app.get("/api/coupon", throttle(60, 60 * 60e3), wrap(async (req, res) => {
+  const promo = await coupons.find(String(req.query.code || "").slice(0, 20));
+  if (promo) {
+    const me = await accounts.current(req);
+    const r = await coupons.check(promo, null, me ? { customer_id: me.id, email: me.email, phone: me.phone } : {});
+    return res.set("Cache-Control", "no-store").json({ usable: !r.error, reason: r.error || undefined, promo: coupons.view(promo) });
+  }
   const c = await customers.findCoupon(String(req.query.code || "").slice(0, 20));
   const usable = !!(c && c.usable && couponPercent() && !(await customers.hasPaidOrders({ customer_id: c.customer_id })));
   res.set("Cache-Control", "no-store").json({ usable });
@@ -314,6 +328,9 @@ app.get("/api/orders/:pid/pix", throttle(60, 60e3), wrap(async (req, res) => {
 // Mapeia o status do pagamento no Mercado Pago para o status do pedido.
 const MP_STATUS = { approved: "pago", authorized: "pago", rejected: "cancelado", cancelled: "cancelado", refunded: "reembolsado", charged_back: "reembolsado" };
 
+// Cupom já gasto por outro pedido pago (voucher de uso único, ou cupom promocional esgotado / já usado por este cliente).
+const couponConflict = async (o) => !!(o.coupon && o.discount > 0 && o.channel !== "teste" &&
+  (await customers.couponUsedByOther(o.coupon, o.public_id) || await coupons.overLimit(o)));
 // Cupom conta como usado quando o pedido é pago; volta a valer se o pedido for cancelado.
 async function syncCoupon(order, status) {
   if (!order.coupon || order.channel === "teste") return;
@@ -333,7 +350,7 @@ async function applyPayment(paymentId) {
   }
   // Voucher de boas-vindas é de uso único: se o cliente abriu dois pedidos com o cupom e pagou os dois,
   // o segundo vai para conferência em vez de passar com desconto em dobro.
-  if (status === "pago" && order.status !== "pago" && order.channel !== "teste" && order.coupon && order.discount > 0 && await customers.couponUsedByOther(order.coupon, order.public_id)) {
+  if (status === "pago" && order.status !== "pago" && await couponConflict(order)) {
     console.error(`Cupom ${order.coupon} já usado em outro pedido; ${order.public_id} vai para conferência`);
     status = "verificar_valor";
   }
@@ -474,7 +491,7 @@ admin.post("/orders/:id/confirm-pix", wrap(async (req, res) => {
     if (o.status !== "aguardando_pagamento") throw new Error("Este pedido não está aguardando pagamento");
     let status = "pago";
     // Voucher de uso único já usado em outro pedido pago: vai para conferência, como no Mercado Pago.
-    if (o.coupon && o.discount > 0 && await customers.couponUsedByOther(o.coupon, o.public_id)) status = "verificar_valor";
+    if (await couponConflict(o)) status = "verificar_valor";
     await run("UPDATE orders SET status = ?, mp_status = 'pix_confirmado', updated_at = now() WHERE id = ?", status, o.id);
     await syncCoupon(o, status);
     if (status === "pago") notify.orderPaid({ ...o, status }, (process.env.PUBLIC_URL || "").replace(/\/$/, ""));
@@ -617,6 +634,11 @@ admin.delete("/customers/:id", wrap(async (req, res) => {
 }));
 
 // Controle de vendas (aba "Vendas" do painel).
+// Cupons promocionais (aba "Cupons").
+admin.get("/coupons", wrap(async (_req, res) => res.json(await coupons.list())));
+admin.post("/coupons", wrap(async (req, res) => res.json({ id: await coupons.create(req.body || {}) })));
+admin.put("/coupons/:id", wrap(async (req, res) => { await coupons.update(req.params.id, req.body || {}); res.json({ ok: true }); }));
+admin.delete("/coupons/:id", wrap(async (req, res) => { await coupons.remove(req.params.id); res.json({ ok: true }); }));
 admin.get("/sales", wrap(async (_req, res) => res.json(await sales.list())));
 admin.post("/sales", wrap(async (req, res) => res.json(await sales.create(req.body || {}))));
 admin.put("/sales/:id", wrap(async (req, res) => {
