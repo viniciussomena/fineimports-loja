@@ -61,6 +61,7 @@ async function renderOrders() {
   const [sum, orders] = await Promise.all([api("/summary"), api(`/orders?status=${encodeURIComponent(orderFilter.status)}&q=${encodeURIComponent(orderFilter.q)}`)]);
   el.innerHTML = `
     ${sum.abandoned ? `<div class="alert"><b>${sum.abandoned} sacola(s) esquecida(s):</b> clientes com conta deixaram produtos na sacola e não finalizaram. <a href="#" data-abandoned>Ver e chamar no WhatsApp</a></div>` : ""}
+    ${sum.winback ? `<div class="alert"><b>${sum.winback} cliente(s) para chamar de volta:</b> já compraram, aceitaram ofertas e estão há mais de 45 dias sem comprar. <a href="#" data-winback>Ver e chamar no WhatsApp</a></div>` : ""}
     ${sum.pix_waiting ? `<div class="alert"><b>${sum.pix_waiting} pedido(s) aguardando Pix.</b> Quando o dinheiro cair no app do banco, abra o pedido e toque em <b>Confirmar Pix recebido</b>. <a href="#" data-pixwait>Ver pedidos</a></div>` : ""}
     ${!sum.online_payment && !sum.pix_enabled ? '<div class="alert"><b>Pagamento pelo site desligado.</b> Cadastre a chave Pix da loja em <a href="#settings" data-go="settings">Configurações</a> e/ou configure MERCADO_PAGO_ACCESS_TOKEN no servidor (cartão). Até lá, os pedidos chegam pelo WhatsApp.</div>' : ""}
     ${!sum.online_payment && sum.pix_enabled ? '<div class="alert">Mercado Pago desligado (falta MERCADO_PAGO_ACCESS_TOKEN no servidor): sem cartão, e o Pix usa a chave da loja, com confirmação manual no painel. Com o token, o Pix passa a confirmar sozinho.</div>' : ""}
@@ -89,6 +90,8 @@ async function renderOrders() {
   el.querySelectorAll("[data-go]").forEach((a) => a.onclick = (e) => { e.preventDefault(); go(a.dataset.go); });
   const ab = el.querySelector("[data-abandoned]");
   if (ab) ab.onclick = (e) => { e.preventDefault(); openAbandoned(); };
+  const wb = el.querySelector("[data-winback]");
+  if (wb) wb.onclick = (e) => { e.preventDefault(); openWinback(); };
   const pw = el.querySelector("[data-pixwait]");
   if (pw) pw.onclick = (e) => { e.preventDefault(); orderFilter.status = "aguardando_pagamento"; renderOrders(); };
   el.querySelectorAll("tbody tr[data-id]").forEach((tr) => tr.onclick = () => openOrder(orders.find((o) => o.id === Number(tr.dataset.id))));
@@ -415,6 +418,39 @@ function holdButton(el, ms, action) {
   el.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); start(e); } });
   el.addEventListener("keyup", (e) => { if (e.key === "Enter" || e.key === " ") stop(); });
   el.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+
+// ---------- Chamar de volta (clientes que pararam de comprar) ----------
+async function openWinback(days = 45) {
+  const [list, cp] = await Promise.all([api("/winback?days=" + days), api("/coupons").catch(() => ({ coupons: [] }))]);
+  const usable = cp.coupons.filter((c) => c.active && !c.expired && !(c.max_uses && c.uses >= c.max_uses));
+  const ago = (s) => Math.max(1, Math.round((Date.now() - new Date(String(s).replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? "" : "Z")).getTime()) / 864e5));
+  openDrawer("Chamar de volta", `
+    <p class="muted small">Clientes que já compraram, aceitaram receber ofertas e estão sem comprar. Uma mensagem lembrando o perfume que a pessoa levou costuma trazer a recompra. Ao tocar em WhatsApp ou Dispensar, a pessoa sai da lista por 30 dias.</p>
+    <label class="f" for="wbDays">Sem comprar há mais de</label><select id="wbDays" class="w">${[30, 45, 60, 90].map((d) => `<option value="${d}"${d === days ? " selected" : ""}>${d} dias</option>`).join("")}</select>
+    ${usable.length ? `<label class="f" for="wbCup">Oferecer um cupom na mensagem (opcional)</label><select id="wbCup" class="w"><option value="">Sem cupom</option>${usable.map((c) => `<option value="${esc(c.code)}">${esc(c.code)} · ${c.kind === "pct" ? c.value + "% OFF" : brl(c.value) + " OFF"}</option>`).join("")}</select>` : '<p class="muted small">Dica: crie um cupom na aba Cupons para oferecer na mensagem.</p>'}
+    <div id="wbList">${list.map((c) => `<div class="panel" data-wb="${c.id}"><b>${esc(c.name)}</b> <span class="muted small">· última compra há ${ago(c.last_at)} dias · ${c.n} pedido(s) · ${brl(c.spent)}</span>
+      ${c.last_items.length ? `<div class="small">Levou: ${c.last_items.map((i) => `${esc(i.name)}${i.size ? " (" + esc(i.size) + ")" : ""}`).join(", ")}</div>` : ""}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="btn primary" target="_blank" rel="noopener" data-wbwa="${c.id}" href="#">Chamar no WhatsApp</a><button class="btn" data-wbx="${c.id}" type="button">Dispensar</button></div></div>`).join("") || '<p class="muted">Ninguém para chamar agora.</p>'}</div>`);
+  $("wbDays").onchange = (e) => openWinback(Number(e.target.value));
+  const msg = (c) => {
+    const first = String(c.name || "").split(" ")[0];
+    const last = c.last_items[0] ? c.last_items[0].name.replace(/^[A-Z]\d{2} /, "") : "";
+    const code = $("wbCup") ? $("wbCup").value : "";
+    const cup = usable.find((x) => x.code === code);
+    return `Oi, ${first}! Tudo bem? Aqui é da FINE Imports. ` +
+      (last ? `Faz um tempinho que você levou o ${last}. Como está sendo com ele? Se estiver acabando, posso separar outro pra você, ou te indicar uma fragrância nova no mesmo estilo.` : "Faz um tempinho que você não passa por aqui. Chegaram fragrâncias novas e posso te indicar uma no seu estilo.") +
+      (cup ? `\n\nPara a sua recompra, use o cupom ${cup.code} (${cup.kind === "pct" ? cup.value + "% OFF" : brl(cup.value) + " OFF"}): ${location.origin}/?cupom=${encodeURIComponent(cup.code)}` : `\n\nVeja a loja: ${location.origin}`) +
+      "\n\nSe não quiser mais receber mensagens, é só responder SAIR.";
+  };
+  const done = async (id, text) => { await api("/winback/" + id, { method: "POST" }); document.querySelector(`[data-wb="${id}"]`)?.remove(); if (text) toast(text); };
+  list.forEach((c) => {
+    const a = document.querySelector(`[data-wbwa="${c.id}"]`);
+    const upd = () => { a.href = `https://wa.me/${c.phone}?text=${encodeURIComponent(msg(c))}`; };
+    upd(); if ($("wbCup")) $("wbCup").addEventListener("change", upd);
+    a.addEventListener("click", () => setTimeout(() => done(c.id, "Marcado como chamado"), 300));
+    document.querySelector(`[data-wbx="${c.id}"]`).onclick = () => done(c.id, "Cliente dispensado por 30 dias");
+  });
 }
 
 // ---------- Sacolas esquecidas ----------
