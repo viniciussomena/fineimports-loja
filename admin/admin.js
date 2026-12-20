@@ -81,8 +81,8 @@ async function renderOrders() {
       <input id="fQ" type="search" placeholder="Buscar nº, nome, e-mail ou telefone" value="${esc(orderFilter.q)}">
       <button class="btn" id="fRefresh">Atualizar</button>
     </div>
-    <table><thead><tr><th>Nº</th><th>Data</th><th class="hide-sm">Cliente</th><th class="hide-sm">Canal</th><th>Total</th><th>Status</th></tr></thead>
-    <tbody>${orders.map((o) => `<tr data-id="${o.id}"><td><b>${esc(o.public_id)}</b></td><td>${when(o.created_at)}</td><td class="hide-sm">${esc(o.customer_name || "—")}</td><td class="hide-sm">${CHANNEL[o.channel] || "WhatsApp"}</td><td class="num">${brl(o.total)}</td><td>${badge(o.status)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Nenhum pedido ainda.</td></tr>'}</tbody></table>`;
+    <div class="scroll"><table><thead><tr><th>Nº</th><th>Data</th><th class="hide-sm">Cliente</th><th class="hide-sm">Canal</th><th>Total</th><th>Status</th></tr></thead>
+    <tbody>${orders.map((o) => `<tr data-id="${o.id}"><td><b>${esc(o.public_id)}</b></td><td>${when(o.created_at)}</td><td class="hide-sm">${esc(o.customer_name || "—")}</td><td class="hide-sm">${CHANNEL[o.channel] || "WhatsApp"}</td><td class="num">${brl(o.total)}</td><td>${badge(o.status)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Nenhum pedido ainda.</td></tr>'}</tbody></table></div>`;
   $("fStatus").onchange = (e) => { orderFilter.status = e.target.value; renderOrders(); };
   $("fQ").onchange = (e) => { orderFilter.q = e.target.value; renderOrders(); };
   $("fRefresh").onclick = renderOrders;
@@ -171,8 +171,8 @@ async function renderCustomers() {
       <a class="btn" id="cCsv" href="/api/admin/customers.csv?${new URLSearchParams({ interest: custFilter.interest, q: custFilter.q })}">Exportar planilha (ativos)</a>
       <button class="btn primary" id="cNew">Novo cadastro</button>
     </div>
-    <table><thead><tr><th>Nome</th><th>WhatsApp</th><th class="hide-sm">E-mail</th><th class="hide-sm">Prefere</th><th class="hide-sm">Aniversário</th><th class="hide-sm">Voucher</th><th>Compras</th><th>Situação</th></tr></thead>
-    <tbody>${customers.map((c) => `<tr data-id="${c.id}"><td><b>${esc(c.name)}</b><br><span class="muted small">${when(c.created_at)}</span></td><td>${esc(fmtWa(c.phone))}</td><td class="hide-sm">${esc(c.email || "—")}</td><td class="hide-sm">${esc(INTEREST[c.interest] || "—")}</td><td class="hide-sm">${c.birth_month ? esc(MONTHS[c.birth_month]) : "—"}</td><td class="hide-sm">${c.coupon_code ? `${esc(c.coupon_code)}<br><span class="muted small">${c.coupon_used_at ? "usado" : "não usado"}</span>` : "—"}</td><td>${c.paid_orders ? `<b>${c.paid_orders}</b> · ${brl(c.spent)}` : '<span class="muted">—</span>'}</td><td>${c.consent ? '<span class="badge s-pago">Ativo</span>' : `<span class="badge s-cancelado">${c.unsubscribed_at ? "Cancelou" : "Sem aceite"}</span>`}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">Nenhum cadastro ainda. O formulário "Clube FINE" fica na página inicial da loja.</td></tr>'}</tbody></table>`;
+    <div class="scroll"><table><thead><tr><th>Nome</th><th>WhatsApp</th><th class="hide-sm">E-mail</th><th class="hide-sm">Prefere</th><th class="hide-sm">Aniversário</th><th class="hide-sm">Voucher</th><th>Compras</th><th>Situação</th></tr></thead>
+    <tbody>${customers.map((c) => `<tr data-id="${c.id}"><td><b>${esc(c.name)}</b><br><span class="muted small">${when(c.created_at)}</span></td><td>${esc(fmtWa(c.phone))}</td><td class="hide-sm">${esc(c.email || "—")}</td><td class="hide-sm">${esc(INTEREST[c.interest] || "—")}</td><td class="hide-sm">${c.birth_month ? esc(MONTHS[c.birth_month]) : "—"}</td><td class="hide-sm">${c.coupon_code ? `${esc(c.coupon_code)}<br><span class="muted small">${c.coupon_used_at ? "usado" : "não usado"}</span>` : "—"}</td><td>${c.paid_orders ? `<b>${c.paid_orders}</b> · ${brl(c.spent)}` : '<span class="muted">—</span>'}</td><td>${c.consent ? '<span class="badge s-pago">Ativo</span>' : `<span class="badge s-cancelado">${c.unsubscribed_at ? "Cancelou" : "Sem aceite"}</span>`}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">Nenhum cadastro ainda. O formulário "Clube FINE" fica na página inicial da loja.</td></tr>'}</tbody></table></div>`;
   $("cF").onchange = (e) => { custFilter.filter = e.target.value; renderCustomers(); };
   $("cI").onchange = (e) => { custFilter.interest = e.target.value; renderCustomers(); };
   $("cQ").onchange = (e) => { custFilter.q = e.target.value; renderCustomers(); };
@@ -254,8 +254,8 @@ async function renderProducts() {
       <button class="btn primary" id="pNew">+ Novo produto</button>
     </div>
     <p class="muted small">Os preços de perfumes e kits ficam em Configurações (valem para todos). Clique num produto para editar, trocar a foto ou marcar como esgotado.</p>
-    <table><thead><tr><th></th><th>Código</th><th>Nome</th><th class="hide-sm">Preço</th><th>Situação</th></tr></thead>
-    <tbody>${list.map((p) => `<tr data-code="${esc(p.code)}" class="${p.active ? "" : "off"}"><td><img class="thumb" alt="" src="${esc(p.photo || p.image || "")}"></td><td><b>${esc(p.code)}</b></td><td>${esc(p.name)}${p.brand ? ` <span class="muted small">· ${esc(p.brand)}</span>` : ""}</td><td class="hide-sm">${priceOf(p)}</td><td>${p.active ? "À venda" : "Esgotado / oculto"}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Nada encontrado.</td></tr>'}</tbody></table>`;
+    <div class="scroll"><table><thead><tr><th></th><th>Código</th><th>Nome</th><th class="hide-sm">Preço</th><th>Situação</th></tr></thead>
+    <tbody>${list.map((p) => `<tr data-code="${esc(p.code)}" class="${p.active ? "" : "off"}"><td><img class="thumb" alt="" src="${esc(p.photo || p.image || "")}"></td><td><b>${esc(p.code)}</b></td><td>${esc(p.name)}${p.brand ? ` <span class="muted small">· ${esc(p.brand)}</span>` : ""}</td><td class="hide-sm">${priceOf(p)}</td><td>${p.active ? "À venda" : "Esgotado / oculto"}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Nada encontrado.</td></tr>'}</tbody></table></div>`;
   el.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => { prodFilter.cat = b.dataset.cat; renderProducts(); });
   $("pQ").oninput = (e) => { prodFilter.q = e.target.value; renderProducts.typing = true; clearTimeout(renderProducts.t); renderProducts.t = setTimeout(renderProducts, 250); };
   $("pNew").onclick = () => openProduct(null);

@@ -220,8 +220,13 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
     let pay;
     try { pay = await mp.createPixPayment(order, baseUrl(req)); }
     catch (e) { await run("UPDATE orders SET status = 'cancelado', updated_at = now() WHERE public_id = ?", order.public_id); throw e; }
-    if (!pay.code) throw new Error("O Mercado Pago não gerou o Pix. Tente de novo ou escolha outra forma de pagamento.");
+    // Grava o pagamento antes de conferir o código: se o Pix vier sem código, o pedido sai como cancelado
+    // (em vez de ficar "aguardando pagamento" para sempre no painel).
     await run("UPDATE orders SET mp_payment_id = ?, mp_status = ? WHERE public_id = ?", pay.id, pay.status, order.public_id);
+    if (!pay.code) {
+      await run("UPDATE orders SET status = 'cancelado', updated_at = now() WHERE public_id = ?", order.public_id);
+      throw new Error("O Mercado Pago não gerou o Pix. Tente de novo ou escolha outra forma de pagamento.");
+    }
     res.json({ order: order.public_id, total: order.total, pix: { code: pay.code, svg: await pix.qrSvg(pay.code), name: storeName(), amount: order.total, auto: true } });
     notify.orderReceived({ ...order, items }, baseUrl(req), { pix: true });
     return;
@@ -308,10 +313,13 @@ app.post("/api/leads", throttle(8, 60 * 60e3), wrap(async (req, res) => {
   const b = req.body || {};
   if (b.website) return res.json({ ok: true }); // campo invisível: preenchido só por robôs
   if (b.consent !== true) throw new Error("Marque o aceite para receber as ofertas");
-  const { id, created } = await customers.upsert(b, { source: "cadastro", consent: true });
+  const { id, created, account, sameContact } = await customers.upsert(b, { source: "cadastro", consent: true });
   if (created) { const n = await one("SELECT name, phone, email FROM customers WHERE id = ?", id); notify.newSignup({ ...n, offers: true }, baseUrl(req), { kind: "clube" }); }
   const pct = couponPercent();
   if (!pct) return res.json({ ok: true });
+  // Cadastro que já existia: o voucher (pessoal) só aparece para quem informou o mesmo WhatsApp e e-mail,
+  // e nunca para uma conta com senha (o dono vê o voucher entrando na conta). Assim ninguém pega o código de outra pessoa só pelo WhatsApp.
+  if (!created && (account || !sameContact)) return res.json({ ok: true });
   const c = await customers.ensureCoupon(id);
   // Cliente que já comprou: sem voucher novo (o de boas-vindas é só para a primeira compra).
   if (c.returning) return res.json({ ok: true, returning: true });
@@ -422,6 +430,15 @@ async function reconcilePending() {
   const pending = await all("SELECT public_id FROM orders WHERE channel = 'online' AND status = 'aguardando_pagamento' AND coalesce(pay_method, '') <> 'pix' AND created_at > now() - interval '3 days'");
   for (const { public_id } of pending) {
     try { await syncOrder(public_id); } catch (e) { console.error("conciliação", public_id, e.message); }
+  }
+  // Cartão: o link de pagamento do Mercado Pago vence em 3 dias. Pedido sem nenhuma tentativa de pagamento depois disso
+  // é cliente que desistiu: vira "cancelado" para não ficar parado como "aguardando pagamento" no painel.
+  const stale = await all("SELECT public_id FROM orders WHERE channel = 'online' AND status = 'aguardando_pagamento' AND pay_method = 'card' AND created_at < now() - interval '3 days 1 hour' AND created_at > now() - interval '30 days'");
+  for (const { public_id } of stale) {
+    try {
+      if (await syncOrder(public_id)) continue; // havia pagamento: o status dele vale
+      await run("UPDATE orders SET status = 'cancelado', mp_status = 'expirado', updated_at = now() WHERE public_id = ? AND status = 'aguardando_pagamento'", public_id);
+    } catch (e) { console.error("conciliação", public_id, e.message); }
   }
 }
 
@@ -745,7 +762,7 @@ app.get("/robots.txt", (req, res) => res.type("text/plain").send(
   `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /pagamento-teste\n\nSitemap: ${baseUrl(req)}/sitemap.xml\n`));
 app.get("/sitemap.xml", (req, res) => {
   const b = baseUrl(req);
-  const urls = ["/", "/termos", "/privacidade", "/cookies", "/trocas"].map((u) => `<url><loc>${b}${u}</loc></url>`).join("");
+  const urls = ["/", "/quiz", "/termos", "/privacidade", "/cookies", "/trocas"].map((u) => `<url><loc>${b}${u}</loc></url>`).join("");
   res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
 });
 app.get("/descadastrar", wrap(async (req, res) => {
@@ -775,6 +792,12 @@ app.get(["/", "/index.html", "/quiz"], (req, res, next) => {
   res.set("Cache-Control", "public, max-age=300").type("html").send(indexHtml.replaceAll("__BASE__", baseUrl(req).replace(/[^\w.:/-]/g, "")));
 });
 app.use(express.static(path.join(__dirname, "public"), { maxAge: "1h" }));
+// Endereço que não existe (link digitado errado ou antigo): página da loja com caminho de volta, em vez de "Cannot GET".
+app.use((req, res) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return res.status(404).json({ error: "Não encontrado" });
+  res.status(404).type("html").send(legal.simplePage("Página não encontrada",
+    "<p>Esse endereço não existe ou mudou de lugar.</p><p><a href='/'>Ver os perfumes da loja</a> · <a href='/quiz'>Descobrir meu perfume</a></p>", settings()));
+});
 
 const PORT = Number(process.env.PORT) || 3000;
 if (require.main === module) {
