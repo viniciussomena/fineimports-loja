@@ -3,7 +3,7 @@
 // Usa $, esc, brl, api, toast, openDrawer e holdButton de admin.js.
 let CD = null; // { coupons, suggestion, today }
 const cdate = (s) => (s ? s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4) : "");
-const offText = (c) => (c.kind === "pct" ? `${String(c.value).replace(".", ",")}% OFF` : `${brl(c.value)} OFF`);
+const offText = (c) => (c.test_only ? "TESTE · 100% grátis" : c.kind === "pct" ? `${String(c.value).replace(".", ",")}% OFF` : `${brl(c.value)} OFF`);
 const couponLink = (c) => `${location.origin}/?cupom=${encodeURIComponent(c.code)}`;
 
 function couponState(c) {
@@ -48,6 +48,8 @@ function openCoupon(c) {
       <label class="f" for="cCode">Código</label>
       <input id="cCode" class="w" value="${esc(v.code)}" maxlength="20" autocapitalize="characters" autocomplete="off" required style="text-transform:uppercase">
       <p class="muted small">Só letras, números e hífen. Ex.: NATAL30, VIP50, MAE-2027.</p>
+      <label class="check"><input type="checkbox" id="cTest" ${v.test_only ? "checked" : ""}> <span><b>Cupom de teste:</b> deixa o pedido 100% grátis para você testar a loja. Só funciona neste navegador com o painel logado, o pedido aparece como "Teste" e não conta como venda.</span></label>
+      <div id="cRules">
       <label class="f">Tipo de desconto</label>
       <div class="chips"><button type="button" data-kind="pct" aria-pressed="${v.kind === "pct"}">Porcentagem (%)</button><button type="button" data-kind="brl" aria-pressed="${v.kind === "brl"}">Valor fixo (R$)</button></div>
       <label class="f" for="cVal" id="cValL"></label>
@@ -59,6 +61,7 @@ function openCoupon(c) {
       <label class="f" for="cExp">Válido até (inclusive)</label>
       <input id="cExp" class="w" type="date" value="${v.expires_on || ""}" min="${isNew ? CD.today : ""}">
       <label class="check"><input type="checkbox" id="cOnce" ${v.once_per_customer ? "checked" : ""}> Cada cliente usa só 1 vez</label>
+      </div>
       <label class="check"><input type="checkbox" id="cAct" ${v.active ? "checked" : ""}> Ativo (desmarque para pausar)</label>
       <label class="f" for="cNote">Anotação (só a loja vê)</label>
       <input id="cNote" class="w" value="${esc(v.note || "")}" maxlength="200" placeholder="Ex.: campanha de Natal no Instagram">
@@ -89,10 +92,12 @@ function openCoupon(c) {
     prev();
   });
   ["cVal", "cMin"].forEach((id) => $(id).addEventListener("input", prev));
+  const testUi = () => { const t = $("cTest").checked; $("cRules").hidden = t; $("cVal").required = !t; $("cPrev").hidden = t; };
+  $("cTest").onchange = testUi; testUi();
   prev();
   $("cForm").onsubmit = async (e) => {
     e.preventDefault();
-    const body = { code: $("cCode").value, kind, value: $("cVal").value, min_subtotal: $("cMin").value, max_uses: $("cMax").value, expires_on: $("cExp").value, once_per_customer: $("cOnce").checked, active: $("cAct").checked, note: $("cNote").value };
+    const body = { code: $("cCode").value, kind, value: $("cVal").value, min_subtotal: $("cMin").value, max_uses: $("cMax").value, expires_on: $("cExp").value, once_per_customer: $("cOnce").checked, active: $("cAct").checked, note: $("cNote").value, test_only: $("cTest").checked };
     try {
       if (isNew) await api("/coupons", { method: "POST", body }); else await api("/coupons/" + c.id, { method: "PUT", body });
       $("drawer").close(); toast(isNew ? "Cupom criado" : "Cupom salvo"); renderCoupons();

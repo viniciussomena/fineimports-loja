@@ -147,6 +147,8 @@ CREATE TABLE IF NOT EXISTS promo_coupons (
   note              text
 );
 CREATE INDEX IF NOT EXISTS orders_coupon ON orders (coupon);
+-- Cupom de teste: 100% grátis, só vale com o painel logado no mesmo navegador; o pedido sai como teste (não conta como venda).
+ALTER TABLE promo_coupons ADD COLUMN IF NOT EXISTS test_only boolean NOT NULL DEFAULT false;
 
 ALTER TABLE promo_coupons ENABLE ROW LEVEL SECURITY;
 ALTER TABLE uploads   ENABLE ROW LEVEL SECURITY;

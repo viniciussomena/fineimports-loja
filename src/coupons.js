@@ -29,6 +29,8 @@ async function clean(b, id = null) {
   if (await one("SELECT 1 FROM customers WHERE coupon_code = ?", code)) throw new Error("Esse código já é o voucher de um cliente");
   const dup = await one("SELECT id FROM promo_coupons WHERE code = ?", code);
   if (dup && dup.id !== id) throw new Error("Já existe um cupom com esse código");
+  const test_only = b.test_only === true;
+  if (test_only) return { code, kind: "pct", value: 100, min_subtotal: 0, max_uses: null, once_per_customer: false, expires_on: parseDate(b.expires_on), active: b.active !== false, note: String(b.note || "").trim().slice(0, 200) || null, test_only };
   const kind = b.kind === "brl" ? "brl" : "pct";
   const value = num(b.value);
   if (kind === "pct" && !(value >= 1 && value <= 90)) throw new Error("Desconto em %: use de 1 a 90");
@@ -40,11 +42,11 @@ async function clean(b, id = null) {
   return {
     code, kind, value: round(value), min_subtotal: round(min), max_uses: max,
     once_per_customer: b.once_per_customer !== false, expires_on: parseDate(b.expires_on),
-    active: b.active !== false, note: String(b.note || "").trim().slice(0, 200) || null,
+    active: b.active !== false, note: String(b.note || "").trim().slice(0, 200) || null, test_only: false,
   };
 }
 
-const COLS = ["code", "kind", "value", "min_subtotal", "max_uses", "once_per_customer", "expires_on", "active", "note"];
+const COLS = ["code", "kind", "value", "min_subtotal", "max_uses", "once_per_customer", "expires_on", "active", "note", "test_only"];
 async function create(b) {
   const c = await clean(b);
   const r = await one(`INSERT INTO promo_coupons (${COLS.join(", ")}) VALUES (${COLS.map(() => "?").join(", ")}) RETURNING id`, ...COLS.map((k) => c[k]));
@@ -84,7 +86,14 @@ async function usage(code, buyer = {}, except = null) {
 }
 
 // Confere o cupom para esta compra. Devolve { discount, error } (error = motivo para mostrar ao cliente).
-async function check(p, subtotal, buyer = {}) {
+async function check(p, subtotal, buyer = {}, { admin = false } = {}) {
+  // Cupom de teste: só existe para quem está logado no painel neste navegador. Para os outros, é um código inválido.
+  if (p.test_only) {
+    if (!admin) return { discount: 0, error: "Cupom inválido" };
+    if (!p.active) return { discount: 0, error: "Esse cupom não está ativo" };
+    if (p.expires_on && p.expires_on < today()) return { discount: 0, error: "Esse cupom expirou" };
+    return { discount: subtotal === null ? 0 : round(subtotal), error: null, test: true };
+  }
   if (!p.active) return { discount: 0, error: "Esse cupom não está ativo" };
   if (p.expires_on && p.expires_on < today()) return { discount: 0, error: "Esse cupom expirou" };
   const u = await usage(p.code, buyer);

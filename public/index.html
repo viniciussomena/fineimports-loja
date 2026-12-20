@@ -757,6 +757,8 @@ function pay(btn){
   .then(function(d){try{localStorage.setItem("fine_last_order",d.order)}catch(e){}
    // Pix: o pedido já existe; a sacola esvazia e a tela mostra o código para pagar.
    if(d.pix){clearBag();$("bb").innerHTML='<div class="co">'+pixBox(d.order,d.pix)+'<button class="btn2" data-close2>CONTINUAR NA LOJA</button></div>';wirePix($("bb"));watchPix($("bb"),d.order);$("bb").querySelector("[data-close2]").onclick=function(){$("bag").close()};$("bag").scrollTop=0;return}
+   // Cupom de teste (painel logado): pedido grátis, já confirmado.
+   if(d.free){clearBag();$("bag").close();showStatus(d.order,0);return}
    location.href=d.url})
   .catch(function(e){
    // Cupom recusado pelo servidor: tira o desconto da tela e mostra o motivo.
@@ -809,7 +811,7 @@ function applyPromo(code,msg){code=String(code||"").trim().toUpperCase();var say
   if(!d.usable){say(d.reason||"Esse cupom não vale agora.");return false}
   var p=d.promo,prev=COUPON&&COUPON.promo?COUPON.prev:COUPON;
   COUPON={code:p.code,pct:p.kind==="pct"?p.value:0,val:p.kind==="brl"?p.value:0,min:p.min||0,promo:true,prev:prev||null};saveCoupon();upd();if($("bag").open)renderBag();
-  if(window.balloon)balloon("Cupom "+p.code+" aplicado: "+ShopRules.label(activeCoupon())+" ✓");return true;
+  if(window.balloon)balloon(p.test?"Cupom de TESTE aplicado: pedido grátis, só para você ✓":"Cupom "+p.code+" aplicado: "+ShopRules.label(activeCoupon())+" ✓");return true;
  }).catch(function(e){say(e.message&&/tentativas/.test(e.message)?e.message:"Não foi possível conferir o cupom. Tente de novo.");return false})}
 document.addEventListener("click",function(e){var t=e.target.closest("[data-cupok],[data-cuprm]");if(!t)return;
  if(t.hasAttribute("data-cuprm")){dropPromo();return}

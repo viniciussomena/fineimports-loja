@@ -1100,3 +1100,30 @@ test("novo cadastro (conta ou Clube FINE) avisa a loja por e-mail", async () => 
   assert.match(sent[0].html, /ofertas: <b>não<\/b>/);
   assert.match(sent[1].subject, /Eva Clube.*Clube FINE/);
 });
+
+test("cupom de teste: pedido grátis só com o painel logado, sai como teste e não conta como venda", async () => {
+  const cookie = await login();
+  const mk = await realFetch(base + "/api/admin/coupons", { method: "POST", headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify({ code: "TESTEFINE", test_only: true, kind: "brl", value: 5 }) });
+  assert.equal(mk.status, 200);
+  // Sem o painel: o código nem existe.
+  assert.deepEqual(await (await realFetch(base + "/api/coupon?code=TESTEFINE")).json(), { usable: false });
+  const buyer = { ...customer, email: "teste.gratis@exemplo.com", phone: "82 92222-7777", items: [{ code: "M43", size: "100 ML", q: 1 }], method: "card", coupon: "TESTEFINE" };
+  const out = await post("/api/checkout", buyer, { "X-Forwarded-For": "10.4.0.1" });
+  assert.equal(out.status, 400);
+  assert.match((await out.json()).error, /Cupom inválido/);
+  // Com o painel logado no mesmo navegador: grátis e já confirmado.
+  const q = await (await realFetch(base + "/api/coupon?code=TESTEFINE", { headers: { cookie } })).json();
+  assert.equal(q.usable, true);
+  assert.equal(q.promo.value, 100);
+  const before = emails.length;
+  const r = await (await post("/api/checkout", buyer, { "X-Forwarded-For": "10.4.0.2", cookie })).json();
+  assert.equal(r.free, true);
+  assert.equal(r.total, 0);
+  const o = await one2(r.order);
+  assert.deepEqual([o.channel, o.status, Number(o.total)], ["teste", "pago", 0]);
+  await new Promise((ok) => setTimeout(ok, 50));
+  assert.ok(emails.slice(before).some((e) => e.to[0] === "dono@loja.exemplo"), "aviso de venda (teste) para a loja");
+  // Não entra no controle de vendas.
+  const s = await (await realFetch(base + "/api/admin/sales", { headers: { cookie } })).json();
+  assert.equal(s.sales.some((x) => String(x.order_ref || "").startsWith(r.order)), false);
+});

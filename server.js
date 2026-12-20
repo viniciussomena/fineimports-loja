@@ -122,13 +122,13 @@ const couponPercent = () => {
   const n = v === undefined ? 10 : Number(v); // padrão: 10% (lojas criadas antes desta opção)
   return n > 0 && n <= 50 ? n : 0;
 };
-async function couponDiscount(code, subtotal, { required = false, buyer = null } = {}) {
+async function couponDiscount(code, subtotal, { required = false, buyer = null, admin = false } = {}) {
   // Cupom promocional (aba "Cupons" do painel): vale para qualquer cliente, dentro das regras do cupom.
   const promo = code ? await coupons.find(code) : null;
   if (promo) {
-    const r = await coupons.check(promo, subtotal, buyer || {});
+    const r = await coupons.check(promo, subtotal, buyer || {}, { admin });
     if (r.error && required) throw new Error(r.error);
-    return { customer_id: null, coupon: promo.code, discount: r.discount };
+    return { customer_id: null, coupon: promo.code, discount: r.discount, test: !!r.test && !r.error };
   }
   const pct = couponPercent();
   const c = code ? await customers.findCoupon(code) : null;
@@ -152,8 +152,10 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   // Pix: copia e cola na própria tela (Mercado Pago automático ou chave da loja). Cartão: página do Mercado Pago.
   const mode = pixMode();
   const method = b.method === "pix" ? (mode === "mp" ? "pix_mp" : "pix") : "card";
-  if (b.method === "pix" && !mode) throw new Error("Pix pelo site ainda não está disponível. Escolha cartão ou finalize pelo WhatsApp.");
-  if (method === "card" && !mp.enabled() && !testing) throw new Error(mode ? "Pagamento com cartão ainda não está disponível. Escolha Pix ou finalize pelo WhatsApp." : "Pagamento online ainda não está disponível. Finalize pelo WhatsApp.");
+  // Cupom de teste (100% grátis, só com o painel logado): não passa pelo pagamento, então não depende do Pix ou cartão estar ligado.
+  const freeTest = !!(b.coupon && auth.isAdmin(req) && (await coupons.find(b.coupon))?.test_only);
+  if (!freeTest && b.method === "pix" && !mode) throw new Error("Pix pelo site ainda não está disponível. Escolha cartão ou finalize pelo WhatsApp.");
+  if (!freeTest && method === "card" && !mp.enabled() && !testing) throw new Error(mode ? "Pagamento com cartão ainda não está disponível. Escolha Pix ou finalize pelo WhatsApp." : "Pagamento online ainda não está disponível. Finalize pelo WhatsApp.");
   const { items, subtotal, gift } = await priceCart(b.items, b.gift);
   const name = clip(b.name, 80), email = clip(b.email, 120), phone = clip(b.phone, 30).replace(/[^\d+() -]/g, "");
   if (name.length < 3) throw new Error("Informe seu nome completo");
@@ -171,7 +173,7 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
   };
   if (address && (!address.street || !address.number || !address.city || !address.uf)) throw new Error("Preencha o endereço de entrega");
 
-  const cup = await couponDiscount(b.coupon, subtotal, { required: !!b.coupon, buyer: { email, phone, ...(me ? { customer_id: me.id } : {}) } });
+  const cup = await couponDiscount(b.coupon, subtotal, { required: !!b.coupon, buyer: { email, phone, ...(me ? { customer_id: me.id } : {}) }, admin: auth.isAdmin(req) });
   // Cliente entra no cadastro (a "conta" dele na loja); só recebe campanhas se marcou o aceite.
   let customerId = cup.customer_id;
   if (me) {
@@ -190,6 +192,15 @@ app.post("/api/checkout", throttle(10, 60e3), wrap(async (req, res) => {
     subtotal, total: round(subtotal - cup.discount + ship.price), gift_code: gift, items: JSON.stringify(items), notes: clip(b.notes, 500) || null,
     customer_id: customerId, coupon: cup.discount ? cup.coupon : null, discount: cup.discount,
   };
+  if (cup.test) {
+    // Pedido de teste grátis: já sai "pago" (canal teste, não conta como venda nem no controle) e dispara os e-mails, para conferir o fluxo.
+    Object.assign(order, { channel: "teste", status: "pago", pay_method: "teste", discount: round(subtotal + ship.price), total: 0, notes: `Pedido de teste (cupom ${cup.coupon})${order.notes ? " · " + order.notes : ""}` });
+    await insertOrder(order);
+    res.json({ order: order.public_id, total: 0, free: true });
+    notify.orderReceived({ ...order, items }, baseUrl(req));
+    notify.orderPaid({ ...order, items }, baseUrl(req));
+    return;
+  }
   await insertOrder(order);
   if (method === "pix_mp") {
     // Pix automático: o Mercado Pago gera o código; quando o cliente paga, o aviso (webhook) confirma o pedido.
@@ -222,9 +233,9 @@ app.post("/api/orders/whatsapp", throttle(20, 60 * 60e3), wrap(async (req, res) 
   const { items, subtotal, gift } = await priceCart(req.body?.items, req.body?.gift);
   const id = newPublicId();
   // Cliente com cupom: o pedido fica ligado à conta dele (o desconto só vale se o cupom ainda não foi usado).
-  const cup = await couponDiscount(req.body?.coupon, subtotal, { buyer: me ? { customer_id: me.id, email: me.email, phone: me.phone } : null });
+  const cup = await couponDiscount(req.body?.coupon, subtotal, { buyer: me ? { customer_id: me.id, email: me.email, phone: me.phone } : null, admin: auth.isAdmin(req) });
   const order = {
-    public_id: id, channel: "whatsapp", status: "whatsapp", customer_name: me?.name || null, email: me?.email || null, phone: me?.phone || null, cep: null,
+    public_id: id, channel: cup.test ? "teste" : "whatsapp", status: "whatsapp", customer_name: me?.name || null, email: me?.email || null, phone: me?.phone || null, cep: null,
     address: null, shipping_name: null, shipping_price: 0, subtotal, total: round(subtotal - cup.discount), gift_code: gift, items: JSON.stringify(items), notes: null,
     customer_id: me?.id || cup.customer_id, coupon: cup.discount ? cup.coupon : null, discount: cup.discount,
   };
@@ -299,8 +310,10 @@ app.get("/api/coupon", throttle(60, 60 * 60e3), wrap(async (req, res) => {
   const promo = await coupons.find(String(req.query.code || "").slice(0, 20));
   if (promo) {
     const me = await accounts.current(req);
-    const r = await coupons.check(promo, null, me ? { customer_id: me.id, email: me.email, phone: me.phone } : {});
-    return res.set("Cache-Control", "no-store").json({ usable: !r.error, reason: r.error || undefined, promo: coupons.view(promo) });
+    const r = await coupons.check(promo, null, me ? { customer_id: me.id, email: me.email, phone: me.phone } : {}, { admin: auth.isAdmin(req) });
+    // Cupom de teste para quem não é do painel: responde como código inexistente.
+    if (promo.test_only && !auth.isAdmin(req)) return res.set("Cache-Control", "no-store").json({ usable: false });
+    return res.set("Cache-Control", "no-store").json({ usable: !r.error, reason: r.error || undefined, promo: { ...coupons.view(promo), test: promo.test_only || undefined } });
   }
   const c = await customers.findCoupon(String(req.query.code || "").slice(0, 20));
   const usable = !!(c && c.usable && couponPercent() && !(await customers.hasPaidOrders({ customer_id: c.customer_id })));
