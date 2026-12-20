@@ -5,3 +5,5 @@ data/*.db-*
 data/uploads/
 demo-build/
 site-build/
+tools/estudio/revisao.jpg
+__pycache__/
