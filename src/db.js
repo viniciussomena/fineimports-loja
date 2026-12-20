@@ -101,17 +101,36 @@ async function init() {
   await loadSettings();
 }
 
-// Fotos de estúdio novas (public/perfumes/CODIGO.jpg, geradas por tools/estudio) entram sozinhas
-// nos produtos que ainda estão sem foto. Foto escolhida no painel nunca é trocada.
+// Fotos de estúdio (public/perfumes/CODIGO.jpg, geradas por tools/estudio) entram sozinhas nos
+// produtos sem foto e substituem a foto de estúdio antiga. Ao refazer as fotos, aumente a versão:
+// o ?v= novo faz o navegador baixar a foto nova em vez da antiga do cache (30 dias).
+// Na primeira inicialização de cada versão, a foto nova substitui também a enviada pelo painel
+// (troca geral de modelo). Depois disso, foto enviada pelo painel (/uploads/...) é respeitada.
+const STUDIO_PHOTOS_VERSION = "20261220f";
 async function linkStudioPhotos() {
   const dir = path.join(__dirname, "..", "public", "perfumes");
   if (!fs.existsSync(dir)) return;
+  const aplicada = await one("SELECT value FROM settings WHERE key = 'studio_photos_version'");
+  const trocaGeral = !aplicada || JSON.parse(aplicada.value) !== STUDIO_PHOTOS_VERSION;
   let n = 0;
   for (const f of fs.readdirSync(dir)) {
     const m = /^([A-Z]\d+)\.jpg$/.exec(f);
     if (!m) continue;
-    n += (await run("UPDATE products SET photo = ? WHERE code = ? AND (photo IS NULL OR photo = '')", `/perfumes/${f}`, m[1])).changes;
+    const url = `/perfumes/${f}?v=${STUDIO_PHOTOS_VERSION}`;
+    n += trocaGeral
+      ? (await run("UPDATE products SET photo = ? WHERE code = ? AND photo IS DISTINCT FROM ?", url, m[1], url)).changes
+      : (await run("UPDATE products SET photo = ? WHERE code = ? AND (photo IS NULL OR photo = '' OR (photo LIKE ? AND photo <> ?))", url, m[1], `/perfumes/${f}%`, url)).changes;
   }
+  // Fotos dos hidratantes labiais (public/img/gloss-CODIGO.jpg, tools/estudio/gloss.py): só troca
+  // a imagem padrão do produto (nunca uma enviada pelo painel), com ?v= para furar o cache.
+  const img = path.join(__dirname, "..", "public", "img");
+  for (const f of fs.existsSync(img) ? fs.readdirSync(img) : []) {
+    const m = /^gloss-(L\d+)\.jpg$/.exec(f);
+    if (!m) continue;
+    const url = `/img/${f}?v=${STUDIO_PHOTOS_VERSION}`;
+    n += (await run("UPDATE products SET image = ? WHERE code = ? AND image LIKE ? AND image <> ?", url, m[1], `/img/${f}%`, url)).changes;
+  }
+  if (trocaGeral) await setSetting("studio_photos_version", STUDIO_PHOTOS_VERSION);
   if (n) console.log(`Fotos de estúdio ligadas a ${n} produto(s).`);
 }
 

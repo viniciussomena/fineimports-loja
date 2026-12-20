@@ -77,7 +77,7 @@
       "size": null,
       "price": null,
       "image": "/img/bottle-M02.webp",
-      "photo": null,
+      "photo": "/perfumes/M02.jpg",
       "extra": null,
       "sort": 1
     },
@@ -407,7 +407,7 @@
       "size": null,
       "price": null,
       "image": "/img/bottle-M77.webp",
-      "photo": null,
+      "photo": "/perfumes/M77.jpg",
       "extra": null,
       "sort": 23
     },
@@ -422,7 +422,7 @@
       "size": null,
       "price": null,
       "image": "/img/bottle-M80.webp",
-      "photo": null,
+      "photo": "/perfumes/M80.jpg",
       "extra": null,
       "sort": 24
     },
@@ -437,7 +437,7 @@
       "size": null,
       "price": null,
       "image": "/img/bottle-M84.webp",
-      "photo": null,
+      "photo": "/perfumes/M84.jpg",
       "extra": null,
       "sort": 25
     },
@@ -452,7 +452,7 @@
       "size": null,
       "price": null,
       "image": null,
-      "photo": null,
+      "photo": "/perfumes/M86.jpg",
       "extra": null,
       "sort": 26
     },
@@ -467,7 +467,7 @@
       "size": null,
       "price": null,
       "image": null,
-      "photo": null,
+      "photo": "/perfumes/M88.jpg",
       "extra": null,
       "sort": 27
     },

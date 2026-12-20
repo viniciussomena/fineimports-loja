@@ -64,3 +64,22 @@ Tamanho do produto na foto: `max_w`, `max_h` e `base` em `compor()`.
 
 Fundo branco liso, frasco e caixa inteiros (sem cortar), luz uniforme, maior resolução possível.
 As fotos tiradas do PDF têm cerca de 450 px; uma foto original maior fica mais nítida.
+
+## Modelo "frasco FINE na frente" (desde 20/12/2026)
+
+As fotos do site mostram o frasco FINE de 100 ml na frente e o perfume original atrás, escurecido e
+desfocado. `frasco_fine.py` monta tudo a partir de:
+
+- `originais/CODIGO.webp`: recorte do original (fundo transparente). Para um perfume novo, recorte com
+  `estudio.recortar()` (ou `recortar_ia()` se a foto não tiver fundo liso) e salve aqui;
+- `frasco-fine-100ml.png`: o frasco FINE de 100 ml, remontado a partir da foto real (vidro e líquido redesenhados, tampa e rótulo da foto);
+  para trocar, salve outro PNG com fundo transparente no lugar e rode de novo.
+
+```bash
+python3 tools/estudio/frasco_fine.py            # todas
+python3 tools/estudio/frasco_fine.py F49 M01    # só algumas
+```
+
+Depois de refazer fotos que já existiam, aumente `STUDIO_PHOTOS_VERSION` em `src/db.js`: no próximo
+deploy o servidor troca a foto no banco (com `?v=` novo, para o navegador não mostrar a antiga do cache).
+Na primeira inicialização de cada versão a foto nova substitui também a enviada pelo painel; depois disso, a do painel é respeitada.
