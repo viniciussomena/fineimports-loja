@@ -9,7 +9,8 @@ Monta a foto do site (900x1200) com:
 
 Entradas:
   tools/estudio/originais/CODIGO.webp   recorte (fundo transparente) do original
-  tools/estudio/frasco-fine-100ml.png   frasco FINE recortado (montado a partir da foto real do frasco de 100 ml)
+  tools/estudio/frasco-fine-100ml.png           frasco FINE dos masculinos (tampa preta)
+  tools/estudio/frasco-fine-100ml-feminino.png  frasco FINE dos femininos (tampa branca)
 
 Uso:
   python3 tools/estudio/frasco_fine.py              # todos os códigos de originais/
@@ -30,7 +31,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from estudio import GENDER_PRESET, H, PRESETS, ROOT, W, escurecer, folha_revisao, fundo  # noqa: E402
 
 DIR = ROOT / "tools" / "estudio"
-FRASCO = DIR / "frasco-fine-100ml.png"
+FRASCO = DIR / "frasco-fine-100ml.png"            # masculinos (tampa preta)
+FRASCO_F = DIR / "frasco-fine-100ml-feminino.png"  # femininos (tampa branca)
 
 # Original ao fundo: opacidade, brilho (1 = igual) e desfoque, por fundo.
 ALTURA_FRASCO = 0.56  # altura do frasco FINE (fração da foto)
@@ -97,7 +99,7 @@ def main():
     seed_path = ROOT / "data" / "seed.json"
     seed = json.loads(seed_path.read_text("utf8"))
     produtos = {p["code"]: p for p in seed["products"]}
-    frasco = Image.open(FRASCO).convert("RGBA")
+    frascos = {"M": Image.open(FRASCO).convert("RGBA"), "F": Image.open(FRASCO_F).convert("RGBA")}
     saida = ROOT / "public" / "perfumes"
     feitos = []
     for f in sorted((DIR / "originais").glob("*.webp")):
@@ -105,7 +107,7 @@ def main():
         if pedidos and cod not in pedidos:
             continue
         g = (produtos.get(cod) or {}).get("gender") or cod[0]
-        img = compor(Image.open(f).convert("RGBA"), frasco, GENDER_PRESET.get(g, "rosa"))
+        img = compor(Image.open(f).convert("RGBA"), frascos.get(g, frascos["F"]), GENDER_PRESET.get(g, "rosa"))
         img.save(saida / f"{cod}.jpg", quality=90, optimize=True, progressive=True)
         if cod in produtos:
             produtos[cod]["photo"] = f"/perfumes/{cod}.jpg"

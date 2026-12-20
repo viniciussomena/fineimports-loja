@@ -106,7 +106,7 @@ async function init() {
 // o ?v= novo faz o navegador baixar a foto nova em vez da antiga do cache (30 dias).
 // Na primeira inicialização de cada versão, a foto nova substitui também a enviada pelo painel
 // (troca geral de modelo). Depois disso, foto enviada pelo painel (/uploads/...) é respeitada.
-const STUDIO_PHOTOS_VERSION = "20261220d";
+const STUDIO_PHOTOS_VERSION = "20261220e";
 async function linkStudioPhotos() {
   const dir = path.join(__dirname, "..", "public", "perfumes");
   if (!fs.existsSync(dir)) return;
