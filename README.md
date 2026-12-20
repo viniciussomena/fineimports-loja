@@ -187,7 +187,7 @@ Trocar de hospedagem depois: os dados já estão na Supabase. Leve só `/etc/fin
 
 ## Conta do cliente (cadastro com senha)
 
-- Ao entrar na loja, o visitante vê o convite para criar conta (nome, WhatsApp, e-mail, senha).
+- O convite para criar conta (nome, WhatsApp, e-mail, senha) aparece depois de uns 20 segundos na loja, nunca por cima de um produto aberto. Quem tenta pôr na sacola ou favoritar vê o cadastro na hora.
 - Com "Exigir cadastro para comprar" ligado (Configurações → Cadastro na loja), favoritar, pôr na sacola e finalizar só funcionam com a conta. O catálogo continua aberto para todos.
 - Receber ofertas é opcional e separado (LGPD). Só quem aceita ganha o voucher de boas-vindas.
 - A senha fica guardada como hash scrypt. O painel nunca mostra a senha.
@@ -205,3 +205,10 @@ Trocar de hospedagem depois: os dados já estão na Supabase. Leve só `/etc/fin
 - **Descubra seu perfume:** um quiz de 3 perguntas (para quem, estilo e ocasião) indica as 3 referências que mais combinam, usando as notas de `public/perfume-notes.js`. Fica no topo da loja e no menu.
 - **Sacolas esquecidas:** a sacola de quem está logado fica guardada na conta. Em Pedidos aparece um aviso com quem deixou produtos há mais de 1 hora sem fazer pedido, com o botão "Chamar no WhatsApp" (mensagem pronta e cupom opcional) e o botão "Dispensar".
 - **Prévia do link:** título, descrição, imagem `public/og.jpg` e dados da loja (schema.org) para o link ficar bonito no WhatsApp, Instagram e Google.
+
+## Experiência do cliente (`public/experience.js`)
+
+- **Link de um perfume:** `/?p=CODIGO` (ex.: `/?p=M01`) abre a loja direto na página do perfume. Bom para stories, bio e WhatsApp. Na página do perfume, o botão "Compartilhar" manda esse link (no celular abre o menu de compartilhar).
+- **Parecidos com este:** a página do perfume mostra até 4 referências do mesmo público com família e notas parecidas (de `public/perfume-notes.js`).
+- **Brinde e entrega à vista:** abaixo dos tamanhos aparece o valor que dá direito ao brinde e as formas de entrega ligadas em Configurações.
+- **Sacola:** cada item mostra a foto. Quando falta pouco para o brinde, a sacola mostra o caminho mais barato (mais um 15 ml, ou trocar um 15 ml por 50 ml com um toque).
