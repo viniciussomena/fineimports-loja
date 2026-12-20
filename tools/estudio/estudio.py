@@ -38,9 +38,29 @@ GENDER_PRESET = {"F": "rosa", "M": "marinho"}
 
 
 # ---------------------------------------------------------------- recorte
+USAR_IA = True
+_SESSAO_IA = None
+
+
+def mascara_ia(im):
+    """Máscara da IA de remoção de fundo (rembg/ISNet), ou None se não estiver instalada.
+    Ela acerta partes brancas (tampa branca, caixa branca) que o recorte por cor confunde com o fundo."""
+    global _SESSAO_IA
+    if not USAR_IA:
+        return None
+    try:
+        from rembg import new_session, remove
+    except ImportError:
+        return None
+    if _SESSAO_IA is None:
+        _SESSAO_IA = new_session("isnet-general-use")
+    return np.asarray(remove(im, session=_SESSAO_IA, only_mask=True)) > 128
+
+
 def recortar(im, tol=None, min_parte=0.06):
     """Devolve RGBA só com os produtos. Fundo liso (branco ou outra cor única) é removido
-    por preenchimento a partir das bordas; textos e sujeiras pequenas são descartados."""
+    por preenchimento a partir das bordas; com a IA instalada, junta a máscara dela (o que
+    qualquer uma das duas achar que é produto fica). Textos e sujeiras pequenas são descartados."""
     im = ImageOps.exif_transpose(im).convert("RGB")
     a = np.asarray(im).astype(np.int16)
     h, w, _ = a.shape
@@ -58,6 +78,9 @@ def recortar(im, tol=None, min_parte=0.06):
     lab, _ = ndimage.label(cand)
     toca = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
     fg = ~np.isin(lab, toca[toca > 0])
+    ia = mascara_ia(im)
+    if ia is not None:
+        fg |= ia
     # tira filetes finos (reflexos na junção caixa/frasco) e letras soltas
     fg = ndimage.binary_opening(fg, iterations=2)
     lab, n = ndimage.label(fg)
@@ -67,7 +90,7 @@ def recortar(im, tol=None, min_parte=0.06):
     manter = [i + 1 for i, t in enumerate(tam) if t >= min_parte * tam.max()]
     fg = np.isin(lab, manter)
     fg = ndimage.binary_fill_holes(fg)
-    fg = ndimage.binary_erosion(fg, iterations=1)
+    fg = ndimage.binary_erosion(fg, iterations=max(1, round(max(w, h) / 700)))  # tira o halo claro
     alpha = Image.fromarray((fg * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7))
     out = im.convert("RGBA")
     out.putalpha(alpha)
@@ -171,7 +194,10 @@ def main():
     ap.add_argument("--forcar", action="store_true", help="refaz mesmo se a foto já existir")
     ap.add_argument("--revisao", default=str(ROOT / "tools" / "estudio" / "revisao.jpg"))
     ap.add_argument("--sem-seed", action="store_true", help="não altera data/seed.json")
+    ap.add_argument("--sem-ia", action="store_true", help="só recorte por cor (sem rembg)")
     args = ap.parse_args()
+    global USAR_IA
+    USAR_IA = not args.sem_ia
 
     arquivos = []
     for e in map(Path, args.entrada):

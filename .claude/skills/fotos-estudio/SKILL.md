@@ -11,6 +11,9 @@ O agente fica em `tools/estudio/` (leia `tools/estudio/LEIAME.md`).
    (Ferrari Black M01/M19, Burberry London F60/M70, Dolce & Gabbana F21/M02): confirme com o usuário.
 2. Salve cada foto recebida como `tools/estudio/fontes/CODIGO.jpg`. PDF do catálogo:
    `python3 tools/estudio/extrair_pdf.py ARQUIVO.pdf --paginas ...` (ajuste `CODIGOS` se a ordem mudou).
+   Para foto em alta: `python3 tools/estudio/buscar_fotos.py candidatas CODIGOS`, olhe as folhas em
+   `tools/estudio/candidatas/`, anote em `escolhas.json` só fotos do MESMO produto com frasco + caixa em
+   fundo branco, e rode `buscar_fotos.py baixar`.
 3. Rode `python3 tools/estudio/estudio.py tools/estudio/fontes` (`--forcar` para refazer as que já existem;
    `--fundo rosa|marinho` para forçar a cor).
 4. Abra `tools/estudio/revisao.jpg` e confira cada foto: bordas comidas em caixa branca, texto do catálogo
