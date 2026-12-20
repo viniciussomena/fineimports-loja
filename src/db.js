@@ -98,7 +98,31 @@ async function init() {
     console.log(`Catálogo inicial carregado: ${seed.products.length} produtos.`);
   }
   await linkStudioPhotos();
+  await syncPerfumeDescriptions();
   await loadSettings();
+}
+
+// Descrições dos perfumes ("Inspirado em ..." com a história do original) vêm do data/seed.json.
+// O seed só entra com o banco vazio, então na primeira inicialização de cada versão as descrições
+// do seed substituem as do banco. Depois disso, o que for editado no painel é respeitado.
+// Ao reescrever as descrições no seed, aumente a versão.
+const PERFUME_DESCRIPTIONS_VERSION = "20261220a";
+async function syncPerfumeDescriptions() {
+  const seedFile = path.join(__dirname, "..", "data", "seed.json");
+  if (!fs.existsSync(seedFile)) return;
+  const aplicada = await one("SELECT value FROM settings WHERE key = 'perfume_descriptions_version'");
+  if (aplicada && JSON.parse(aplicada.value) === PERFUME_DESCRIPTIONS_VERSION) return;
+  const seed = JSON.parse(fs.readFileSync(seedFile, "utf8"));
+  let n = 0;
+  await tx(async () => {
+    for (const p of seed.products) {
+      if (p.category !== "perfume" || !p.description) continue;
+      n += (await run("UPDATE products SET description = ? WHERE code = ? AND category = 'perfume' AND description IS DISTINCT FROM ?",
+        p.description, p.code, p.description)).changes;
+    }
+  });
+  await setSetting("perfume_descriptions_version", PERFUME_DESCRIPTIONS_VERSION);
+  if (n) console.log(`Descrições de ${n} perfume(s) atualizadas.`);
 }
 
 // Fotos de estúdio (public/perfumes/CODIGO.jpg, geradas por tools/estudio) entram sozinhas nos
