@@ -92,14 +92,27 @@ async function signup(b) {
   return one("SELECT id, name, phone, email, consent, favorites, password_hash FROM customers WHERE id = ?", id);
 }
 
+// Trava por conta: depois de 8 senhas erradas para o mesmo WhatsApp/e-mail em 15 minutos, aquela conta fica
+// 15 minutos sem aceitar login (mesmo vindo de IPs diferentes). Protege contra quem testa senhas em lote.
+const LOCK_MAX = 8, LOCK_MS = 15 * 60e3;
+const failures = new Map(); // "id:<cliente>" -> [horários das falhas]
+const recentFailures = (k) => (failures.get(k) || []).filter((t) => Date.now() - t < LOCK_MS);
+setInterval(() => { for (const [k] of failures) if (!recentFailures(k).length) failures.delete(k); }, 10 * 60e3).unref();
+
 async function login(b) {
   const id = String(b.login || "").trim();
   let phone = null;
   if (!id.includes("@")) { try { phone = customers.normPhone(id); } catch { phone = null; } }
   const email = id.includes("@") ? id.toLowerCase() : null;
   const c = (phone || email) && await one("SELECT id, name, phone, email, consent, favorites, password_hash FROM customers WHERE " + (phone ? "phone = ?" : "lower(email) = ?") + " AND password_hash IS NOT NULL", phone || email);
+  const lk = c ? "id:" + c.id : null;
+  if (lk && recentFailures(lk).length >= LOCK_MAX) throw Object.assign(new Error("Muitas tentativas com esta conta. Aguarde 15 minutos ou peça uma senha provisória no WhatsApp da loja."), { status: 429 });
   const ok = await verifyPassword(b.password, c?.password_hash);
-  if (!c || !ok) throw Object.assign(new Error("WhatsApp/e-mail ou senha incorretos"), { status: 401 });
+  if (!c || !ok) {
+    if (lk) { const f = recentFailures(lk); f.push(Date.now()); failures.set(lk, f); if (failures.size > 50000) failures.clear(); }
+    throw Object.assign(new Error("WhatsApp/e-mail ou senha incorretos"), { status: 401 });
+  }
+  failures.delete(lk);
   // Favoritos guardados no aparelho antes de entrar se juntam aos da conta.
   const merged = cleanFavs([...favs(c), ...cleanFavs(b.favorites)]);
   await run("UPDATE customers SET favorites = ?, last_login_at = now() WHERE id = ?", JSON.stringify(merged), c.id);
@@ -115,6 +128,7 @@ async function saveFavorites(c, list) {
 
 /** Senha provisória criada pelo painel (cliente esqueceu a senha e pediu pelo WhatsApp). */
 async function resetPassword(customerId) {
+  failures.delete("id:" + Number(customerId)); // senha provisória nova libera a trava de tentativas da conta
   const ALPHA = "abcdefghjkmnpqrstuvwxyz23456789";
   let pw = "";
   for (const x of crypto.randomBytes(10)) pw += ALPHA[x % ALPHA.length];

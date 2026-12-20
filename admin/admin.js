@@ -2,6 +2,9 @@
 // Painel da FINE Imports: pedidos, controle de vendas (admin/sales.js), clientes, produtos e configurações.
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// Foto quebrada some da tela (sem onerror/onload no HTML: o painel roda com CSP que bloqueia scripts embutidos).
+document.addEventListener("error", (e) => { const t = e.target; if (t instanceof HTMLImageElement && (t.classList.contains("thumb") || t.id === "pImg")) t.style.visibility = "hidden"; }, true);
+document.addEventListener("load", (e) => { const t = e.target; if (t instanceof HTMLImageElement && t.id === "pImg") t.style.visibility = "visible"; }, true);
 const brl = (v) => "R$ " + Number(v || 0).toFixed(2).replace(".", ",");
 const when = (s) => new Date(s.replace(" ", "T") + "Z").toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
@@ -251,7 +254,7 @@ async function renderProducts() {
     </div>
     <p class="muted small">Os preços de perfumes e kits ficam em Configurações (valem para todos). Clique num produto para editar, trocar a foto ou marcar como esgotado.</p>
     <table><thead><tr><th></th><th>Código</th><th>Nome</th><th class="hide-sm">Preço</th><th>Situação</th></tr></thead>
-    <tbody>${list.map((p) => `<tr data-code="${esc(p.code)}" class="${p.active ? "" : "off"}"><td><img class="thumb" alt="" src="${esc(p.photo || p.image || "")}" onerror="this.style.visibility='hidden'"></td><td><b>${esc(p.code)}</b></td><td>${esc(p.name)}${p.brand ? ` <span class="muted small">· ${esc(p.brand)}</span>` : ""}</td><td class="hide-sm">${priceOf(p)}</td><td>${p.active ? "À venda" : "Esgotado / oculto"}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Nada encontrado.</td></tr>'}</tbody></table>`;
+    <tbody>${list.map((p) => `<tr data-code="${esc(p.code)}" class="${p.active ? "" : "off"}"><td><img class="thumb" alt="" src="${esc(p.photo || p.image || "")}"></td><td><b>${esc(p.code)}</b></td><td>${esc(p.name)}${p.brand ? ` <span class="muted small">· ${esc(p.brand)}</span>` : ""}</td><td class="hide-sm">${priceOf(p)}</td><td>${p.active ? "À venda" : "Esgotado / oculto"}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Nada encontrado.</td></tr>'}</tbody></table>`;
   el.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => { prodFilter.cat = b.dataset.cat; renderProducts(); });
   $("pQ").oninput = (e) => { prodFilter.q = e.target.value; renderProducts.typing = true; clearTimeout(renderProducts.t); renderProducts.t = setTimeout(renderProducts, 250); };
   $("pNew").onclick = () => openProduct(null);
@@ -282,7 +285,7 @@ function openProduct(p) {
       <div><label class="f" for="pKL">Hidratante do kit (código)</label><input id="pKL" value="${esc(e.lotion || "")}" placeholder="H-gold"></div></div>` : ""}
     <label class="f" for="pDesc">Descrição</label><textarea id="pDesc">${esc(p.description)}</textarea>
     <label class="f">Foto${cat === "perfume" ? " (foto real; se vazia, usa a ilustração do frasco)" : ""}</label>
-    <div class="imgbox"><img id="pImg" alt="" src="${esc(p[imgField] || p.image || "")}" onerror="this.style.visibility='hidden'" onload="this.style.visibility='visible'">
+    <div class="imgbox"><img id="pImg" alt="" src="${esc(p[imgField] || p.image || "")}">
       <div><input type="file" id="pFile" accept="image/jpeg,image/png,image/webp"><p class="muted small">JPG, PNG ou WEBP até 5 MB. Formato retrato 3:4 fica melhor.</p></div></div>
     <div class="grid2"><div><label class="f" for="pSort">Ordem na vitrine</label><input id="pSort" type="number" value="${esc(p.sort)}"></div></div>
     <label class="check"><input type="checkbox" id="pActive"${p.active ? " checked" : ""}> À venda (desmarque para esgotado / esconder da loja)</label>

@@ -33,6 +33,15 @@ if (IS_PROD) {
   if (mp.enabled() && !mp.webhookSecured()) console.warn("MERCADO_PAGO_WEBHOOK_SECRET ausente: avisos do Mercado Pago serão recusados; a conciliação automática confirma os pagamentos.");
 }
 
+// Content-Security-Policy: diz ao navegador de onde a página pode carregar scripts, imagens e conexões.
+// Se alguém conseguir injetar um código na página, o navegador não deixa ele mandar dados para fora nem carregar scripts de outro site.
+// Painel: só scripts dos próprios arquivos (nenhum script embutido roda). Loja: ainda tem script embutido no index.html.
+const CSP_BASE = ["default-src 'self'", "img-src 'self' data: blob:", "font-src 'self'", "style-src 'self' 'unsafe-inline'",
+  "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"];
+const CSP_ADMIN = [...CSP_BASE, "script-src 'self'", "connect-src 'self'"].join("; ");
+const CSP_SHOP = [...CSP_BASE, "script-src 'self' 'unsafe-inline'", "connect-src 'self' https://viacep.com.br"].join("; ");
+const cspFor = (req) => (/^\/(admin|api\/admin)(\/|$)/.test(req.path) ? CSP_ADMIN : CSP_SHOP) + (req.secure ? "; upgrade-insecure-requests" : "");
+
 const app = express();
 // Quantos proxies confiáveis ficam na frente do app (a hospedagem normalmente tem 1). Use 0 sem proxy.
 app.set("trust proxy", /^\d+$/.test(process.env.TRUST_PROXY || "") ? Number(process.env.TRUST_PROXY) : 1);
@@ -45,6 +54,7 @@ app.use((_req, res, next) => {
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
   res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
   if (_req.secure) res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  res.setHeader("Content-Security-Policy", cspFor(_req));
   next();
 });
 
@@ -53,7 +63,9 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
   // Erros de validação (Error simples) são respostas normais ao cliente; só falhas inesperadas vão para o log.
   if (e.constructor !== Error || (e.status || 400) >= 500) console.error(e);
   if (res.headersSent) return console.error(e); // já respondeu: só registra (responder de novo derrubaria o processo)
-  res.status(e.status || 400).json({ error: e.message || "Erro" });
+  // Falha inesperada (banco, rede, bug): o detalhe fica só no log, o cliente vê uma mensagem genérica.
+  const internal = e.constructor !== Error || (e.status || 400) >= 500;
+  res.status(e.status || (internal ? 500 : 400)).json({ error: internal ? "Erro no servidor. Tente de novo em instantes." : e.message || "Erro" });
 });
 const clip = (v, n) => String(v ?? "").trim().slice(0, n);
 
@@ -323,7 +335,7 @@ app.get("/api/coupon", throttle(60, 60 * 60e3), wrap(async (req, res) => {
 // Pix automático esperando pagamento: enquanto a tela do cliente consulta o pedido, o site também confere
 // no Mercado Pago (no máximo a cada 15 s por pedido), para confirmar mesmo se o aviso automático atrasar.
 const lastPixCheck = new Map();
-app.get("/api/orders/:pid", wrap(async (req, res) => {
+app.get("/api/orders/:pid", throttle(120, 60e3), wrap(async (req, res) => {
   const pid = String(req.params.pid).toUpperCase().slice(0, 20);
   const q = () => one("SELECT public_id, status, total, created_at, shipping_name, pay_method, channel FROM orders WHERE public_id = ?", pid);
   let o = await q();

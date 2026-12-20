@@ -14,13 +14,17 @@ const safeEq = (a, b) => {
   return crypto.timingSafeEqual(x, y);
 };
 
+// O login fica amarrado à senha atual: trocar ADMIN_PASSWORD no Render derruba todos os logins antigos do painel
+// (útil se um celular for perdido ou a senha vazar).
+const adminTag = (exp) => sign(`a:${exp}:${crypto.createHash("sha256").update(String(process.env.ADMIN_PASSWORD || "")).digest("base64url")}`);
+
 function readCookie(req) {
   const m = new RegExp(`(?:^|; )${COOKIE}=([^;]+)`).exec(req.headers.cookie || "");
   if (!m) return false;
   let raw;
   try { raw = decodeURIComponent(m[1]); } catch { return false; } // cookie corrompido: só não está logado
   const [exp, sig] = raw.split(".");
-  return !!exp && !!sig && safeEq(sig, sign(exp)) && Number(exp) > Date.now();
+  return !!exp && !!sig && !!process.env.ADMIN_PASSWORD && safeEq(sig, adminTag(exp)) && Number(exp) > Date.now();
 }
 
 const attempts = new Map(); // ip -> { n, until }
@@ -38,7 +42,7 @@ function login(req, res) {
   attempts.delete(ip);
   const exp = String(Date.now() + TTL);
   const secure = req.secure ? "; Secure" : "";
-  res.setHeader("Set-Cookie", `${COOKIE}=${encodeURIComponent(exp + "." + sign(exp))}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${TTL / 1000}${secure}`);
+  res.setHeader("Set-Cookie", `${COOKIE}=${encodeURIComponent(exp + "." + adminTag(exp))}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${TTL / 1000}${secure}`);
   res.json({ ok: true });
 }
 

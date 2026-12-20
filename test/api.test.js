@@ -1136,3 +1136,59 @@ test("cupom de teste: pedido grátis só com o painel logado, sai como teste e n
   const s = await (await realFetch(base + "/api/admin/sales", { headers: { cookie } })).json();
   assert.equal(s.sales.some((x) => String(x.order_ref || "").startsWith(r.order)), false);
 });
+
+test("segurança: CSP no painel bloqueia script embutido e a loja só conecta ao próprio site e ao ViaCEP", async () => {
+  const adminCsp = (await realFetch(base + "/admin/")).headers.get("content-security-policy");
+  assert.match(adminCsp, /script-src 'self'(;|$)/);
+  assert.match(adminCsp, /frame-ancestors 'none'/);
+  assert.match(adminCsp, /object-src 'none'/);
+  const apiCsp = (await realFetch(base + "/api/admin/me")).headers.get("content-security-policy");
+  assert.equal(apiCsp, adminCsp);
+  const shopCsp = (await realFetch(base + "/")).headers.get("content-security-policy");
+  assert.match(shopCsp, /connect-src 'self' https:\/\/viacep\.com\.br/);
+  assert.match(shopCsp, /frame-ancestors 'none'/);
+  // Nenhum onclick/onerror nos arquivos do painel (a CSP do painel não deixaria rodar).
+  for (const f of ["admin.js", "coupons.js", "sales.js", "sales-calc.js", "index.html"]) {
+    assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", "admin", f), "utf8"), /\son(click|error|load|change|input|submit)=/, f);
+  }
+});
+
+test("segurança: trocar ADMIN_PASSWORD derruba os logins antigos do painel", async () => {
+  const r = await post("/api/admin/login", { password: "senha-teste" }, { "X-Forwarded-For": "10.9.9.1" });
+  const cookie = r.headers.get("set-cookie").split(";")[0];
+  assert.equal((await realFetch(base + "/api/admin/orders", { headers: { cookie } })).status, 200);
+  process.env.ADMIN_PASSWORD = "outra-senha-forte";
+  try {
+    assert.equal((await realFetch(base + "/api/admin/orders", { headers: { cookie } })).status, 401);
+  } finally { process.env.ADMIN_PASSWORD = "senha-teste"; }
+  assert.equal((await realFetch(base + "/api/admin/orders", { headers: { cookie } })).status, 200);
+});
+
+test("segurança: conta trava depois de muitas senhas erradas, mesmo vindo de IPs diferentes", async () => {
+  const accounts = require("../src/accounts");
+  const hash = await accounts.hashPassword("certa12345");
+  await require("../src/db").run("INSERT INTO customers (name, phone, email, source, password_hash, token) VALUES ('Trava Teste', '5582977770000', 'trava@exemplo.com', 'cadastro', ?, ?)", hash, crypto.randomBytes(16).toString("hex"));
+  for (let i = 0; i < 8; i++) {
+    const r = await post("/api/account/login", { login: "trava@exemplo.com", password: "errada" + i }, { "X-Forwarded-For": "10.8.0." + i });
+    assert.equal(r.status, 401);
+  }
+  // Até a senha certa é recusada enquanto a conta está travada (e pelo WhatsApp também).
+  const locked = await post("/api/account/login", { login: "trava@exemplo.com", password: "certa12345" }, { "X-Forwarded-For": "10.8.1.1" });
+  assert.equal(locked.status, 429);
+  assert.equal((await post("/api/account/login", { login: "82 97777-0000", password: "certa12345" }, { "X-Forwarded-For": "10.8.1.2" })).status, 429);
+  // Senha provisória do painel libera a conta.
+  const { id } = await require("../src/db").one("SELECT id FROM customers WHERE email = 'trava@exemplo.com'");
+  const reset = await (await realFetch(base + `/api/admin/customers/${id}/password`, { method: "POST", headers: { cookie: await login() } })).json();
+  assert.equal((await post("/api/account/login", { login: "trava@exemplo.com", password: reset.password }, { "X-Forwarded-For": "10.8.1.3" })).status, 200);
+});
+
+test("segurança: erro inesperado não mostra detalhes internos ao cliente", async () => {
+  const orig = pool.query, origErr = console.error;
+  pool.query = async () => { const e = new TypeError("relation \"orders\" detalhe interno do banco"); throw e; };
+  console.error = () => {};
+  try {
+    const r = await realFetch(base + "/api/orders/ABCDEF1234");
+    assert.equal(r.status, 500);
+    assert.deepEqual(await r.json(), { error: "Erro no servidor. Tente de novo em instantes." });
+  } finally { pool.query = orig; console.error = origErr; }
+});
