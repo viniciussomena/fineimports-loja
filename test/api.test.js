@@ -1074,6 +1074,15 @@ test("página inicial: prévia do link (og:image) com endereço completo", async
   assert.doesNotMatch(html, /__BASE__/);
 });
 
+test("link do quiz (/quiz) abre a loja com prévia e o quiz", async () => {
+  const r = await realFetch(base + "/quiz");
+  assert.equal(r.status, 200);
+  const html = await r.text();
+  assert.match(html, /og:image/);
+  assert.match(html, /QUIZ_LINK/);
+  assert.doesNotMatch(html, /__BASE__/);
+});
+
 test("cartão: ao voltar do Mercado Pago, a tela do pedido confirma o pagamento e os e-mails saem", async () => {
   const before = emails.length;
   const r = await (await post("/api/checkout", { ...customer, email: "cartao@exemplo.com", phone: "82 95555-4444", items: [{ code: "M43", size: "15 ML", q: 1 }], method: "card" }, { "X-Forwarded-For": "10.6.0.1" })).json();

@@ -752,7 +752,8 @@ app.use("/perfumes", express.static(path.join(__dirname, "public", "perfumes"), 
 app.use("/admin", express.static(path.join(__dirname, "admin"), { maxAge: 0 }));
 // Página inicial: troca __BASE__ pelo endereço da loja (prévia do link no WhatsApp/Instagram precisa de endereço completo).
 let indexHtml = null;
-app.get(["/", "/index.html"], (req, res, next) => {
+// /quiz abre a loja já no quiz "Descubra seu perfume" (link para stories/bio).
+app.get(["/", "/index.html", "/quiz"], (req, res, next) => {
   try { indexHtml ??= fs.readFileSync(path.join(__dirname, "public", "index.html"), "utf8"); } catch { return next(); }
   res.set("Cache-Control", "public, max-age=300").type("html").send(indexHtml.replaceAll("__BASE__", baseUrl(req).replace(/[^\w.:/-]/g, "")));
 });

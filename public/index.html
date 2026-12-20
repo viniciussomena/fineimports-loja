@@ -899,6 +899,7 @@ function clubInit(){
 }
 
 // ---- Conta do cliente: cadastro com senha (obrigatório para favoritar, pôr na sacola e finalizar) ----
+var QUIZ_LINK=/^\/quiz\/?$/.test(location.pathname)||/[?&]quiz=/.test(location.search);
 var ME=null,PENDING=null,ACC_TAB="signup",ACC_SKIP="fine_acc_skip";
 function needAcc(){return !!CFG&&CFG.require_account!==false&&!ME}
 // Ação que precisa de conta: faz na hora (logado) ou abre o cadastro e faz depois de entrar.
@@ -988,7 +989,7 @@ function accInit(){
  accUI();
  if(ME||CFG.require_account===false)return;
  var skip=false;try{skip=!!sessionStorage.getItem(ACC_SKIP)}catch(e){}
- if(skip||location.search.indexOf("pedido=")>=0)return;
+ if(skip||location.search.indexOf("pedido=")>=0||QUIZ_LINK)return; // link do quiz: cadastro só na hora de comprar
  // Assim que a pessoa entra: oferece o cadastro (sem atrapalhar quem já abriu um produto).
  setTimeout(function(){if(ME)return;if(document.querySelector("dialog[open]"))return;openAcc("signup")},1800);
 }
@@ -1074,6 +1075,7 @@ function boot(){
   return fetch("/api/account",{cache:"no-store"}).then(function(r){return r.ok?r.json():{}}).catch(function(){return {}}).then(function(a){ME=a.customer||null;if(ME)setFavs(Array.from(new Set(favList().concat(ME.favorites||[]))));accInit();if(ME)syncBag();
   var q=new URLSearchParams(location.search),pid=q.get("pedido"),cup=q.get("cupom");PAYID=/^\d{6,20}$/.test(q.get("payment_id")||"")?q.get("payment_id"):/^\d{6,20}$/.test(q.get("collection_id")||"")?q.get("collection_id"):"";
   if(cup){applyPromo(cup);history.replaceState(null,"",location.pathname)}
+  if(QUIZ_LINK&&!pid){history.replaceState(null,"","/");openQuiz()}
   if(pid){showStatus(pid,0);history.replaceState(null,"",location.pathname+(/pending|in_process/.test(location.search)?"?status=pending":""))}
   });
  }).catch(function(){document.querySelector(".info").insertAdjacentHTML("beforebegin",'<p style="text-align:center;padding:20px;text-transform:none">Não foi possível carregar o catálogo. Recarregue a página.</p>')});
