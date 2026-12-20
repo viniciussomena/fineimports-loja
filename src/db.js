@@ -105,7 +105,7 @@ async function init() {
 // produtos sem foto e substituem a foto de estúdio antiga. Foto escolhida no painel (/uploads/...)
 // nunca é trocada. Ao refazer as fotos, aumente a versão: o ?v= novo faz o navegador baixar a foto
 // nova em vez de usar a antiga do cache (as fotos ficam 30 dias em cache).
-const STUDIO_PHOTOS_VERSION = "20261220";
+const STUDIO_PHOTOS_VERSION = "20261220b";
 async function linkStudioPhotos() {
   const dir = path.join(__dirname, "..", "public", "perfumes");
   if (!fs.existsSync(dir)) return;

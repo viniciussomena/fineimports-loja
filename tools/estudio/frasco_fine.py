@@ -33,7 +33,7 @@ DIR = ROOT / "tools" / "estudio"
 FRASCO = DIR / "frasco-fine-100ml.png"
 
 # Original ao fundo: opacidade, brilho (1 = igual) e desfoque, por fundo.
-SOMBRA = {"marinho": dict(opac=0.85, brilho=0.55, desfoque=3.0), "rosa": dict(opac=0.75, brilho=0.80, desfoque=3.0)}
+SOMBRA = {"marinho": dict(opac=0.75, brilho=0.45, desfoque=4.0), "rosa": dict(opac=0.65, brilho=0.72, desfoque=4.0)}
 
 
 def sombra_chao(canvas, alfa, x0, y0, base, p, forca=1.0):
