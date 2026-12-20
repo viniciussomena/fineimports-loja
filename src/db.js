@@ -99,6 +99,8 @@ async function init() {
   }
   await linkStudioPhotos();
   await syncPerfumeDescriptions();
+  // Instagram da loja (@fine_imports_): entra se ainda não foi preenchido; depois vale o que estiver no painel.
+  await run("INSERT INTO settings (key, value) VALUES ('instagram', ?) ON CONFLICT (key) DO NOTHING", JSON.stringify("fine_imports_"));
   await loadSettings();
 }
 
