@@ -33,7 +33,7 @@ async function clean(b, id = null) {
   if (test_only) return { code, kind: "pct", value: 100, min_subtotal: 0, max_uses: null, once_per_customer: false, expires_on: parseDate(b.expires_on), active: b.active !== false, note: String(b.note || "").trim().slice(0, 200) || null, test_only };
   const kind = b.kind === "brl" ? "brl" : "pct";
   const value = num(b.value);
-  if (kind === "pct" && !(value >= 1 && value <= 90)) throw new Error("Desconto em %: use de 1 a 90");
+  if (kind === "pct" && !(value >= 1 && value <= 90)) throw new Error(value > 90 ? "Desconto em %: até 90%. Para um pedido grátis de teste, marque \"Cupom de teste\" (logo abaixo do código)." : "Desconto em %: use de 1 a 90");
   if (kind === "brl" && !(value > 0 && value <= 5000)) throw new Error("Desconto em R$: informe um valor maior que zero");
   const min = num(b.min_subtotal) ?? 0;
   if (!(min >= 0 && min <= 100000)) throw new Error("Compra mínima inválida");
