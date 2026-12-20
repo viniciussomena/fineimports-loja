@@ -18,6 +18,7 @@ const sales = require("./src/sales");
 const coupons = require("./src/coupons");
 const bags = require("./src/bags");
 const accounts = require("./src/accounts");
+const visits = require("./src/visits");
 
 // Em produção, o servidor se recusa a subir com configuração insegura.
 // Render informa o endereço público sozinho; vale como PUBLIC_URL se ela não foi preenchida.
@@ -478,6 +479,7 @@ admin.get("/summary", wrap(async (_req, res) => {
     FROM orders`);
   res.json({
     abandoned: await bags.count(),
+    visits_today: await visits.todayCount(),
     today: { n: r.today_n, total: r.today_total },
     month: { n: r.month_n, total: r.month_total },
     to_ship: r.to_ship,
@@ -679,6 +681,7 @@ admin.delete("/customers/:id", wrap(async (req, res) => {
 // Controle de vendas (aba "Vendas" do painel).
 // Cupons promocionais (aba "Cupons").
 // Sacolas esquecidas (clientes logados que deixaram produtos na sacola e não fizeram pedido).
+admin.get("/visits", wrap(async (_req, res) => res.json(await visits.stats())));
 admin.get("/abandoned", wrap(async (_req, res) => res.json(await bags.list())));
 admin.delete("/abandoned/:id", wrap(async (req, res) => { await bags.clear(Number(req.params.id) || 0); res.json({ ok: true }); }));
 admin.get("/coupons", wrap(async (_req, res) => res.json(await coupons.list())));
@@ -767,6 +770,8 @@ let indexHtml = null;
 // /quiz abre a loja já no quiz "Descubra seu perfume" (link para stories/bio).
 app.get(["/", "/index.html", "/quiz"], (req, res, next) => {
   try { indexHtml ??= fs.readFileSync(path.join(__dirname, "public", "index.html"), "utf8"); } catch { return next(); }
+  // Conta a visita (não conta o dono logado no painel, para não inflar os números).
+  if (!auth.isAdmin(req)) visits.record(req, req.path === "/quiz" ? "/quiz" : "/");
   res.set("Cache-Control", "public, max-age=300").type("html").send(indexHtml.replaceAll("__BASE__", baseUrl(req).replace(/[^\w.:/-]/g, "")));
 });
 app.use(express.static(path.join(__dirname, "public"), { maxAge: "1h" }));
@@ -776,6 +781,8 @@ if (require.main === module) {
   init().then(() => {
     app.listen(PORT, () => console.log(`FINE Imports rodando em http://localhost:${PORT}  (painel: /admin)`));
     backup.schedule();
+    // Apaga os códigos de visitante dos dias anteriores mesmo sem ninguém abrir o painel.
+    setInterval(() => visits.cleanup().catch((e) => console.error("visitas:", e.message)), 60 * 60e3).unref();
     setInterval(() => reconcilePending().catch((e) => console.error("conciliação:", e.message)), 10 * 60e3).unref();
     // O plano grátis dorme: ao acordar, confere logo os pagamentos que chegaram enquanto o servidor estava parado.
     setTimeout(() => reconcilePending().catch((e) => console.error("conciliação:", e.message)), 20e3).unref();

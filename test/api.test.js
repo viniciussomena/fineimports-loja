@@ -1192,3 +1192,39 @@ test("segurança: erro inesperado não mostra detalhes internos ao cliente", asy
     assert.deepEqual(await r.json(), { error: "Erro no servidor. Tente de novo em instantes." });
   } finally { pool.query = orig; console.error = origErr; }
 });
+
+test("contador de visitas: conta pessoas por dia, sem robôs nem o dono, e mostra no painel", async () => {
+  const db = require("../src/db");
+  await db.run("DELETE FROM visits");
+  const chrome = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
+  const open = (p, headers) => realFetch(base + p, { headers: { "user-agent": chrome, ...headers } });
+  await open("/", { "X-Forwarded-For": "10.9.0.1", referer: "https://l.instagram.com/" });
+  await open("/", { "X-Forwarded-For": "10.9.0.1" }); // mesma pessoa de novo: 1 visitante, 2 páginas
+  await open("/quiz?utm_source=stories", { "X-Forwarded-For": "10.9.0.2" });
+  await open("/", { "X-Forwarded-For": "10.9.0.3", "user-agent": "WhatsApp/2.23.20.0 A" }); // prévia de link
+  await open("/", { "X-Forwarded-For": "10.9.0.4", "user-agent": "Googlebot/2.1" });
+  await open("/", { "X-Forwarded-For": "10.9.0.5", cookie: await login() }); // dono com o painel aberto
+  let rows = [];
+  for (let i = 0; i < 50 && (rows = await db.all("SELECT * FROM visits ORDER BY page")).reduce((a, r) => a + r.views, 0) < 3; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(rows.length, 2);
+  const home = rows.find((r) => r.page === "/"), quiz = rows.find((r) => r.page === "/quiz");
+  assert.equal(home.views, 2); assert.equal(home.source, "instagram"); assert.equal(home.device, "celular");
+  assert.equal(quiz.source, "stories");
+  // Não guarda IP nem nada legível: só um código embaralhado.
+  assert.match(home.visitor, /^[0-9a-f]{32}$/);
+  assert.ok(!JSON.stringify(rows).includes("10.9.0"));
+
+  assert.equal((await realFetch(base + "/api/admin/visits")).status, 401);
+  const v = await (await realFetch(base + "/api/admin/visits", { headers: { cookie: await login() } })).json();
+  assert.equal(v.today, 2); assert.equal(v.today_views, 3); assert.equal(v.month, 2);
+  assert.equal(v.daily.length, 30); assert.equal(v.daily.at(-1).n, 2);
+  assert.deepEqual(v.sources.map((s) => s.name).sort(), ["instagram", "stories"]);
+  const sum = await (await realFetch(base + "/api/admin/summary", { headers: { cookie: await login() } })).json();
+  assert.equal(sum.visits_today, 2);
+
+  // Dias anteriores: o código do visitante é apagado e só a contagem fica.
+  await db.run("UPDATE visits SET day = day - 3");
+  const v2 = await (await realFetch(base + "/api/admin/visits", { headers: { cookie: await login() } })).json();
+  assert.equal(v2.today, 0); assert.equal(v2.week, 2);
+  assert.equal((await db.one("SELECT COUNT(*)::int n FROM visits WHERE visitor IS NOT NULL")).n, 0);
+});
