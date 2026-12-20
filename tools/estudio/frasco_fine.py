@@ -58,10 +58,16 @@ def compor(original, frasco, preset):
     canvas = fundo(p)
 
     # 1) original atrás: grande, escurecido e desfocado
-    k = min(0.94 * W / original.width, 0.62 * H / original.height)
+    # Original estreito (só o frasco): fica à direita e o FINE à esquerda, para os dois aparecerem.
+    lateral = original.width / original.height < 0.9
+    if lateral:
+        k = min(0.48 * W / original.width, 0.64 * H / original.height)
+    else:
+        k = min(0.94 * W / original.width, 0.62 * H / original.height)
     o = original.resize((round(original.width * k), round(original.height * k)), Image.LANCZOS)
     base_o = int(0.80 * H)
-    xo, yo = (W - o.width) // 2, base_o - o.height
+    cx_o = 0.69 * W if lateral else W / 2
+    xo, yo = int(cx_o - o.width / 2), base_o - o.height
     sombra_chao(canvas, o.getchannel("A"), xo, yo, base_o, p, 0.6)
     rgb = ImageEnhance.Color(ImageEnhance.Brightness(o.convert("RGB")).enhance(s["brilho"])).enhance(0.8)
     oo = rgb.convert("RGBA")
@@ -76,7 +82,8 @@ def compor(original, frasco, preset):
         rgb.putalpha(f.getchannel("A"))
         f = rgb
     base = int(0.90 * H)
-    x0, y0 = (W - f.width) // 2, base - f.height
+    cx_f = 0.37 * W if lateral else W / 2
+    x0, y0 = int(cx_f - f.width / 2), base - f.height
     halo = Image.new("L", (W, H), 0)  # sombra suave atrás do frasco, separa do original
     halo.paste(f.getchannel("A"), (x0, y0))
     escurecer(canvas, halo.filter(ImageFilter.GaussianBlur(28)).point(lambda v: int(v * 0.55)), (0, 0, 0))
