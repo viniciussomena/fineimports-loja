@@ -64,7 +64,8 @@ function privacy(s) {
 <li><b>Ao se cadastrar no Clube FINE:</b> nome, WhatsApp, e-mail e, se você quiser informar, preferência (feminino, masculino ou ambos), mês de aniversário e cidade. Guardamos também a data e a versão do aceite.</li>
 <li><b>No seu aparelho:</b> a sacola de compras e suas preferências ficam salvas no armazenamento local do navegador para você não perdê-las. Detalhes na <a href="/cookies">Política de cookies</a>.</li>
 </ul>
-<p><b>Não usamos ferramentas de análise de audiência (como Google Analytics), pixels de anúncios nem cookies de rastreamento.</b> As fontes e imagens do site são servidas pelo próprio site, sem chamar serviços de terceiros.</p>
+<p><b>Não usamos ferramentas de análise de audiência de terceiros (como Google Analytics), pixels de anúncios nem cookies de rastreamento.</b> As fontes e imagens do site são servidas pelo próprio site, sem chamar serviços de terceiros.</p>
+<p><b>Contagem de visitas:</b> o próprio site conta quantas pessoas o visitam por dia, de onde vieram (por exemplo, Instagram ou Google), a página de entrada e o tipo de aparelho. Isso é feito sem cookies e sem guardar seu IP: no dia da visita fica só um código embaralhado, que não identifica você e é apagado no dia seguinte, restando apenas os totais (legítimo interesse, art. 7º, IX). Os totais são guardados por até 400 dias.</p>
 <p>Pedimos só os dados necessários: no cadastro do Clube FINE, preferência, mês de aniversário e cidade são opcionais.</p>
 <h2>Para que usamos</h2>
 <ul>

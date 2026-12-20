@@ -150,6 +150,20 @@ CREATE INDEX IF NOT EXISTS orders_coupon ON orders (coupon);
 -- Cupom de teste: 100% grátis, só vale com o painel logado no mesmo navegador; o pedido sai como teste (não conta como venda).
 ALTER TABLE promo_coupons ADD COLUMN IF NOT EXISTS test_only boolean NOT NULL DEFAULT false;
 
+-- Contador de visitas (aba "Visitas" do painel): uma linha por pessoa por dia, sem IP e sem cookie.
+-- visitor é um código embaralhado que só vale no dia; depois vira NULL e fica só a contagem.
+CREATE TABLE IF NOT EXISTS visits (
+  day      date NOT NULL,
+  visitor  text,
+  page     text NOT NULL,
+  source   text NOT NULL,
+  device   text NOT NULL,
+  views    integer NOT NULL DEFAULT 1,
+  UNIQUE (day, visitor)
+);
+CREATE INDEX IF NOT EXISTS visits_day ON visits (day);
+
+ALTER TABLE visits    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE promo_coupons ENABLE ROW LEVEL SECURITY;
 ALTER TABLE uploads   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sales     ENABLE ROW LEVEL SECURITY;
@@ -162,6 +176,6 @@ ALTER TABLE orders    ENABLE ROW LEVEL SECURITY;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
-    REVOKE ALL ON TABLE products, settings, customers, orders, uploads, sales, promo_coupons FROM anon, authenticated;
+    REVOKE ALL ON TABLE products, settings, customers, orders, uploads, sales, promo_coupons, visits FROM anon, authenticated;
   END IF;
 END $$;

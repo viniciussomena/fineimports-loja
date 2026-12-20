@@ -39,7 +39,7 @@ $("loginForm").onsubmit = async (e) => {
 $("logout").onclick = async () => { await api("/logout", { method: "POST" }); showLogin(); };
 
 // ---------- Abas ----------
-const TABS = { orders: renderOrders, sales: () => renderSales(), coupons: () => renderCoupons(), customers: renderCustomers, products: renderProducts, settings: renderSettings };
+const TABS = { orders: renderOrders, sales: () => renderSales(), coupons: () => renderCoupons(), customers: renderCustomers, visits: () => renderVisits(), products: renderProducts, settings: renderSettings };
 document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => go(b.dataset.tab));
 function go(tab) {
   document.querySelectorAll("[data-tab]").forEach((b) => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
@@ -74,6 +74,7 @@ async function renderOrders() {
       <div class="card"><span class="muted">Vendas no mês</span><b>${brl(sum.month.total)}</b><span class="muted small">${sum.month.n} pedido(s) pagos</span></div>
       <div class="card"><span class="muted">Para enviar</span><b>${sum.to_ship}</b><span class="muted small">pagos aguardando envio</span></div>
       <div class="card"><span class="muted">Pedidos pelo WhatsApp</span><b>${sum.whatsapp_open}</b><span class="muted small">últimos 7 dias</span></div>
+      <div class="card"><span class="muted">Visitantes hoje</span><b>${sum.visits_today}</b><span class="muted small"><a href="#visits" data-go="visits">ver visitas</a></span></div>
     </div>
     <div class="bar">
       <select id="fStatus" aria-label="Filtrar por status"><option value="">Todos os status</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${orderFilter.status === k ? " selected" : ""}>${v}</option>`).join("")}</select>
