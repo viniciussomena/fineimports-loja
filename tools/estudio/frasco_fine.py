@@ -9,7 +9,7 @@ Monta a foto do site (900x1200) com:
 
 Entradas:
   tools/estudio/originais/CODIGO.webp   recorte (fundo transparente) do original
-  tools/estudio/frasco-fine-100ml.png   frasco FINE recortado (troque por uma foto nova e rode de novo)
+  tools/estudio/frasco-fine-100ml.png   frasco FINE recortado (montado a partir da foto real do frasco de 100 ml)
 
 Uso:
   python3 tools/estudio/frasco_fine.py              # todos os códigos de originais/
@@ -33,6 +33,7 @@ DIR = ROOT / "tools" / "estudio"
 FRASCO = DIR / "frasco-fine-100ml.png"
 
 # Original ao fundo: opacidade, brilho (1 = igual) e desfoque, por fundo.
+ALTURA_FRASCO = 0.56  # altura do frasco FINE (fração da foto)
 SOMBRA = {"marinho": dict(opac=0.75, brilho=0.45, desfoque=4.0), "rosa": dict(opac=0.65, brilho=0.72, desfoque=4.0)}
 
 
@@ -68,7 +69,7 @@ def compor(original, frasco, preset):
     canvas.alpha_composite(oo.filter(ImageFilter.GaussianBlur(s["desfoque"])), (xo, yo))
 
     # 2) frasco FINE na frente
-    k = 0.66 * H / frasco.height
+    k = ALTURA_FRASCO * H / frasco.height
     f = frasco.resize((round(frasco.width * k), round(frasco.height * k)), Image.LANCZOS)
     if k > 1.2:  # imagem pequena ampliada: devolve nitidez
         rgb = f.convert("RGB").filter(ImageFilter.UnsharpMask(radius=2, percent=60, threshold=2))

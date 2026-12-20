@@ -72,8 +72,8 @@ desfocado. `frasco_fine.py` monta tudo a partir de:
 
 - `originais/CODIGO.webp`: recorte do original (fundo transparente). Para um perfume novo, recorte com
   `estudio.recortar()` (ou `recortar_ia()` se a foto não tiver fundo liso) e salve aqui;
-- `frasco-fine-100ml.png`: o frasco FINE. Hoje é o frasco do brinde com o rótulo trocado para "100ML";
-  troque por uma foto real do 100 ml (fundo transparente) e rode de novo.
+- `frasco-fine-100ml.png`: o frasco FINE de 100 ml, remontado a partir da foto real (vidro e líquido redesenhados, tampa e rótulo da foto);
+  para trocar, salve outro PNG com fundo transparente no lugar e rode de novo.
 
 ```bash
 python3 tools/estudio/frasco_fine.py            # todas
@@ -82,4 +82,4 @@ python3 tools/estudio/frasco_fine.py F49 M01    # só algumas
 
 Depois de refazer fotos que já existiam, aumente `STUDIO_PHOTOS_VERSION` em `src/db.js`: no próximo
 deploy o servidor troca a foto no banco (com `?v=` novo, para o navegador não mostrar a antiga do cache).
-Foto escolhida pelo painel continua sem ser trocada.
+Na primeira inicialização de cada versão a foto nova substitui também a enviada pelo painel; depois disso, a do painel é respeitada.
