@@ -202,6 +202,6 @@ Trocar de hospedagem depois: os dados já estão na Supabase. Leve só `/etc/fin
 
 ## Quiz, sacolas esquecidas e prévia do link
 
-- **Descubra seu perfume:** um quiz de 3 perguntas (para quem, estilo e ocasião) indica as 3 referências que mais combinam, usando as notas de `public/perfume-notes.js`. Fica no topo da loja e no menu.
+- **Descubra seu perfume:** um quiz de 5 passos (para quem/presente, até 2 estilos, intensidade, ocasião e, opcional, um perfume que a pessoa já ama) indica as 3 referências que mais combinam, com % de combinação, os motivos, foto e botões de tamanho que já colocam na sacola. Mostra mais 4 "também pode gostar", guarda o último resultado no aparelho e tem botão de WhatsApp e de compartilhar o link `/quiz`. Regras em `public/quiz-engine.js` (testes em `test/quiz.test.js`), notas em `public/perfume-notes.js`. Fica no topo da loja e no menu.
 - **Sacolas esquecidas:** a sacola de quem está logado fica guardada na conta. Em Pedidos aparece um aviso com quem deixou produtos há mais de 1 hora sem fazer pedido, com o botão "Chamar no WhatsApp" (mensagem pronta e cupom opcional) e o botão "Dispensar".
 - **Prévia do link:** título, descrição, imagem `public/og.jpg` e dados da loja (schema.org) para o link ficar bonito no WhatsApp, Instagram e Google.

@@ -95,7 +95,34 @@ input::placeholder{color:var(--mute)}
 #ab{position:relative}#ab.on::after{content:"";position:absolute;right:6px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--gold)}
 #vtab{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:4;background:var(--gold);color:#0B1A33;font:600 11px Inter,sans-serif;letter-spacing:.14em;padding:12px 16px;min-height:44px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .pr.off span:last-child{color:#2E7D4F}
-#qz{text-transform:none;letter-spacing:.01em;max-width:560px;margin:0 auto}.qstep{font:500 11px Inter,sans-serif;letter-spacing:.18em;color:var(--mute);text-transform:uppercase}.qq{font:400 24px/1.25 "Bodoni Moda",serif;margin:8px 0 20px}.qo{display:grid;gap:10px}.qo button{display:block;width:100%;text-align:left;padding:16px 18px;border:1px solid var(--line);font:400 15px Inter,sans-serif;min-height:56px}.qo button small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.qo button:hover,.qo button:focus-visible{border-color:var(--gold)}.qr{display:grid;gap:12px;margin-top:8px}.qcard{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;padding:16px;border:1px solid var(--line)}.qcard b{font:500 15px Inter,sans-serif}.qcard .qn{grid-row:span 3;min-width:64px;text-align:center;font:500 13px Inter,sans-serif;letter-spacing:.1em;background:var(--tile);padding:14px 10px}.qcard span{font-size:12px;color:var(--mute)}.qcard button{justify-self:start;margin-top:6px;font:500 12px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;border-bottom:1px solid var(--gold);padding:6px 0}.qback{margin-top:18px;font-size:13px;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+#qz{text-transform:none;letter-spacing:.01em;max-width:600px;margin:0 auto;padding-bottom:28px}
+.qbar{height:3px;background:var(--line);margin:0 0 18px;overflow:hidden}.qbar i{display:block;height:100%;background:var(--gold);transition:width .35s ease}
+.qstep{font:500 11px Inter,sans-serif;letter-spacing:.18em;color:var(--mute);text-transform:uppercase}.qq{font:400 24px/1.25 "Bodoni Moda",serif;margin:8px 0 20px;outline:none}.qhint{margin:-12px 0 16px;font-size:13px;color:var(--mute)}
+.qo{display:grid;gap:10px}.qo button{display:block;width:100%;text-align:left;padding:16px 18px;border:1px solid var(--line);font:400 15px Inter,sans-serif;min-height:56px;transition:border-color .2s,background .2s}.qo button small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.qo button:hover,.qo button:focus-visible{border-color:var(--gold)}
+.qo button.on{border-color:var(--gold);background:rgba(201,169,97,.12);box-shadow:inset 3px 0 0 var(--gold)}.qo button[aria-pressed]{padding-right:44px;position:relative}.qo button[aria-pressed]::after{content:"";position:absolute;right:16px;top:50%;width:16px;height:16px;margin-top:-8px;border:1px solid var(--mute)}.qo button.on::after{background:var(--gold);border-color:var(--gold)}
+.qgo{width:100%;margin-top:16px}.qgo:disabled{opacity:.45;cursor:not-allowed}
+.qlast{display:block;width:100%;text-align:left;margin:0 0 18px;padding:12px 14px;border:1px dashed var(--gold);font:400 13px Inter,sans-serif;min-height:44px}
+.qref input{width:100%;padding:14px;text-transform:none;border:1px solid var(--line);font:400 15px Inter,sans-serif;background:transparent;color:inherit}.qref input:focus{outline:none;border-color:var(--gold)}
+.qsug{display:grid;gap:6px;margin-top:8px}.qsug button{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;padding:12px 14px;border:1px solid var(--line);min-height:48px;font:400 14px Inter,sans-serif}.qsug button span{font-size:12px;color:var(--mute)}.qsug button:hover,.qsug button:focus-visible{border-color:var(--gold)}.qsug .qhint{margin:6px 0 0}
+.qprof{margin:-10px 0 18px;font-size:14px;color:var(--mute)}.qprof b{color:var(--ink);font-weight:500}
+.qr{display:grid;gap:14px;margin-top:8px}
+.qcard{display:grid;grid-template-columns:84px 1fr;gap:12px;padding:14px;border:1px solid var(--line)}
+.qcard.big{grid-template-columns:1fr;border-color:var(--gold)}
+.qimg{position:relative;aspect-ratio:3/4;background:var(--tile);overflow:hidden}.qcard.big .qimg{aspect-ratio:4/3}
+.qimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.qcard.big .qimg img{object-fit:contain}.qimg .ni{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:9px;letter-spacing:.12em;color:var(--mute)}.qimg .ni svg{width:24px}
+.qinfo{display:flex;flex-direction:column;gap:4px;min-width:0}
+.qtag{align-self:flex-start;font:600 10px Inter,sans-serif;letter-spacing:.16em;background:var(--gold);color:#0B1A33;padding:4px 8px}
+.qpct{font:500 12px Inter,sans-serif;color:#9A7B2F;letter-spacing:.04em}
+.qnm{font:500 16px Inter,sans-serif}.qcard.big .qnm{font:400 22px/1.2 "Bodoni Moda",serif}.qn{font:500 11px Inter,sans-serif;letter-spacing:.1em;background:var(--tile);padding:3px 6px;vertical-align:middle}
+.qfam{font-size:12px;color:var(--mute)}
+.qwhy{list-style:none;margin:6px 0 2px;padding:0;display:grid;gap:3px;font-size:13px}.qwhy li::before{content:"✓ ";color:#9A7B2F}
+.qbuy{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}.qsz{display:flex;flex-direction:column;align-items:flex-start;padding:8px 4px 8px 7px;white-space:nowrap;overflow:hidden;border:1px solid var(--line);font:500 12px Inter,sans-serif;min-height:48px;text-align:left}.qsz b{font-weight:600;font-size:11px;letter-spacing:.06em}.qsz .sale-price{font-weight:400;font-size:12px}.qsz small{font-size:9.5px;letter-spacing:.06em;color:#9A7B2F;margin-top:2px}.qsz:hover,.qsz:focus-visible{border-color:var(--gold)}
+.qsee{align-self:flex-start;margin-top:6px;font:500 12px Inter,sans-serif;border-bottom:1px solid var(--gold);padding:8px 0;min-height:44px}
+.qtip{margin-top:16px;padding:14px;background:rgba(201,169,97,.1);font-size:13px;line-height:1.5}.qtip b{display:block;font-weight:600;margin-bottom:2px}
+.qmore{margin-top:22px}.qmore>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.qmore button{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);font:400 13px Inter,sans-serif;min-height:44px}.qmore button small{color:var(--mute);font-size:11px}
+.qact{display:grid;gap:10px;margin-top:22px}.qact .btn2{width:100%;text-align:center}
+.qback{margin-top:18px;font-size:13px;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+@media(min-width:560px){.qcard.big{grid-template-columns:200px 1fr}.qcard.big .qimg{aspect-ratio:3/4}.qcard.big .qimg img{object-fit:cover}}
 .cupf{margin:12px 0 0;font:400 13px Inter,sans-serif;text-transform:none}.cupf summary{cursor:pointer;padding:10px 0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;min-height:44px;display:flex;align-items:center}.cupr{display:flex;gap:8px}.cupr input{flex:1;min-width:0;padding:12px;border:1px solid #cfc6b4;font:500 15px Inter,sans-serif;text-transform:uppercase;letter-spacing:.06em}.cupr .btn2{width:auto;padding:0 18px;margin:0}.cupm{margin:6px 0 0;font-size:12px;color:#B3261E;min-height:1em}.cupn{margin:8px 0 0;font:400 12px Inter,sans-serif;text-transform:none;color:#8a6d1f}
 .vlink{display:block;width:100%;text-align:left;margin:10px 0 0;padding:12px;border:1px dashed var(--gold);font:500 12px Inter,sans-serif;letter-spacing:.06em;text-transform:none;color:var(--ink);min-height:44px}
 .club{background:linear-gradient(175deg,#0B1530 0%,#081026 60%,#03060F 100%);color:#fff;margin-top:60px}
@@ -491,6 +518,7 @@ footer .legal{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap}footer .legal
 
 <script src="/shop-rules.js"></script>
 <script src="/perfume-notes.js"></script>
+<script src="/quiz-engine.js"></script>
 <script>
 var WHATSAPP="",IMG={},PHOTO={},M=[],F=[],HIMG={},KIMG={},HID=[],LIMG={},LIP=[],KP={},KITS=[],CFG={};
 
@@ -994,28 +1022,84 @@ function accInit(){
  setTimeout(function(){if(ME)return;if(document.querySelector("dialog[open]"))return;openAcc("signup")},1800);
 }
 
-// ---- Quiz "Descubra seu perfume": 3 perguntas e as 3 referências que mais combinam (notas de perfume-notes.js).
-var QZ={a:{}};
+// ---- Quiz "Descubra seu perfume": 5 passos rápidos e as referências que mais combinam (regras em quiz-engine.js).
+var QZ={a:{},step:0},QZ_KEY="fine_quiz_v1";
 var QZQ=[
- {k:"g",q:"Para quem é o perfume?",o:[["F","Para mim, feminino"],["M","Para mim, masculino"],["A","É presente / tanto faz"]]},
- {k:"s",q:"Qual estilo de cheiro você mais gosta?",o:[["doce","Doce e envolvente","baunilha, caramelo, chocolate"],["fresco","Fresco e leve","cítricos, notas marinhas, verdes"],["floral","Floral e delicado","rosa, jasmim, flores brancas"],["intenso","Amadeirado e marcante","madeiras, couro, âmbar, especiarias"]]},
- {k:"o",q:"Quando você mais vai usar?",o:[["dia","No dia a dia e no trabalho"],["noite","À noite e em encontros"],["frio","Em dias frios"],["calor","No calor e no verão"]]}];
-var QZK={doce:/baunilha|caramel|chocolate|pralin|mel\b|algod|tonka|cupcake|cacau|amêndoa|baga|frutas vermelhas|oriental/i,fresco:/fresc|cítric|citric|aquát|marinh|bergamota|limão|toranja|hortelã|verde|mandarina|chá/i,floral:/floral|rosa|jasmim|flor|lírio|tuberosa|peônia|orquídea|gardênia|íris|magnólia/i,intenso:/amadeirad|couro|patchouli|âmbar|incenso|sândalo|vetiver|cedro|oud|especiad|canela|cardamomo|tabaco|musgo/i};
-var QZO={dia:/dia|trabalho/i,noite:/noite|encontro|especia/i,frio:/frio/i,calor:/verão|calor/i};
-function quizScore(i){var n=window.PerfumeNotes&&PerfumeNotes.get(i[0]);if(!n)return -1;var a=QZ.a,sc=0,re=QZK[a.s],txt=[n.family,n.top,n.heart,n.base].join(" ");
- if(re){if(re.test(n.family))sc+=4;sc+=(txt.match(new RegExp(re.source,"gi"))||[]).length}
- if(a.s==="doce"&&(ShopRules.matches(i,"",["Doces"])))sc+=3;if(a.s==="fresco"&&ShopRules.matches(i,"",["Frescos"]))sc+=3;
- if(QZO[a.o]&&QZO[a.o].test(n.ideal))sc+=3;return sc}
-function quizRender(step){var b=$("qz");
- if(step<QZQ.length){var Q=QZQ[step];b.innerHTML='<p class="qstep">Pergunta '+(step+1)+' de '+QZQ.length+'</p><h2 class="qq">'+Q.q+'</h2><div class="qo">'+Q.o.map(function(o){return '<button type="button" data-qa="'+o[0]+'">'+o[1]+(o[2]?'<small>'+o[2]+'</small>':'')+'</button>'}).join("")+'</div>'+(step?'<button class="qback" type="button" data-qback>← Voltar</button>':'');
-  b.querySelectorAll("[data-qa]").forEach(function(x){x.onclick=function(){QZ.a[Q.k]=x.dataset.qa;quizRender(step+1)}});var bk=b.querySelector("[data-qback]");if(bk)bk.onclick=function(){quizRender(step-1)};return}
- var pool=QZ.a.g==="M"?M:QZ.a.g==="F"?F:M.concat(F);
- var top=pool.map(function(i){return [quizScore(i),i]}).filter(function(x){return x[0]>0}).sort(function(x,y){return y[0]-x[0]}).slice(0,3);
- var wmsg="Olá! Fiz o quiz no site e quero ajuda para escolher um perfume"+(top.length?" (gostei de "+top.map(function(x){return x[1][0]}).join(", ")+")":"")+".";
- b.innerHTML='<p class="qstep">Seu resultado</p><h2 class="qq">'+(top.length?'Estas são as referências que mais combinam com você':'Não encontramos uma combinação exata')+'</h2><div class="qr">'+top.map(function(x){var i=x[1],n=PerfumeNotes.get(i[0]);return '<div class="qcard"><span class="qn">'+i[0]+'</span><b>'+esc(i[1])+'</b><span>'+esc(n.family)+' · '+esc(n.ideal)+'</span><button type="button" data-qsee="'+i[0]+'">Ver perfume</button></div>'}).join("")+'</div><p style="margin-top:18px;font-size:13px">Ficou na dúvida? <a href="'+wa(wmsg)+'" target="_blank" rel="noopener" style="text-decoration:underline">Fale com a gente no WhatsApp</a>.</p><button class="qback" type="button" data-qagain>Refazer o quiz</button>';
+ {k:"g",q:"Para quem é o perfume?",o:[["F","Para mim, feminino"],["M","Para mim, masculino"],["PF","Presente para ela","a gente ajuda a acertar"],["PM","Presente para ele","a gente ajuda a acertar"],["A","Tanto faz, quero ver todos"]]},
+ {k:"s",q:"Quais cheiros você mais gosta?",hint:"Escolha até 2",multi:2,o:[["doce","Doce e envolvente","baunilha, caramelo, chocolate"],["fresco","Fresco e leve","cítricos, notas marinhas, verdes"],["floral","Floral e delicado","rosa, jasmim, flores brancas"],["frutal","Frutado e alegre","frutas vermelhas, pera, lichia"],["intenso","Amadeirado e marcante","madeiras, couro, âmbar, especiarias"]]},
+ {k:"i",q:"Como você quer que o perfume seja notado?",o:[["suave","Suave e discreto","fica perto da pele, elegante"],["equilibrado","Na medida","é notado sem exagero"],["marcante","Marcante","deixa rastro por onde passa"]]},
+ {k:"o",q:"Quando você mais vai usar?",o:[["dia","No dia a dia e no trabalho"],["noite","À noite e em encontros"],["frio","Em dias frios"],["calor","No calor e no verão"]]},
+ {k:"ref",q:"Tem algum perfume que você já ama?",hint:"Opcional: a gente procura outros parecidos",ref:true}];
+function quizRank(a){return QuizEngine.rank(M.concat(F),a,PerfumeNotes.get,function(i,f){return ShopRules.matches(i,"",[f])})}
+function quizSaved(){try{var d=JSON.parse(localStorage.getItem(QZ_KEY)||"null");return d&&d.a&&d.a.g?d:null}catch(e){return null}}
+function quizFocus(){var h=$("qz").querySelector(".qq");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true})}$("quiz").scrollTop=0}
+function quizBar(step){var t=QZQ.length,p=Math.round(100*Math.min(step,t)/t);return '<div class="qbar" role="progressbar" aria-label="Progresso do quiz" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+p+'"><i style="width:'+p+'%"></i></div>'}
+function quizRender(step){var b=$("qz");QZ.step=step;
+ if(step>=QZQ.length){quizResult();return}
+ var Q=QZQ[step],a=QZ.a,h=quizBar(step)+'<p class="qstep">Pergunta '+(step+1)+' de '+QZQ.length+'</p><h2 class="qq">'+Q.q+'</h2>'+(Q.hint?'<p class="qhint">'+Q.hint+'</p>':'');
+ if(!step){var sv=quizSaved();if(sv)h='<button type="button" class="qlast" data-qlast>Você já fez o quiz. <b>Ver meu último resultado →</b></button>'+h}
+ if(Q.ref){
+  var cur=a.ref&&perf(a.ref);
+  h+='<div class="qref"><input id="qzs" type="search" autocomplete="off" placeholder="Digite o nome (ex.: Sauvage, La Vie Est Belle)" aria-label="Nome do perfume que você já ama" value="'+(cur?esc(cur[1]):'')+'"><div class="qsug" id="qzl" role="list"></div></div>'
+   +'<button type="button" class="btn2 g qgo" data-qnext>'+(cur?'VER MEU RESULTADO':'PULAR E VER MEU RESULTADO')+'</button>';
+ }else{
+  var sel=Q.multi?(a[Q.k]||[]):[a[Q.k]];
+  h+='<div class="qo">'+Q.o.map(function(o){var on=sel.indexOf(o[0])>=0;return '<button type="button" data-qa="'+o[0]+'"'+(Q.multi?' aria-pressed="'+on+'"':'')+(on?' class="on"':'')+'>'+o[1]+(o[2]?'<small>'+o[2]+'</small>':'')+'</button>'}).join("")+'</div>';
+  if(Q.multi)h+='<button type="button" class="btn2 g qgo" data-qnext'+(sel.length?'':' disabled')+'>CONTINUAR</button>';
+ }
+ if(step)h+='<button class="qback" type="button" data-qback>← Voltar</button>';
+ b.innerHTML=h;
+ b.querySelectorAll("[data-qa]").forEach(function(x){x.onclick=function(){var v=x.dataset.qa;
+  if(!Q.multi){a[Q.k]=v;quizRender(step+1);return}
+  var arr=(a[Q.k]||[]).slice(),p=arr.indexOf(v);if(p>=0)arr.splice(p,1);else{arr.push(v);if(arr.length>Q.multi)arr.shift()}
+  a[Q.k]=arr;b.querySelectorAll("[data-qa]").forEach(function(y){var on=arr.indexOf(y.dataset.qa)>=0;y.classList.toggle("on",on);y.setAttribute("aria-pressed",String(on))});
+  b.querySelector("[data-qnext]").disabled=!arr.length}});
+ var nx=b.querySelector("[data-qnext]");if(nx)nx.onclick=function(){quizRender(step+1)};
+ var bk=b.querySelector("[data-qback]");if(bk)bk.onclick=function(){quizRender(step-1)};
+ var ql=b.querySelector("[data-qlast]");if(ql)ql.onclick=function(){QZ.a=quizSaved().a;quizResult()};
+ if(Q.ref){var inp=$("qzs"),lst=$("qzl");
+  var sug=function(){var t=ShopRules.normalize(inp.value);a.ref="";nx.textContent="PULAR E VER MEU RESULTADO";
+   if(t.length<2){lst.innerHTML="";return}
+   var r=M.concat(F).filter(function(i){return PerfumeNotes.get(i[0])&&ShopRules.matches(i,t,[])}).slice(0,6);
+   lst.innerHTML=r.length?r.map(function(i){return '<button type="button" role="listitem" data-qref="'+i[0]+'"><b>'+esc(i[1])+'</b><span>'+i[0]+(i[3]?' · '+esc(i[3]):'')+'</span></button>'}).join(""):'<p class="qhint">Não achamos esse nome no catálogo. Pode pular, sem problema.</p>'};
+  inp.oninput=sug;
+  lst.onclick=function(e){var x=e.target.closest("[data-qref]");if(!x)return;a.ref=x.dataset.qref;inp.value=perf(a.ref)[1];lst.innerHTML="";nx.textContent="VER MEU RESULTADO";nx.focus()};
+ }
+ quizFocus();
+}
+function quizCard(r,i,big){var it=r.item,c=it[0],n=PerfumeNotes.get(c);
+ return '<article class="qcard'+(big?' big':'')+'">'
+  +'<div class="qimg">'+(IMG[c]?'<img src="'+IMG[c]+'" alt="'+esc(it[1])+'">':'')+pf(c,it[1])+noImg(c)+'</div>'
+  +'<div class="qinfo">'+(big?'<span class="qtag">MELHOR COMBINAÇÃO</span>':'')+'<span class="qpct">'+r.pct+'% de combinação</span>'
+  +'<b class="qnm"><span class="qn">'+c+'</span> '+esc(it[1])+'</b><span class="qfam">'+esc(n.family)+'</span>'
+  +(r.why.length?'<ul class="qwhy">'+r.why.slice(0,3).map(function(w){return '<li>'+esc(w)+'</li>'}).join("")+'</ul>':'')
+  +'<div class="qbuy">'+SZ.map(function(z){return '<button type="button" class="qsz" data-add="'+c+'|'+z[0]+'" aria-label="Adicionar '+esc(it[1])+' '+z[0]+' à sacola"><b>'+z[0]+'</b>'+salePrice(PRICE[z[0]])+'<small>+ SACOLA</small></button>'}).join("")+'</div>'
+  +'<button type="button" class="qsee" data-qsee="'+c+'">Ver notas e detalhes →</button></div></article>'}
+function quizResult(){var b=$("qz"),a=QZ.a,all=quizRank(a),top=all.slice(0,3),more=all.slice(3,7),gift=QuizEngine.gift(a),sum=QuizEngine.summary(a);
+ if(!top.length){var fav=ShopRules.matches;top=QuizEngine.pool(M.concat(F),a.g).filter(function(i){return fav(i,"",["Doces"])||fav(i,"",["Frescos"])}).slice(0,3).map(function(i){return {item:i,pct:70,why:["Um dos queridinhos da loja"]}}).filter(function(r){return PerfumeNotes.get(r.item[0])})}
+ try{localStorage.setItem(QZ_KEY,JSON.stringify({a:a,codes:top.map(function(r){return r.item[0]}),t:Date.now()}))}catch(e){}
+ var names=top.map(function(r){return r.item[0]+" "+r.item[1]}).join(", ");
+ var wmsg="Olá! Fiz o quiz no site da FINE Imports"+(sum?" (meu perfil: "+sum.toLowerCase()+")":"")+(gift?" para escolher um presente":"")+(names?" e o resultado foi: "+names:"")+". Pode me ajudar a escolher?";
+ var h=quizBar(QZQ.length)+'<p class="qstep">Seu resultado</p><h2 class="qq">'+(gift?'Os presentes que mais combinam':'Seus perfumes ideais')+'</h2>'
+  +(sum?'<p class="qprof">Perfil: <b>'+esc(sum)+'</b></p>':'')
+  +'<div class="qr">'+top.map(function(r,i){return quizCard(r,i,i===0)}).join("")+'</div>'
+  +(gift?'<div class="qtip"><b>Dica de presente</b>Na dúvida entre dois? O 15 ML é ótimo para conhecer o perfume, e o kit com hidratante do mesmo aroma deixa o presente completo.</div>':'')
+  +(more.length?'<div class="qmore"><p class="qstep">Também pode gostar</p><div>'+more.map(function(r){return '<button type="button" data-qsee="'+r.item[0]+'"><span class="qn">'+r.item[0]+'</span>'+esc(r.item[1])+'<small>'+r.pct+'%</small></button>'}).join("")+'</div></div>':'')
+  +'<div class="qact"><a class="btn2 g" href="'+wa(wmsg)+'" target="_blank" rel="noopener">TIRAR DÚVIDAS NO WHATSAPP</a>'
+  +'<button type="button" class="btn2" data-qshare>COMPARTILHAR O QUIZ</button></div>'
+  +'<button class="qback" type="button" data-qagain>Refazer o quiz</button>';
+ b.innerHTML=h;
  b.querySelectorAll("[data-qsee]").forEach(function(x){x.onclick=function(){var c=x.dataset.qsee;$("quiz").close();openCat(c.charAt(0));var it=document.querySelector('#grid .it[data-c="'+c+'"]');if(it)it.click()}});
- b.querySelector("[data-qagain]").onclick=function(){QZ.a={};quizRender(0)}}
-function openQuiz(){QZ.a={};quizRender(0);["menu"].forEach(function(i){if($(i).open)$(i).close()});if(!$("quiz").open)$("quiz").showModal()}
+ b.querySelector("[data-qagain]").onclick=function(){QZ.a={};quizRender(0)};
+ b.querySelector("[data-qshare]").onclick=function(){var btn=this,url=location.origin+"/quiz",txt="Descubra o seu perfume ideal em 1 minuto na FINE Imports:";
+  if(navigator.share){navigator.share({title:"Descubra seu perfume",text:txt,url:url}).catch(function(){});return}
+  var done=function(){btn.textContent="LINK COPIADO ✓";setTimeout(function(){btn.textContent="COMPARTILHAR O QUIZ"},1800)};
+  if(navigator.clipboard)navigator.clipboard.writeText(txt+" "+url).then(done,function(){window.open(wa(txt+" "+url),"_blank","noopener")});else window.open(wa(txt+" "+url),"_blank","noopener")};
+ quizFocus();
+}
+// Avisa no balão quando algo do resultado vai para a sacola.
+$("qz").addEventListener("click",function(e){if(!e.target.closest("[data-add]"))return;var n=bagQty();setTimeout(function(){if(bagQty()>n&&window.balloon)balloon("Adicionado à sacola ✓",true)},0)});
+function openQuiz(){QZ.a={};quizRender(0);["menu"].forEach(function(i){if($(i).open)$(i).close()});if(!$("quiz").open)$("quiz").showModal();quizFocus()}
 document.addEventListener("click",function(e){if(e.target.closest("[data-quiz]"))openQuiz()});
 
 // ---- Status do pedido ao voltar do Mercado Pago ----
