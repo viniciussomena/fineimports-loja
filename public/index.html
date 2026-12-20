@@ -183,7 +183,7 @@ input::placeholder{color:var(--mute)}
 .menu .mn{font:400 11px/1.9 Inter,sans-serif;letter-spacing:.14em;color:var(--ink)}
 .menu .mn i{font-style:normal;border-left:1px solid var(--ink);border-right:1px solid var(--ink);padding:0 6px;margin-right:8px}
 .menu .mi,.menu a.w{display:block;width:100%;font:300 13px/1.35 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:9px 0;border:0;text-align:left;color:var(--ink)}
-.menu .mi:hover,.menu a.w:hover{color:var(--gold)}
+.menu .mi:hover,.menu a.w:hover{color:var(--gold)}.menu a.w[hidden]{display:none}
 .menu .mn{font-weight:700}
 .menu .mn i{font-weight:400}
 .menu .mi,.menu a.w{font-family:Inter,sans-serif;font-weight:300}
@@ -449,6 +449,9 @@ footer .legal{flex-basis:100%;display:flex;gap:18px;flex-wrap:wrap}footer .legal
    <a class="w" data-msg="g" target="_blank" rel="noopener" href="#">Quero ver as opções</a>
    <a class="w" data-msg="p" target="_blank" rel="noopener" href="#">Procuro um presente</a>
    <a class="w" data-msg="e" target="_blank" rel="noopener" href="#">Entrega e pagamento</a></div></div>
+  <div class="mr"><span class="mn"><i>05</i>SIGA A FINE</span><div class="ml">
+   <a class="w" id="igMenu" target="_blank" rel="noopener" href="#" hidden>Instagram</a>
+   <a class="w" data-msg="g" target="_blank" rel="noopener" href="#">WhatsApp da loja</a></div></div>
  </div>
 </dialog>
 
@@ -789,8 +792,13 @@ function watchPix(root,id){clearTimeout(PIXPOLL);var n=0;
    if(o&&o.status==="cancelado"){var bx=root.querySelector(".pix"),msg='<div class="pix stbox"><div class="big">Pix expirado</div><p>O prazo para pagar este Pix terminou e o pedido '+esc(o.public_id)+' foi cancelado. Se ainda quiser os produtos, faça o pedido de novo ou fale com a gente pelo WhatsApp.</p></div>';if(root.id==="stb")root.innerHTML=msg;else if(bx)bx.outerHTML=msg;return}
    PIXPOLL=setTimeout(tick,++n<60?5000:15000)}).catch(function(){PIXPOLL=setTimeout(tick,15000)})})();
 }
+// Instagram e WhatsApp da loja no fim da compra (tela de pedido concluído).
+function igUrl(){return CFG.instagram?"https://instagram.com/"+encodeURIComponent(CFG.instagram):""}
+function socialBlock(id){
+ return '<div class="social"><p class="obs">Acompanhe novidades, lançamentos e ofertas da FINE:</p>'+(igUrl()?'<a class="btn2" target="_blank" rel="noopener" href="'+igUrl()+'">SEGUIR NO INSTAGRAM @'+esc(CFG.instagram)+'</a>':'')
+  +'<a class="btn2" target="_blank" rel="noopener" href="'+wa("Oii! Fiz o pedido "+id+" no site da FINE Imports.")+'">FALAR NO WHATSAPP</a></div>'}
 function pixPaid(o){var t=o.status==="verificar_valor"?ST_TXT.verificar_valor:ST_TXT.pago;
- return '<div class="pix"><div class="amt" style="font-size:44px">✓</div><div class="stbox"><div class="big">'+(o.status==="verificar_valor"?t[0]:"Pagamento confirmado!")+'</div><p>'+t[1]+'</p><p>Número do pedido:<br><span class="code">'+esc(o.public_id)+'</span></p><p>Total: <b>'+brl(o.total)+'</b></p><p class="obs">Enviamos a confirmação para o seu e-mail.</p></div></div>'}
+ return '<div class="pix"><div class="amt" style="font-size:44px">✓</div><div class="stbox"><div class="big">'+(o.status==="verificar_valor"?t[0]:"Pagamento confirmado!")+'</div><p>'+t[1]+'</p><p>Número do pedido:<br><span class="code">'+esc(o.public_id)+'</span></p><p>Total: <b>'+brl(o.total)+'</b></p><p class="obs">Enviamos a confirmação para o seu e-mail.</p></div>'+socialBlock(o.public_id)+'</div>'}
 function wirePix(root){var b=root.querySelector("#pixCopy"),t=root.querySelector("#pixCode");if(!b||!t)return;
  b.onclick=function(){var done=function(){b.textContent="CÓDIGO COPIADO ✓";setTimeout(function(){b.textContent="COPIAR CÓDIGO PIX"},2500)};
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(done,function(){t.select();try{document.execCommand("copy");done()}catch(e){}});
@@ -1038,7 +1046,7 @@ function showStatus(id,tries){
   var pixWait=o.status==="aguardando_pagamento"&&/^pix/.test(o.pay_method||"");
   var t=ST_TXT[pixWait?"aguardando_pix":o.status]||[o.status,""];
   if(o.status==="pago"||(o.status==="aguardando_pagamento"&&/pending|in_process/.test(location.search)))clearBag();
-  $("stb").innerHTML='<div class="big">'+t[0]+'</div><p>'+t[1]+'</p><p>Número do pedido:<br><span class="code">'+esc(o.public_id)+'</span></p><p>Total: <b>'+brl(o.total)+'</b></p><a class="btn2 g" target="_blank" rel="noopener" href="'+wa("Oii! Fiz o pedido "+o.public_id+" no site da FINE Imports.")+'">FALAR NO WHATSAPP SOBRE O PEDIDO</a>';
+  $("stb").innerHTML='<div class="big">'+t[0]+'</div><p>'+t[1]+'</p><p>Número do pedido:<br><span class="code">'+esc(o.public_id)+'</span></p><p>Total: <b>'+brl(o.total)+'</b></p><a class="btn2 g" target="_blank" rel="noopener" href="'+wa("Oii! Fiz o pedido "+o.public_id+" no site da FINE Imports.")+'">FALAR NO WHATSAPP SOBRE O PEDIDO</a>'+(igUrl()?'<a class="btn2" target="_blank" rel="noopener" href="'+igUrl()+'">SEGUIR NO INSTAGRAM @'+esc(CFG.instagram)+'</a>':'');
   if(!$("st").open)$("st").showModal();
   if(pixWait){if(!tries)fetch("/api/orders/"+encodeURIComponent(id)+"/pix").then(function(r){return r.ok?r.json():null}).then(function(p){if(p&&$("st").open){$("stb").insertAdjacentHTML("beforeend",pixBox(o.public_id,p));wirePix($("stb"));watchPix($("stb"),o.public_id)}}).catch(function(){});return}
   if(o.status==="aguardando_pagamento"&&(tries||0)<40)setTimeout(function(){if($("st").open)showStatus(id,(tries||0)+1)},(tries||0)<10?3000:6000);
@@ -1068,6 +1076,7 @@ function boot(){
   HID.forEach(function(h){if(h[6].length&&h[6].indexOf(HSEL[h[0]])<0)HSEL[h[0]]=h[6][0]});
   ["wa1","wa2"].forEach(function(i){$(i).href=wa(MSG.g)});
   document.querySelectorAll("[data-msg]").forEach(function(a){a.href=wa(MSG[a.dataset.msg])});
+  if(igUrl()){$("igMenu").href=igUrl();$("igMenu").textContent="Instagram @"+CFG.instagram;$("igMenu").hidden=false}
   document.querySelectorAll("[data-pp]").forEach(function(el){el.innerHTML=salePrice(PRICE[el.dataset.pp])});
   document.querySelectorAll("[data-kp]").forEach(function(el){el.innerHTML=salePrice(KP[el.dataset.kp])});
   document.querySelectorAll("[data-prod]").forEach(function(el){var p=by[el.dataset.prod];if(p&&p.price)el.innerHTML=salePrice(p.price);else el.closest(".sz").remove()});

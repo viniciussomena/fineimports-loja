@@ -354,7 +354,8 @@ async function renderSettings() {
       <label class="f" for="lName">Nome ou razão social</label><input id="lName" class="w" value="${esc(s.legal_name || "")}" placeholder="ex.: FINE Imports Comércio de Perfumes Ltda">
       <label class="f" for="lDoc">CPF ou CNPJ</label><input id="lDoc" class="w" value="${esc(s.legal_doc || "")}" inputmode="numeric">
       <label class="f" for="lAddr">Endereço</label><input id="lAddr" class="w" value="${esc(s.legal_address || "")}" placeholder="Rua, número, bairro, Maceió/AL, CEP">
-      <label class="f" for="lMail">E-mail de contato</label><input id="lMail" class="w" type="email" value="${esc(s.contact_email || "")}"></div>
+      <label class="f" for="lMail">E-mail de contato</label><input id="lMail" class="w" type="email" value="${esc(s.contact_email || "")}">
+      <label class="f" for="lIg">Instagram da loja (aparece no menu e na tela de pedido concluído)</label><input id="lIg" class="w" value="${esc(s.instagram ? "@" + s.instagram : "")}" placeholder="@fineimports" autocomplete="off"></div>
     <div class="panel"><h3>Filtros do catálogo</h3><p class="muted small">Códigos dos perfumes em cada filtro, separados por vírgula.</p>
       ${Object.entries(s.profiles || {}).map(([k, v]) => `<label class="f">${esc(k)}</label><input class="w" data-prof="${esc(k)}" value="${esc(v.join(", "))}">`).join("")}</div>
     <p class="err" id="sErr"></p>
@@ -389,7 +390,7 @@ async function renderSettings() {
     try {
       await api("/settings", { method: "PUT", body: { perfume_prices: table("pp"), kit_prices: table("kp"), gift_threshold: $("gift").value, welcome_coupon_percent: $("vPct").value, whatsapp: $("wa").value, origin_cep: $("cep").value, pickup_enabled: $("pick").checked, pickup_text: $("pickT").value, profiles,
         require_account: $("reqAcc").checked, local_delivery_enabled: $("locOn").checked, local_delivery_price: $("locP").value, local_delivery_text: $("locT").value,
-        legal_name: $("lName").value, legal_doc: $("lDoc").value, legal_address: $("lAddr").value, contact_email: $("lMail").value,
+        legal_name: $("lName").value, legal_doc: $("lDoc").value, legal_address: $("lAddr").value, contact_email: $("lMail").value, instagram: $("lIg").value,
         pix_key: $("pixK").value, pix_name: $("pixN").value, pix_city: $("pixC").value } });
       toast("Configurações salvas"); $("sErr").textContent = "";
     } catch (e) { $("sErr").textContent = e.message; }

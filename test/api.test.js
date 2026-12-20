@@ -1264,3 +1264,12 @@ test("revisão: endereço inexistente mostra página da loja e o sitemap tem o q
   assert.match(await r.text(), /Página não encontrada/);
   assert.match(await (await realFetch(base + "/sitemap.xml")).text(), /\/quiz<\/loc>/);
 });
+
+test("Instagram da loja: painel guarda só o nome de usuário e a loja recebe no catálogo", async () => {
+  const cookie = await login();
+  const put = (v) => realFetch(base + "/api/admin/settings", { method: "PUT", headers: { "Content-Type": "application/json", cookie }, body: JSON.stringify({ instagram: v }) });
+  assert.equal((await (await put("https://www.instagram.com/fine.imports_/?hl=pt")).json()).instagram, "fine.imports_");
+  assert.equal((await (await put("@fineimports")).json()).instagram, "fineimports");
+  assert.equal((await put("<script>")).status, 400);
+  assert.equal((await (await realFetch(base + "/api/catalog")).json()).settings.instagram, "fineimports");
+});

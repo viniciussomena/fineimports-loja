@@ -89,7 +89,7 @@ setInterval(() => {
 }, 10 * 60e3).unref();
 
 // ---------- Loja (público) ----------
-const PUBLIC_SETTINGS = ["welcome_coupon_percent", "whatsapp", "perfume_prices", "kit_prices", "gift_threshold", "profiles", "pickup_enabled", "pickup_text", "local_delivery_enabled", "local_delivery_price", "local_delivery_text", "legal_name", "legal_doc", "legal_address", "contact_email"];
+const PUBLIC_SETTINGS = ["welcome_coupon_percent", "whatsapp", "perfume_prices", "kit_prices", "gift_threshold", "profiles", "pickup_enabled", "pickup_text", "local_delivery_enabled", "local_delivery_price", "local_delivery_text", "legal_name", "legal_doc", "legal_address", "contact_email", "instagram"];
 
 // Pix no site: automático pelo Mercado Pago (o pagamento é confirmado sozinho) quando há credenciais;
 // senão, direto na chave Pix da loja (a loja confirma no painel).
@@ -639,6 +639,12 @@ const EDITABLE_SETTINGS = {
   require_account: (v) => v !== false,
   pix_name: (v) => clip(v, 60),
   pix_city: (v) => clip(v, 40),
+  // Instagram da loja: aceita @fineimports, fineimports ou o link do perfil; guarda só o nome de usuário.
+  instagram: (v) => {
+    const h = String(v || "").trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "");
+    if (h && !/^[A-Za-z0-9._]{1,30}$/.test(h)) throw new Error("Instagram: use o nome de usuário, ex.: @fineimports");
+    return h;
+  },
   contact_email: (v) => { const e = clip(v, 120); if (e && !/^\S+@\S+\.\S+$/.test(e)) throw new Error("E-mail de contato inválido"); return e; },
   profiles: (v) => { if (!v || typeof v !== "object") throw new Error("Perfis inválidos"); return Object.fromEntries(Object.entries(v).map(([k, list]) => [clip(k, 30), (Array.isArray(list) ? list : []).map((c) => clip(c, 20).toUpperCase())])); },
 };
