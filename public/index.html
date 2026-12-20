@@ -594,12 +594,10 @@ $("grid").onclick=function(e){
 
 function brl(v){return ShopRules.money(v)}
 function noImg(c){return IMG[c]||PHOTO[c]?"":'<span class="ni" aria-hidden="true"><svg viewBox="0 0 40 64" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="15" y="2" width="10" height="9"/><path d="M13 11h14v6l6 6v34a5 5 0 0 1-5 5H12a5 5 0 0 1-5-5V23l6-6z"/><path d="M12 34h16"/></svg>FOTO EM BREVE</span>'}
-function pf(c,n){return PHOTO[c]?'<img class="pf" alt="'+esc(n)+'" decoding="async" src="'+PHOTO[c]+'" onload="this.parentNode.classList.add(\'ph\')" onerror="this.remove()">':''}
-// Fotos dos perfumes: baixa em segundo plano, depois que a página abriu (não disputa com o primeiro carregamento).
-// Quem está com economia de dados ou internet lenta baixa cada foto só quando abre o perfume.
-function preloadPhotos(){var n=navigator.connection;if(n&&(n.saveData||/2g/.test(n.effectiveType||"")))return;
- var go=function(){Object.keys(PHOTO).forEach(function(c){new Image().src=PHOTO[c]})};
- if(window.requestIdleCallback)requestIdleCallback(go,{timeout:4000});else setTimeout(go,2500)}
+function pf(c,n){return PHOTO[c]?'<img class="pf" alt="'+esc(n)+'" loading="lazy" decoding="async" src="'+PHOTO[c]+'" onload="this.parentNode.classList.add(\'ph\')" onerror="this.remove()">':''}
+// Fotos dos perfumes: não baixa todas ao abrir a loja (são mais de 60, ~4 MB, pesado no 4G).
+// Cada foto baixa quando aparece na tela do catálogo (loading="lazy") e fica guardada no aparelho por 30 dias.
+function preloadPhotos(){}
 function notesBlock(c){var n=window.PerfumeNotes&&PerfumeNotes.get(c);if(!n)return"";
  return '<div class="notes"><div class="l">NOTAS OLFATIVAS</div><div class="nr"><b>FAMÍLIA</b><span>'+esc(n.family)+'</span></div><div class="nr"><b>TOPO</b><span>'+esc(n.top)+'</span></div><div class="nr"><b>CORAÇÃO</b><span>'+esc(n.heart)+'</span></div><div class="nr"><b>FUNDO</b><span>'+esc(n.base)+'</span></div><div class="nr"><b>IDEAL PARA</b><span>'+esc(n.ideal)+'</span></div><small>Baseado nos perfis das fragrâncias de referência. Pode haver pequenas diferenças.</small></div>'}
 function openPay(){
