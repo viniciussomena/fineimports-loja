@@ -23,7 +23,8 @@
       .sort(function (a, b) { return b[0] - a[0]; })
       .slice(0, n || 4).map(function (x) { return x[1]; });
   }
-  function thumb(code) { return PHOTO[code] || IMG[code] || ""; }
+  // Listas pequenas (parecidos, sacola) usam a miniatura da foto (smPhoto, no index.html).
+  function thumb(code) { return PHOTO[code] ? (window.smPhoto ? smPhoto(PHOTO[code]) : PHOTO[code]) : IMG[code] || ""; }
   function similarBlock(code) {
     var list = similar(code, 4);
     if (!list.length) return "";

@@ -1273,3 +1273,14 @@ test("Instagram da loja: painel guarda só o nome de usuário e a loja recebe no
   assert.equal((await put("<script>")).status, 400);
   assert.equal((await (await realFetch(base + "/api/catalog")).json()).settings.instagram, "fineimports");
 });
+
+test("miniaturas: toda foto de perfume tem miniatura atualizada (rode python3 scripts/thumbs.py)", () => {
+  const crypto = require("crypto");
+  const dir = path.join(__dirname, "..", "public", "perfumes");
+  const manifest = JSON.parse(fs.readFileSync(path.join(dir, "sm", "manifest.json"), "utf8"));
+  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(".jpg"))) {
+    const code = f.slice(0, -4);
+    assert.ok(fs.existsSync(path.join(dir, "sm", code + ".webp")), `falta a miniatura de ${f}`);
+    assert.equal(manifest[code], crypto.createHash("sha1").update(fs.readFileSync(path.join(dir, f))).digest("hex"), `${f} mudou: rode python3 scripts/thumbs.py`);
+  }
+});
