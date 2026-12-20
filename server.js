@@ -786,6 +786,8 @@ app.get("/uploads/:file", wrap(async (req, res, next) => {
   res.set("Cache-Control", "public, max-age=2592000, immutable").type(u.type).send(u.data);
 }));
 app.use("/img", express.static(path.join(__dirname, "public", "img"), longCache));
+// Fontes nunca mudam de conteúdo (arquivo novo = nome novo): ficam guardadas no aparelho por 30 dias.
+app.use("/fonts", express.static(path.join(__dirname, "public", "fonts"), longCache));
 app.use("/perfumes", express.static(path.join(__dirname, "public", "perfumes"), longCache));
 app.use("/admin", express.static(path.join(__dirname, "admin"), { maxAge: 0 }));
 // Página inicial: troca __BASE__ pelo endereço da loja (prévia do link no WhatsApp/Instagram precisa de endereço completo).

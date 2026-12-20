@@ -20,3 +20,5 @@ O agente fica em `tools/estudio/` (leia `tools/estudio/LEIAME.md`).
    sobrando, produto cortado na foto de origem. Mostre a folha ao usuário antes de salvar no repositório.
 5. Copie as fotos novas para `docs/perfumes/` e preencha `photo` em `docs/catalog.json` (cópia estática).
    No servidor elas entram sozinhas nos produtos sem foto (`src/db.js`, `linkStudioPhotos`).
+6. Depois de trocar ou adicionar fotos em `public/perfumes/`, rode `python3 scripts/thumbs.py` para gerar as
+   miniaturas do catálogo (`public/perfumes/sm/`). O `npm test` avisa se alguma ficou desatualizada.

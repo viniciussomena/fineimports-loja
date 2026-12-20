@@ -20,6 +20,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Store","name":"FINE Imports","url":"__BASE__/","image":"__BASE__/og.jpg","description":"Perfumes eau de parfum com referências olfativas, kits com hidratante e gloss.","address":{"@type":"PostalAddress","addressLocality":"Maceió","addressRegion":"AL","addressCountry":"BR"},"paymentAccepted":"Pix, cartão de crédito"}</script>
+<link rel="preload" href="/fonts/Inter-1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/BodoniModa-0.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/fonts.css">
 <style>
 :root{--navy:#0F2D55;--gold:#C9A961;--ink:#0B1A33;--mute:#6B7587;--tile:#EDEFF2;--line:#E1E4EA;
@@ -613,7 +615,7 @@ function render(){theme();var extra=g==="H"||g==="K"||g==="G";$("catalogFilters"
  var source=(term||filters.length)?M.concat(F):(g==="M"?M:F);
  var favOnly=filters.indexOf("Favoritos")>=0,fl=filters.filter(function(f){return f!=="Favoritos"}),favs=favList();
  var list=source.filter(function(i){return (!favOnly||favs.indexOf(i[0])>=0)&&ShopRules.matches(i,term,fl)});
- $("grid").innerHTML=list.length?list.map(function(i){return '<button class="it" data-c="'+i[0]+'"><span class="sq"><i>'+i[0]+'</i><u>+</u>'+(IMG[i[0]]?'<img src="'+IMG[i[0]]+'" alt="'+esc(i[1])+'">':'')+pf(i[0],i[1])+noImg(i[0])+'</span><span class="cap"><b>'+esc(i[1])+'</b><span>A PARTIR DE '+salePrice(PRICE['15 ML'])+'</span></span></button>'}).join(""):(favOnly&&!favs.length?'<div class="empty">Toque no ♥ dentro de um perfume para guardar seus favoritos aqui.</div>':'<div class="empty">Nenhum perfume encontrado, chame a gente no <a href="'+wa(MSG.g)+'" target="_blank" rel="noopener">WhatsApp</a></div>');
+ $("grid").innerHTML=list.length?list.map(function(i){return '<button class="it" data-c="'+i[0]+'"><span class="sq"><i>'+i[0]+'</i><u>+</u>'+(IMG[i[0]]?'<img src="'+IMG[i[0]]+'" alt="'+esc(i[1])+'">':'')+pf(i[0],i[1],true)+noImg(i[0])+'</span><span class="cap"><b>'+esc(i[1])+'</b><span>A PARTIR DE '+salePrice(PRICE['15 ML'])+'</span></span></button>'}).join(""):(favOnly&&!favs.length?'<div class="empty">Toque no ♥ dentro de um perfume para guardar seus favoritos aqui.</div>':'<div class="empty">Nenhum perfume encontrado, chame a gente no <a href="'+wa(MSG.g)+'" target="_blank" rel="noopener">WhatsApp</a></div>');
 }
 function openCat(x){if(x){g=x;filters=[];term="";$("q").value="";document.querySelectorAll(".tabs button").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.g===g))})}render();["menu"].forEach(function(i){if($(i).open)$(i).close()});if(!$("cat").open)$("cat").showModal()}
 $("ro").onclick=function(){openCat()};
@@ -640,7 +642,11 @@ function openP(code){
 
 function brl(v){return ShopRules.money(v)}
 function noImg(c){return IMG[c]||PHOTO[c]?"":'<span class="ni" aria-hidden="true"><svg viewBox="0 0 40 64" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="15" y="2" width="10" height="9"/><path d="M13 11h14v6l6 6v34a5 5 0 0 1-5 5H12a5 5 0 0 1-5-5V23l6-6z"/><path d="M12 34h16"/></svg>FOTO EM BREVE</span>'}
-function pf(c,n){return PHOTO[c]?'<img class="pf" alt="'+esc(n)+'" loading="lazy" decoding="async" src="'+PHOTO[c]+'" onload="this.parentNode.classList.add(\'ph\')" onerror="this.remove()">':''}
+// Miniatura da foto (600x800 em WebP, ~1/5 do peso) para a grade e listas; a página do perfume usa a foto inteira.
+// Fotos enviadas pelo painel (/uploads/) não têm miniatura e seguem inteiras. Sem miniatura, cai na foto inteira.
+function smPhoto(u){return /^\/perfumes\/[\w-]+\.jpg(\?|$)/.test(u||"")?u.replace("/perfumes/","/perfumes/sm/").replace(".jpg",".webp"):u}
+function pf(c,n,small){if(!PHOTO[c])return'';var u=small?smPhoto(PHOTO[c]):PHOTO[c];
+ return '<img class="pf" alt="'+esc(n)+'" loading="lazy" decoding="async" src="'+u+'"'+(u!==PHOTO[c]?' data-full="'+PHOTO[c]+'"':'')+' onload="this.parentNode.classList.add(\'ph\')" onerror="if(this.dataset.full){this.src=this.dataset.full;this.removeAttribute(\'data-full\')}else this.remove()">'}
 // Fotos dos perfumes: não baixa todas ao abrir a loja (são mais de 60, ~4 MB, pesado no 4G).
 // Cada foto baixa quando aparece na tela do catálogo (loading="lazy") e fica guardada no aparelho por 30 dias.
 function preloadPhotos(){}

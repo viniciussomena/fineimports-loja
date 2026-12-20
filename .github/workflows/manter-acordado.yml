@@ -1,0 +1,16 @@
+# Mantém a loja acordada no plano grátis do Render.
+# Sem visitas por 15 minutos, o Render "dorme" a loja e o próximo cliente espera ~50 segundos para ela abrir.
+# Este aviso abre /api/catalog a cada 10 minutos (das 7h à 0h de Maceió), e a loja abre na hora.
+# O plano grátis dá 750 horas por mês, o suficiente para um site ligado o mês inteiro.
+name: Manter a loja acordada
+on:
+  schedule:
+    - cron: "*/10 10-23,0-2 * * *"   # UTC: 7h às 23h59 em Maceió (UTC-3)
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Abrir a loja
+        run: curl -fsS -o /dev/null -m 90 --retry 2 --retry-delay 20 -w "%{http_code} em %{time_total}s\n" https://fineimports.onrender.com/api/catalog
