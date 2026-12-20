@@ -97,7 +97,22 @@ async function init() {
     });
     console.log(`Catálogo inicial carregado: ${seed.products.length} produtos.`);
   }
+  await linkStudioPhotos();
   await loadSettings();
+}
+
+// Fotos de estúdio novas (public/perfumes/CODIGO.jpg, geradas por tools/estudio) entram sozinhas
+// nos produtos que ainda estão sem foto. Foto escolhida no painel nunca é trocada.
+async function linkStudioPhotos() {
+  const dir = path.join(__dirname, "..", "public", "perfumes");
+  if (!fs.existsSync(dir)) return;
+  let n = 0;
+  for (const f of fs.readdirSync(dir)) {
+    const m = /^([A-Z]\d+)\.jpg$/.exec(f);
+    if (!m) continue;
+    n += (await run("UPDATE products SET photo = ? WHERE code = ? AND (photo IS NULL OR photo = '')", `/perfumes/${f}`, m[1])).changes;
+  }
+  if (n) console.log(`Fotos de estúdio ligadas a ${n} produto(s).`);
 }
 
 module.exports = { pool, query, one, all, run, tx, DATA_DIR, settings, setSetting, loadSettings, rowToProduct, init };
