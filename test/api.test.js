@@ -1104,6 +1104,40 @@ test("chamar de volta: lista quem comprou, aceitou ofertas e parou de comprar", 
   assert.ok(ids(await adm("/winback?days=45")).includes(volta));
 });
 
+test("fim do frasco: e-mail para a loja com quem deve estar terminando o perfume", async () => {
+  const db = require("../src/db");
+  const refill = require("../src/refill");
+  const crypto = require("crypto");
+  const day = (n) => { const d = new Date("2027-06-30T12:00:00Z"); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  const sale = (customer, product, daysAgo, code = null) => db.one("INSERT INTO sales (sold_on, customer, code, product, qty, source) VALUES (?, ?, ?, ?, 1, 'painel') RETURNING id", day(daysAgo), customer, code, product);
+  await db.run("INSERT INTO customers (name, phone, source, consent, token) VALUES ('Lara Frasco', '5582912400001', 'painel', 1, ?)", crypto.randomBytes(16).toString("hex"));
+  await db.run("INSERT INTO customers (name, phone, source, consent, token, unsubscribed_at) VALUES ('Saiu Frasco', '5582912400002', 'painel', 1, ?, now())", crypto.randomBytes(16).toString("hex"));
+  await sale("Lara  Frasco", "100 ml", 215, "M01");      // 240 dias: faltam 25, dentro dos 30 de aviso
+  await sale("Novo Frasco", "100 ml", 100);               // longe do fim
+  await sale("Recomprou Frasco", "100 ml", 230);          // comprou de novo o mesmo tamanho: vale só a recente
+  await sale("recomprou frasco", "100 ml", 10);
+  await sale("Antigo Frasco", "100 ml", 400);             // acabou há muito tempo (planilha antiga)
+  await sale("Pequeno Frasco", "15 ml", 41);              // 45 dias: faltam 4, dentro dos 6
+  await sale("Saiu Frasco", "100 ml", 220);               // pediu para sair
+  await sale("Hidratante Frasco", "Velvetkiss", 300);     // não é perfume
+  const names = (l) => l.map((r) => r.customer.toLowerCase().replace(/\s+/g, " "));
+  const list = await refill.due("2027-06-30");
+  const mine = names(list).filter((n) => n.endsWith("frasco"));
+  assert.deepEqual(mine.sort(), ["lara frasco", "pequeno frasco"]);
+  const lara = list.find((r) => r.customer.startsWith("Lara"));
+  assert.equal(lara.phone, "5582912400001", "acha o WhatsApp pelo cadastro com o mesmo nome");
+  assert.equal(lara.left, 25);
+  const before = emails.length;
+  assert.ok((await refill.check({ today: "2027-06-30" })) >= 2);
+  const mail = emails.slice(before).find((e) => /Fim do frasco/.test(e.subject));
+  assert.ok(mail, "manda o e-mail");
+  assert.deepEqual(mail.to, ["dono@loja.exemplo"]);
+  assert.match(mail.html, /Lara  Frasco/);
+  assert.match(mail.html, /wa\.me\/5582912400001\?text=/);
+  assert.doesNotMatch(mail.html, /Saiu Frasco|Novo Frasco|Antigo Frasco/);
+  assert.equal(names(await refill.due("2027-06-30")).filter((n) => n.endsWith("frasco")).length, 0, "cada venda avisa uma vez só");
+});
+
 test("página inicial: prévia do link (og:image) com endereço completo", async () => {
   const html = await (await realFetch(base + "/")).text();
   assert.match(html, /<meta property="og:image" content="https:\/\/loja\.exemplo\/og\.jpg">/);

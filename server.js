@@ -18,6 +18,7 @@ const sales = require("./src/sales");
 const coupons = require("./src/coupons");
 const bags = require("./src/bags");
 const winback = require("./src/winback");
+const refill = require("./src/refill");
 const accounts = require("./src/accounts");
 const visits = require("./src/visits");
 
@@ -817,6 +818,8 @@ if (require.main === module) {
   init().then(() => {
     app.listen(PORT, () => console.log(`FINE Imports rodando em http://localhost:${PORT}  (painel: /admin)`));
     backup.schedule();
+    // Fim do frasco: e-mail para a loja quando um cliente deve estar terminando o perfume.
+    refill.schedule();
     // Apaga os códigos de visitante dos dias anteriores mesmo sem ninguém abrir o painel.
     setInterval(() => visits.cleanup().catch((e) => console.error("visitas:", e.message)), 60 * 60e3).unref();
     setInterval(() => reconcilePending().catch((e) => console.error("conciliação:", e.message)), 10 * 60e3).unref();

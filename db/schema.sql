@@ -170,6 +170,13 @@ ALTER TABLE visits ADD COLUMN IF NOT EXISTS last_at timestamptz;
 ALTER TABLE visits ALTER COLUMN first_at SET DEFAULT now();
 ALTER TABLE visits ALTER COLUMN last_at SET DEFAULT now();
 
+-- Fim do frasco: vendas que já geraram o e-mail "cliente no fim do frasco" (cada venda avisa uma vez só).
+CREATE TABLE IF NOT EXISTS refill_alerts (
+  sale_id  bigint PRIMARY KEY REFERENCES sales (id) ON DELETE CASCADE,
+  sent_at  timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE refill_alerts ENABLE ROW LEVEL SECURITY;
+
 ALTER TABLE visits    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE promo_coupons ENABLE ROW LEVEL SECURITY;
 ALTER TABLE uploads   ENABLE ROW LEVEL SECURITY;
