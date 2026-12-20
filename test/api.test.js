@@ -1223,6 +1223,12 @@ test("contador de visitas: conta pessoas por dia, sem robôs nem o dono, e mostr
   assert.equal(v.today, 2); assert.equal(v.today_views, 3); assert.equal(v.month, 2);
   assert.equal(v.daily.length, 30); assert.equal(v.daily.at(-1).n, 2);
   assert.deepEqual(v.sources.map((s) => s.name).sort(), ["instagram", "stories"]);
+  // Horário de cada visita, no horário de Maceió: a mesma pessoa é 1 linha com 2 páginas.
+  assert.equal(v.recent.length, 2);
+  const hhmm = new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Maceio", hour: "2-digit", minute: "2-digit" });
+  const homeRow = v.recent.find((r) => r.page === "/");
+  assert.equal(homeRow.views, 2); assert.match(homeRow.arrived, /^\d\d:\d\d$/);
+  assert.ok(Math.abs(Number(homeRow.arrived.slice(0, 2)) - Number(hhmm.slice(0, 2))) % 23 <= 1, homeRow.arrived + " vs " + hhmm);
   const sum = await (await realFetch(base + "/api/admin/summary", { headers: { cookie: await login() } })).json();
   assert.equal(sum.visits_today, 2);
 

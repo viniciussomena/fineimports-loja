@@ -162,6 +162,11 @@ CREATE TABLE IF NOT EXISTS visits (
   UNIQUE (day, visitor)
 );
 CREATE INDEX IF NOT EXISTS visits_day ON visits (day);
+-- Horário da visita: quando a pessoa chegou e quando abriu a última página (visitas antigas ficam sem horário).
+ALTER TABLE visits ADD COLUMN IF NOT EXISTS first_at timestamptz;
+ALTER TABLE visits ADD COLUMN IF NOT EXISTS last_at timestamptz;
+ALTER TABLE visits ALTER COLUMN first_at SET DEFAULT now();
+ALTER TABLE visits ALTER COLUMN last_at SET DEFAULT now();
 
 ALTER TABLE visits    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE promo_coupons ENABLE ROW LEVEL SECURITY;
