@@ -60,15 +60,20 @@ async function upsert(input, { source = "cadastro", consent = false, order = fal
     }
     // cur é o cadastro do telefone (se houver), então o telefone é sempre dele.
     // O e-mail só é gravado se não pertencer a outro cadastro.
-    const phoneFree = !!phone;
-    const emailFree = email && (!byEmail || byEmail.id === cur.id);
+    // Cadastro com conta (senha): formulários públicos (Clube FINE, checkout sem login) não trocam nome, WhatsApp
+    // nem e-mail dele. Sem isso, quem soubesse o WhatsApp de um cliente poderia trocar o nome e o e-mail da conta dele.
+    const locked = !!cur.password_hash && source !== "admin";
+    const phoneFree = !!phone && !locked;
+    const emailFree = email && !locked && (!byEmail || byEmail.id === cur.id);
     await run(`UPDATE customers SET name = ?, phone = ?, email = ?, interest = COALESCE(?, interest), birth_month = COALESCE(?, birth_month),
       city = COALESCE(?, city), consent = ?, consent_at = ?, consent_version = ?, unsubscribed_at = ?,
       orders = orders + ?, last_order_at = COALESCE(?, last_order_at), updated_at = now() WHERE id = ?`,
-      name, phoneFree ? phone : cur.phone, emailFree ? email : cur.email, interest, birth_month, city,
+      locked ? cur.name : name, phoneFree ? phone : cur.phone, emailFree ? email : cur.email, interest, birth_month, city,
       consent ? 1 : cur.consent, consent ? now() : cur.consent_at, consent ? CONSENT_VERSION : cur.consent_version,
       consent ? null : cur.unsubscribed_at, order ? 1 : 0, order ? now() : null, cur.id);
-    return { id: cur.id, created: false };
+    // sameContact: quem preencheu informou o mesmo WhatsApp e o mesmo e-mail do cadastro (usado para decidir se mostra o voucher).
+    const sameContact = !!(phone && email && cur.phone === phone && String(cur.email || "").toLowerCase() === email);
+    return { id: cur.id, created: false, account: !!cur.password_hash, sameContact };
   });
 }
 // Hora atual em UTC (o banco guarda com fuso; o Postgres entende "AAAA-MM-DD HH:MM:SSZ").

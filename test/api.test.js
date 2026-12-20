@@ -341,9 +341,13 @@ test("voucher de boas-vindas: código único, desconto calculado no servidor, us
   assert.equal(r.status, 200);
   assert.match(lead.coupon, /^FINE-[A-HJ-NP-Z2-9]{6}$/);
   assert.equal(lead.percent, 10);
-  // Cadastrar de novo devolve o mesmo código (não dá para gerar vouchers infinitos).
-  const again = await (await post("/api/leads", { name: "Bia Voucher", phone: "5582955551234", consent: true }, ip(2))).json();
+  // Cadastrar de novo com o mesmo WhatsApp e e-mail devolve o mesmo código (não dá para gerar vouchers infinitos).
+  const again = await (await post("/api/leads", { name: "Bia Voucher", phone: "5582955551234", email: "BIA@exemplo.com", consent: true }, ip(2))).json();
   assert.equal(again.coupon, lead.coupon);
+  // Só o WhatsApp não basta: o código é pessoal e não aparece para quem não sabe também o e-mail.
+  const other = await (await post("/api/leads", { name: "Outra Pessoa", phone: "82 95555-1234", email: "outra@exemplo.com", consent: true }, ip(2))).json();
+  assert.equal(other.ok, true);
+  assert.equal(other.coupon, undefined);
 
   // Cupom inexistente é recusado.
   const items = [{ code: "M51", size: "100 ML", q: 1 }];
@@ -1227,4 +1231,45 @@ test("contador de visitas: conta pessoas por dia, sem robôs nem o dono, e mostr
   const v2 = await (await realFetch(base + "/api/admin/visits", { headers: { cookie: await login() } })).json();
   assert.equal(v2.today, 0); assert.equal(v2.week, 2);
   assert.equal((await db.one("SELECT COUNT(*)::int n FROM visits WHERE visitor IS NOT NULL")).n, 0);
+});
+
+test("revisão: formulário público não troca nome nem e-mail de quem tem conta", async () => {
+  const db = require("../src/db");
+  const h = { "Content-Type": "application/json", "X-Forwarded-For": "10.6.0.1" };
+  const s = await realFetch(base + "/api/account/signup", { method: "POST", headers: h, body: JSON.stringify({ name: "Gabi Conta", phone: "82 91212-3434", email: "gabi@exemplo.com", password: "senhadagabi", terms: true }) });
+  assert.equal(s.status, 200);
+  // Alguém que sabe o WhatsApp da Gabi tenta trocar o e-mail dela pelo Clube FINE.
+  const r = await (await realFetch(base + "/api/leads", { method: "POST", headers: { ...h, "X-Forwarded-For": "10.6.0.2" }, body: JSON.stringify({ name: "Invasor", phone: "82 91212-3434", email: "invasor@exemplo.com", consent: true }) })).json();
+  assert.equal(r.ok, true);
+  assert.equal(r.coupon, undefined);
+  const c = await db.one("SELECT name, email FROM customers WHERE phone = '5582912123434'");
+  assert.equal(c.name, "Gabi Conta");
+  assert.equal(c.email, "gabi@exemplo.com");
+});
+
+test("revisão: pedido no cartão sem pagamento é cancelado quando o link do Mercado Pago vence", async () => {
+  const db = require("../src/db");
+  const { order } = await (await post("/api/checkout", { ...customer, items: [{ code: "F35", size: "15 ML", q: 1 }] }, { "X-Forwarded-For": "10.6.1.1" })).json();
+  const { order: paid, total } = await (await post("/api/checkout", { ...customer, items: [{ code: "F35", size: "15 ML", q: 1 }] }, { "X-Forwarded-For": "10.6.1.1" })).json();
+  await db.run("UPDATE orders SET created_at = now() - interval '4 days' WHERE public_id IN (?, ?)", order, paid);
+  payments["777001"] = { id: 777001, status: "approved", external_reference: paid, transaction_amount: total };
+  await reconcilePending();
+  assert.equal((await db.one("SELECT status FROM orders WHERE public_id = ?", order)).status, "cancelado");
+  assert.equal((await db.one("SELECT status FROM orders WHERE public_id = ?", paid)).status, "pago");
+});
+
+test("revisão: endereço inexistente mostra página da loja e o sitemap tem o quiz", async () => {
+  const r = await realFetch(base + "/nao-existe");
+  assert.equal(r.status, 404);
+  assert.match(await r.text(), /Página não encontrada/);
+  assert.match(await (await realFetch(base + "/sitemap.xml")).text(), /\/quiz<\/loc>/);
+});
+
+test("Instagram da loja: painel guarda só o nome de usuário e a loja recebe no catálogo", async () => {
+  const cookie = await login();
+  const put = (v) => realFetch(base + "/api/admin/settings", { method: "PUT", headers: { "Content-Type": "application/json", cookie }, body: JSON.stringify({ instagram: v }) });
+  assert.equal((await (await put("https://www.instagram.com/fine.imports_/?hl=pt")).json()).instagram, "fine.imports_");
+  assert.equal((await (await put("@fineimports")).json()).instagram, "fineimports");
+  assert.equal((await put("<script>")).status, 400);
+  assert.equal((await (await realFetch(base + "/api/catalog")).json()).settings.instagram, "fineimports");
 });
