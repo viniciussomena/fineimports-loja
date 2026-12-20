@@ -37,7 +37,7 @@ function record(req, page) {
   const key = crypto.createHmac("sha256", process.env.SESSION_SECRET || "fine").update("visitas:" + day).digest();
   const visitor = crypto.createHmac("sha256", key).update((req.ip || "") + "|" + ua).digest("hex").slice(0, 32);
   run(`INSERT INTO visits (day, visitor, page, source, device) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (day, visitor) DO UPDATE SET views = visits.views + 1`, day, visitor, page, sourceOf(req), deviceOf(ua))
+       ON CONFLICT (day, visitor) DO UPDATE SET views = visits.views + 1, last_at = now()`, day, visitor, page, sourceOf(req), deviceOf(ua))
     .catch((e) => console.error("visitas:", e.message));
 }
 
@@ -64,7 +64,11 @@ async function stats() {
   // Pedidos pagos no mesmo período, para a taxa de conversão (pedidos ÷ visitantes).
   const o = await one(`SELECT COUNT(*)::int AS n FROM orders WHERE status IN ('pago','enviado','entregue') AND channel <> 'teste'
     AND (created_at AT TIME ZONE '${TZ}')::date > ?::date - 30`, today);
-  return { ...t, orders_month: o.n, daily, sources: await group("source"), pages: await group("page"), devices: await group("device") };
+  // Horário de cada visita (últimos 7 dias, as mais recentes primeiro), já no horário de Maceió.
+  const recent = await all(`SELECT to_char(day, 'YYYY-MM-DD') AS day, to_char(first_at AT TIME ZONE '${TZ}', 'HH24:MI') AS arrived,
+      to_char(last_at AT TIME ZONE '${TZ}', 'HH24:MI') AS left_at, views, page, source, device
+    FROM visits WHERE first_at IS NOT NULL AND ${span(7)} ORDER BY first_at DESC LIMIT 200`, today);
+  return { ...t, orders_month: o.n, daily, recent, sources: await group("source"), pages: await group("page"), devices: await group("device") };
 }
 
 const todayCount = async () => (await one("SELECT COUNT(*)::int AS n FROM visits WHERE day = ?::date", dayOf())).n;
