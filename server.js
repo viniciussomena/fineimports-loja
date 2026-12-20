@@ -17,6 +17,7 @@ const customers = require("./src/customers");
 const sales = require("./src/sales");
 const coupons = require("./src/coupons");
 const bags = require("./src/bags");
+const winback = require("./src/winback");
 const accounts = require("./src/accounts");
 const visits = require("./src/visits");
 
@@ -496,6 +497,7 @@ admin.get("/summary", wrap(async (_req, res) => {
     FROM orders`);
   res.json({
     abandoned: await bags.count(),
+    winback: await winback.count(),
     visits_today: await visits.todayCount(),
     today: { n: r.today_n, total: r.today_total },
     month: { n: r.month_n, total: r.month_total },
@@ -707,6 +709,9 @@ admin.delete("/customers/:id", wrap(async (req, res) => {
 admin.get("/visits", wrap(async (_req, res) => res.json(await visits.stats())));
 admin.get("/abandoned", wrap(async (_req, res) => res.json(await bags.list())));
 admin.delete("/abandoned/:id", wrap(async (req, res) => { await bags.clear(Number(req.params.id) || 0); res.json({ ok: true }); }));
+// Chamar de volta: clientes que pararam de comprar (?days=30|45|60|90). POST marca como chamado/dispensado (sai da lista por 30 dias).
+admin.get("/winback", wrap(async (req, res) => res.json(await winback.list(req.query.days))));
+admin.post("/winback/:id", wrap(async (req, res) => { await winback.mark(Number(req.params.id) || 0); res.json({ ok: true }); }));
 admin.get("/coupons", wrap(async (_req, res) => res.json(await coupons.list())));
 admin.post("/coupons", wrap(async (req, res) => res.json({ id: await coupons.create(req.body || {}) })));
 admin.put("/coupons/:id", wrap(async (req, res) => { await coupons.update(req.params.id, req.body || {}); res.json({ ok: true }); }));

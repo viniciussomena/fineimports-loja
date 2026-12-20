@@ -107,6 +107,8 @@ ALTER TABLE customers ADD COLUMN IF NOT EXISTS bag text;
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS bag_at timestamptz;
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS favorites text;
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS last_login_at timestamptz;
+-- Chamar de volta (recompra): quando o painel chamou ou dispensou o cliente pela última vez.
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS winback_at timestamptz;
 
 -- Controle de vendas (aba "Vendas" do painel): vendas do WhatsApp, em mãos e da planilha,
 -- e as do site, copiadas sozinhas quando o pedido é pago (order_ref = "pedido#item").

@@ -1072,6 +1072,38 @@ test("sacolas esquecidas: sacola fica na conta, aparece no painel após 1 h e so
   assert.equal((await adm("/abandoned")).some((b) => b.id === c.id), false);
 });
 
+test("chamar de volta: lista quem comprou, aceitou ofertas e parou de comprar", async () => {
+  const db = require("../src/db");
+  const crypto = require("crypto");
+  const mk = async (name, phone, consent) => (await db.one("INSERT INTO customers (name, phone, source, consent, token) VALUES (?, ?, 'checkout', ?, ?) RETURNING id", name, phone, consent, crypto.randomBytes(16).toString("hex"))).id;
+  const order = (cid, status, daysAgo, items) => db.run(`INSERT INTO orders (public_id, created_at, channel, status, subtotal, total, items, customer_id)
+    VALUES (?, now() - make_interval(days => ?), 'online', ?, 100, 100, ?, ?)`, "WB" + crypto.randomBytes(4).toString("hex"), daysAgo, status, JSON.stringify(items), cid);
+  const volta = await mk("Rita Volta", "5582955550001", 1);
+  const semAceite = await mk("Sem Aceite", "5582955550002", 0);
+  const recente = await mk("Comprou Ontem", "5582955550003", 1);
+  const cancelado = await mk("So Cancelado", "5582955550004", 1);
+  await order(volta, "entregue", 70, [{ name: "F44 Good Girl", size: "50 ML" }]);
+  await order(volta, "pago", 120, [{ name: "M01 Antigo", size: "15 ML" }]);
+  await order(semAceite, "entregue", 70, []);
+  await order(recente, "pago", 1, []);
+  await order(cancelado, "cancelado", 70, []);
+  const cookie = await login();
+  const adm = async (p, method = "GET") => (await realFetch(base + "/api/admin" + p, { method, headers: { cookie } })).json();
+  const ids = (l) => l.map((c) => c.id);
+  const l45 = await adm("/winback?days=45");
+  assert.ok(ids(l45).includes(volta));
+  for (const x of [semAceite, recente, cancelado]) assert.equal(ids(l45).includes(x), false);
+  const rita = l45.find((c) => c.id === volta);
+  assert.equal(rita.n, 2);
+  assert.equal(rita.last_items[0].name, "F44 Good Girl", "cita o que levou na última compra");
+  assert.equal(ids(await adm("/winback?days=90")).includes(volta), false, "70 dias ainda não passou de 90");
+  assert.ok((await adm("/summary")).winback >= 1);
+  await adm("/winback/" + volta, "POST");
+  assert.equal(ids(await adm("/winback?days=45")).includes(volta), false, "chamado: sai da lista por 30 dias");
+  await db.run("UPDATE customers SET winback_at = now() - interval '31 days' WHERE id = ?", volta);
+  assert.ok(ids(await adm("/winback?days=45")).includes(volta));
+});
+
 test("página inicial: prévia do link (og:image) com endereço completo", async () => {
   const html = await (await realFetch(base + "/")).text();
   assert.match(html, /<meta property="og:image" content="https:\/\/loja\.exemplo\/og\.jpg">/);
