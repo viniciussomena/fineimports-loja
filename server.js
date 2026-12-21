@@ -107,6 +107,9 @@ async function pixOfOrder(o) {
   return { ...(await pix.forOrder(o)), auto: false };
 }
 
+// Resposta leve para o "despertador" da loja (ver keepAwake abaixo): não toca no banco.
+app.get("/api/ping", (req, res) => res.set("Cache-Control", "no-store").status(204).end());
+
 app.get("/api/catalog", wrap(async (req, res) => {
   const s = settings();
   const products = (await all("SELECT * FROM products WHERE active = 1 ORDER BY sort, code")).map(rowToProduct);
@@ -813,6 +816,17 @@ app.use((req, res) => {
     "<p>Esse endereço não existe ou mudou de lugar.</p><p><a href='/'>Ver os perfumes da loja</a> · <a href='/quiz'>Descobrir meu perfume</a></p>", settings()));
 });
 
+// Plano grátis do Render: sem visitas por 15 minutos a loja "dorme" e o próximo cliente vê a tela
+// "Service waking up" por ~50 segundos. A própria loja chama o seu endereço público a cada 10 minutos
+// (passa pelo Render como uma visita de fora), então nunca fica 15 minutos parada. O Render informa o
+// endereço em RENDER_EXTERNAL_URL; fora do Render (no computador, nos testes) isso fica desligado.
+function keepAwake(base = process.env.RENDER_EXTERNAL_URL, every = 10 * 60e3) {
+  if (!base) return null;
+  const url = base.replace(/\/+$/, "") + "/api/ping";
+  const ping = () => fetch(url, { signal: AbortSignal.timeout(30e3) }).catch((e) => console.error("despertador:", e.message));
+  return setInterval(ping, every).unref();
+}
+
 const PORT = Number(process.env.PORT) || 3000;
 if (require.main === module) {
   init().then(() => {
@@ -825,6 +839,7 @@ if (require.main === module) {
     setInterval(() => reconcilePending().catch((e) => console.error("conciliação:", e.message)), 10 * 60e3).unref();
     // O plano grátis dorme: ao acordar, confere logo os pagamentos que chegaram enquanto o servidor estava parado.
     setTimeout(() => reconcilePending().catch((e) => console.error("conciliação:", e.message)), 20e3).unref();
+    keepAwake();
   }).catch((e) => { console.error("Não foi possível conectar ao banco de dados:", e.message); process.exit(1); });
 }
-module.exports = { app, init, applyPayment, reconcilePending };
+module.exports = { app, init, applyPayment, reconcilePending, keepAwake };
