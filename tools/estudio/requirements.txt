@@ -3,4 +3,4 @@ numpy>=1.26
 scipy>=1.11
 # Opcionais:
 pymupdf>=1.24      # extrair_pdf.py (tirar fotos do PDF do catálogo)
-rembg[cpu]>=2.0    # IA de recorte: salva tampas e caixas brancas; sem ela o recorte é só por cor
+rembg[cpu]>=2.0    # IA de recorte (recomendada): salva tampas/caixas brancas e dá a borda suave; sem ela o recorte é só por cor
