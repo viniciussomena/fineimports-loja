@@ -23,8 +23,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter, ImageOps
-from scipy import ndimage
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 W, H = 900, 1200
@@ -38,73 +37,10 @@ GENDER_PRESET = {"F": "rosa", "M": "marinho"}
 
 
 # ---------------------------------------------------------------- recorte
-USAR_IA = True
-_SESSAO_IA = None
-
-
-def mascara_ia(im):
-    """Máscara da IA de remoção de fundo (rembg/ISNet), ou None se não estiver instalada.
-    Ela acerta partes brancas (tampa branca, caixa branca) que o recorte por cor confunde com o fundo."""
-    global _SESSAO_IA
-    if not USAR_IA:
-        return None
-    try:
-        from rembg import new_session, remove
-    except ImportError:
-        return None
-    if _SESSAO_IA is None:
-        _SESSAO_IA = new_session("isnet-general-use")
-    return np.asarray(remove(im, session=_SESSAO_IA, only_mask=True)) > 128
-
-
-def recortar(im, tol=None, min_parte=0.06):
-    """Devolve RGBA só com os produtos. Fundo liso (branco ou outra cor única) é removido
-    por preenchimento a partir das bordas; com a IA instalada, junta a máscara dela (o que
-    qualquer uma das duas achar que é produto fica). Textos e sujeiras pequenas são descartados."""
-    im = ImageOps.exif_transpose(im).convert("RGB")
-    a = np.asarray(im).astype(np.int16)
-    h, w, _ = a.shape
-    borda = np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]])
-    fundo = np.median(borda, axis=0)
-    dist = np.abs(a - fundo).max(2)
-    ruido = np.abs(borda - fundo).max(1)
-    if tol is None:  # fundo bem limpo -> tolerância baixa, para não comer caixas brancas
-        tol = int(np.clip(2 * np.percentile(ruido, 95) + 5, 5, 18))
-    liso = (ruido < max(tol, 14)).mean()
-    if liso < 0.6:  # borda quase toda de uma cor só = fundo liso
-        return recortar_ia(im)
-
-    cand = dist < tol
-    lab, _ = ndimage.label(cand)
-    toca = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
-    fg = ~np.isin(lab, toca[toca > 0])
-    ia = mascara_ia(im)
-    if ia is not None:
-        fg |= ia
-    # tira filetes finos (reflexos na junção caixa/frasco) e letras soltas
-    fg = ndimage.binary_opening(fg, iterations=2)
-    lab, n = ndimage.label(fg)
-    if n == 0:
-        raise ValueError("nenhum produto encontrado na foto")
-    tam = ndimage.sum(fg, lab, range(1, n + 1))
-    manter = [i + 1 for i, t in enumerate(tam) if t >= min_parte * tam.max()]
-    fg = np.isin(lab, manter)
-    fg = ndimage.binary_fill_holes(fg)
-    fg = ndimage.binary_erosion(fg, iterations=max(1, round(max(w, h) / 700)))  # tira o halo claro
-    alpha = Image.fromarray((fg * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7))
-    out = im.convert("RGBA")
-    out.putalpha(alpha)
-    return out.crop(out.getbbox())
-
-
-def recortar_ia(im):
-    """Fundo não liso (foto tirada em mesa, parede etc.): usa IA de remoção de fundo."""
-    try:
-        from rembg import new_session, remove
-    except ImportError:
-        sys.exit("Foto com fundo não liso: instale o rembg (pip install rembg onnxruntime) ou use foto em fundo branco.")
-    out = remove(im, session=new_session("isnet-general-use"))
-    return out.crop(out.getbbox())
+# O recorte fica em recorte.py (borda suave, sem halo, com conferência automática).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import recorte  # noqa: E402
+from recorte import conferir, folha_conferencia, recortar, recortar_ia  # noqa: E402,F401
 
 
 # ---------------------------------------------------------------- composição
@@ -196,8 +132,7 @@ def main():
     ap.add_argument("--sem-seed", action="store_true", help="não altera data/seed.json")
     ap.add_argument("--sem-ia", action="store_true", help="só recorte por cor (sem rembg)")
     args = ap.parse_args()
-    global USAR_IA
-    USAR_IA = not args.sem_ia
+    recorte.USAR_IA = not args.sem_ia
 
     arquivos = []
     for e in map(Path, args.entrada):
@@ -209,7 +144,7 @@ def main():
     saida = Path(args.saida)
     saida.mkdir(parents=True, exist_ok=True)
 
-    feitos, pulados, erros = [], [], []
+    feitos, pulados, erros, recortes = [], [], [], []
     for f in arquivos:
         cod = codigo_do_arquivo(f)
         if not cod:
@@ -224,7 +159,10 @@ def main():
             g = (produtos.get(cod) or {}).get("gender") or cod[0]
             preset = GENDER_PRESET.get(g, "rosa")
         try:
-            img = compor(recortar(Image.open(f)), preset)
+            avisos = []
+            rec = recortar(Image.open(f), relatorio=avisos)
+            recortes.append((cod, rec, avisos))
+            img = compor(rec, preset)
         except Exception as ex:  # noqa: BLE001 - segue com as outras fotos
             erros.append(f"{f.name}: {ex}")
             continue
@@ -232,15 +170,21 @@ def main():
         if cod in produtos:
             produtos[cod]["photo"] = f"/perfumes/{cod}.jpg"
         feitos.append((cod, img))
-        print(f"ok  {cod}  ({preset})  -> {destino.relative_to(ROOT) if destino.is_relative_to(ROOT) else destino}")
+        print(f"{'ok ' if not avisos else 'VER'}  {cod}  ({preset})  -> {destino.relative_to(ROOT) if destino.is_relative_to(ROOT) else destino}")
+        for a in avisos:
+            print(f"     ! {a}")
 
     if feitos and not args.sem_seed and seed_path.exists():
         seed_path.write_text(json.dumps(seed, ensure_ascii=False, indent=2) + "\n", "utf8")
     folha_revisao(feitos, args.revisao)
+    folha_conferencia(recortes, Path(args.revisao).with_name("conferencia-recortes.jpg"))
     if pulados:
         print(f"já existiam (use --forcar para refazer): {', '.join(pulados)}")
     for e in erros:
         print("ERRO", e)
+    com_aviso = [c for c, _, a in recortes if a]
+    if com_aviso:
+        print(f"Recortes para conferir com atenção: {', '.join(com_aviso)} (veja conferencia-recortes.jpg)")
     print(f"\n{len(feitos)} foto(s) pronta(s). Folha de revisão: {args.revisao}")
 
 

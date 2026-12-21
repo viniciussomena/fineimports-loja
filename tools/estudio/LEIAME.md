@@ -46,14 +46,28 @@ O que acontece:
 
 Depois de gerar, rode também `node scripts/build-demo.js --live` se for atualizar a cópia estática (`docs/`).
 
-## Como o recorte funciona
+## Como o recorte funciona (recorte.py, versão 2 de 21/12/2026)
 
 1. A cor do fundo é lida nas bordas da foto. Fundo liso: tudo o que tem essa cor e encosta na borda sai.
    A tolerância se ajusta ao ruído da foto (fundo limpo = tolerância baixa, para não comer caixa branca).
-2. Peças pequenas e soltas (letras do catálogo, sujeira) são descartadas; buracos dentro do produto são preenchidos.
-3. Com a IA instalada (`rembg`), a máscara dela é somada: ela salva tampas e caixas brancas, que o
-   recorte por cor confunde com o fundo branco. Fundo que não é liso (mesa, parede): só a IA.
-   `--sem-ia` desliga.
+   Com a IA instalada (`rembg`), a máscara dela é somada (salva tampas e caixas brancas). Fundo que não é
+   liso (mesa, parede): só a IA. `--sem-ia` desliga.
+2. Peças soltas (letras do catálogo, sujeira) saem por tamanho **e** por distância do produto principal.
+3. A borda é suave de verdade (antes era máscara dura encolhida, que comia tampas finas e cantos):
+   a transparência da borda vem da cor e da IA, e a cor do fundo é descontada dos pixels da borda,
+   então não fica contorno claro quando o produto vai para fundo escuro.
+4. **Conferência automática**: cada recorte volta com avisos (produto encostado na borda da foto,
+   corte reto de retângulo, área semitransparente demais/"fantasma", recorte pequeno, contorno branco).
+   `estudio.py` imprime `VER` nesses e gera `conferencia-recortes.jpg` (cada recorte sobre xadrez, preto e branco).
+
+```bash
+python3 tools/estudio/recorte.py foto.jpg --codigo F90           # -> originais/F90.webp + folha
+python3 tools/estudio/recorte.py kit.jpg --separar --prefixo L    # kit: um PNG por peça, sem pedaço da vizinha
+python3 tools/estudio/recorte.py tools/estudio/gloss --conferir   # só confere recortes prontos
+```
+
+Foto com vários produtos (kit): use `--separar`, nunca recorte por retângulo. Cada peça leva só a própria
+máscara; se duas peças estiverem encostadas, o aviso diz que uma ficou bem mais larga que as outras.
 
 ## Ajustes
 
@@ -83,3 +97,16 @@ python3 tools/estudio/frasco_fine.py F49 M01    # só algumas
 Depois de refazer fotos que já existiam, aumente `STUDIO_PHOTOS_VERSION` em `src/db.js`: no próximo
 deploy o servidor troca a foto no banco (com `?v=` novo, para o navegador não mostrar a antiga do cache).
 Na primeira inicialização de cada versão a foto nova substitui também a enviada pelo painel; depois disso, a do painel é respeitada.
+
+## Stories do catálogo (catalogo_story.py)
+
+Troca as miniaturas dos stories do catálogo (1080x1920, cards dourados) pelos recortes em alta de
+`originais/`, sem mexer no resto da arte. Os cards são achados pela moldura dourada; a posição da foto é
+medida nos cards com foto clara e aplicada a todos.
+
+```bash
+python3 tools/estudio/catalogo_story.py Story.png --codigos "M01 M02 M03 ..." --saida Story-alta.png
+```
+
+Códigos na ordem de leitura (linha a linha, esquerda para a direita). Código sem recorte em `originais/`
+mantém a foto antiga e aparece no aviso.
