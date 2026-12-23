@@ -50,7 +50,7 @@
 
   // Pontos que uma resposta completa pode render, para mostrar a "% de combinação".
   function maxScore(a) {
-    return list(a.s).length * 11 + (a.i && a.i !== "equilibrado" ? 4 : 0) + (OCCASION[a.o] ? 4 : 0) + (a.ref ? 8 : 0);
+    return list(a.s).length * 11 + (a.i && a.i !== "equilibrado" ? 4 : 0) + (OCCASION[a.o] ? 4 : 0) + (a.ref || a.refx ? 8 : 0);
   }
 
   function score(item, a, notesOf, profileMatch) {
@@ -102,6 +102,9 @@
   // Devolve os perfumes do melhor para o pior: [{ item, score, pct, why }].
   function rank(items, a, notesOf, profileMatch) {
     var ref = a.ref && notesOf(a.ref), refItem = a.ref && items.filter(function (i) { return i[0] === a.ref; })[0];
+    // Perfume que a loja não vende (a.refx, vindo da busca): a semelhança vem de perfume-match.js.
+    var ext = {};
+    if (!ref && a.refx && root.PerfumeMatch) root.PerfumeMatch.similar(a.refx, items, notesOf).forEach(function (s) { ext[s.item[0]] = s.score; });
     var max = maxScore(a) || 1;
     var out = pool(items, a.g).filter(function (i) { return i[0] !== a.ref; }).map(function (i) {
       var r = score(i, a, notesOf, profileMatch);
@@ -110,6 +113,9 @@
         var sim = similarity(ref, notesOf(i[0]));
         r.score += sim;
         if (sim >= 5 && refItem) r.why.unshift("Parecido com " + refItem[1]);
+      } else if (ext[i[0]]) {
+        r.score += Math.round(8 * ext[i[0]]);
+        if (ext[i[0]] >= 0.65) r.why.unshift("Parecido com " + a.refx.name);
       }
       return r;
     }).filter(function (r) { return r && r.score > 0; });
