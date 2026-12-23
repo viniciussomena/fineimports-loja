@@ -81,6 +81,7 @@ function privacy(s) {
 <li><b>Banco da loja</b>, que recebe os pagamentos por Pix.</li>
 <li><b>Correios / Melhor Envio</b>, quando há entrega, para calcular o frete e enviar o pedido.</li>
 <li><b>ViaCEP</b>, serviço público consultado com o CEP digitado para preencher o endereço.</li>
+${process.env.ANTHROPIC_API_KEY ? "<li><b>Anthropic</b>, serviço de inteligência artificial da busca de perfume parecido no quiz. Enviamos só o nome do perfume digitado, sem nenhum dado seu.</li>" : ""}
 <li>Prestadores que mantêm o site funcionando, só para essa finalidade: hospedagem do site (Render), banco de dados (Supabase, servidores em São Paulo), envio de e-mails de aviso (Resend) e WhatsApp (Meta), quando você fala com a gente por lá.</li>
 </ul>
 <p><b>Transferência internacional:</b> a hospedagem e o envio de e-mails usam servidores fora do Brasil (Estados Unidos). Escolhemos prestadores que adotam medidas de segurança adequadas, conforme o art. 33 da LGPD.</p>

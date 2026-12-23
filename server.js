@@ -21,6 +21,7 @@ const winback = require("./src/winback");
 const refill = require("./src/refill");
 const accounts = require("./src/accounts");
 const visits = require("./src/visits");
+const similar = require("./src/similar");
 
 // Em produção, o servidor se recusa a subir com configuração insegura.
 // Render informa o endereço público sozinho; vale como PUBLIC_URL se ela não foi preenchida.
@@ -118,9 +119,14 @@ app.get("/api/catalog", wrap(async (req, res) => {
   const card = mp.enabled() || testing, pixOn = !!pixMode();
   res.setHeader("Cache-Control", testing ? "private, no-store" : "no-cache");
   res.json({
-    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: card || pixOn, pay_card: card, pay_pix: pixOn, pix_auto: pixMode() === "mp", payment_test: testing && card, require_account: s.require_account !== false, local_delivery_enabled: s.local_delivery_enabled !== false, local_delivery_price: Number(s.local_delivery_price ?? 7), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN, welcome_coupon_percent: couponPercent(), leads_api: true, consent_text: customers.CONSENT_TEXT, consent_version: customers.CONSENT_VERSION },
+    settings: { ...Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, s[k]])), online_payment: card || pixOn, pay_card: card, pay_pix: pixOn, pix_auto: pixMode() === "mp", payment_test: testing && card, require_account: s.require_account !== false, local_delivery_enabled: s.local_delivery_enabled !== false, local_delivery_price: Number(s.local_delivery_price ?? 7), shipping_quotes: !!process.env.MELHOR_ENVIO_TOKEN, similar_ai: similar.enabled(), welcome_coupon_percent: couponPercent(), leads_api: true, consent_text: customers.CONSENT_TEXT, consent_version: customers.CONSENT_VERSION },
     products: products.map(({ active, sort, ...p }) => p),
   });
+}));
+
+// Quiz: perfume que não está na nossa lista (public/perfume-match.js) é identificado pela IA, se estiver ligada.
+app.get("/api/similar", throttle(12, 60 * 60e3), wrap(async (req, res) => {
+  res.set("Cache-Control", "no-store").json(await similar.lookup(clip(req.query.q, 60)));
 }));
 
 app.post("/api/shipping", throttle(40, 60e3), wrap(async (req, res) => {

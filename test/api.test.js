@@ -25,10 +25,13 @@ const prefs = [];
 const emails = [];
 const payments = {};
 const pixCreated = [];
+const aiCalls = [];
+let aiReply;
 const realFetch = global.fetch;
 global.fetch = async (url, init) => {
   const u = String(url);
   if (u === "https://api.resend.com/emails") { emails.push(JSON.parse(init.body)); return Response.json({ id: "e" + emails.length }); }
+  if (u.startsWith("https://api.anthropic.com/")) { aiCalls.push(JSON.parse(init.body)); return aiReply(); }
   if (!u.startsWith("https://api.mercadopago.com")) return realFetch(url, init);
   if (u.endsWith("/checkout/preferences")) {
     prefs.push(JSON.parse(init.body));
@@ -1356,4 +1359,33 @@ test("miniaturas: toda foto de perfume tem miniatura atualizada (rode python3 sc
     assert.ok(fs.existsSync(path.join(dir, "sm", code + ".webp")), `falta a miniatura de ${f}`);
     assert.equal(manifest[code], crypto.createHash("sha1").update(fs.readFileSync(path.join(dir, f))).digest("hex"), `${f} mudou: rode python3 scripts/thumbs.py`);
   }
+});
+
+test("busca de perfume parecido: a IA só é chamada com a chave, uma vez por nome, e a resposta é conferida", async () => {
+  const get = async (q) => { const r = await realFetch(base + "/api/similar?q=" + encodeURIComponent(q)); return { status: r.status, body: await r.json() }; };
+  const say = (o, stop = "end_turn") => () => Response.json({ id: "m", type: "message", role: "assistant", model: "claude-opus-5-6", stop_reason: stop, usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: JSON.stringify(o) }] });
+  const flag = async () => (await (await realFetch(base + "/api/catalog")).json()).settings.similar_ai;
+  const full = { found: true, name: "Perfume Raro", brand: "Casa X", gender: "M", family: "Aromático couro", notes: ["Tabaco", "couro"], owned_code: "", match_code: "M70", reason: "Os dois têm tabaco e couro" };
+  assert.equal(await flag(), false);
+  assert.equal((await get("perfume raro")).status, 404);
+  assert.doesNotMatch(await (await realFetch(base + "/privacidade")).text(), /Anthropic/);
+  process.env.ANTHROPIC_API_KEY = "sk-teste"; process.env.SIMILAR_AI_DAILY = "4";
+  try {
+    assert.equal(await flag(), true);
+    assert.match(await (await realFetch(base + "/privacidade")).text(), /Anthropic/);
+    aiReply = say(full);
+    const a = await get("Perfume Raro");
+    assert.equal(a.body.ref.pick, "M70"); assert.deepEqual(a.body.ref.notes, ["tabaco", "couro"]);
+    assert.deepEqual((await get("  perfume RARO! ")).body, a.body);
+    assert.equal(aiCalls.length, 1); // segunda vez veio do banco
+    assert.match(aiCalls[0].system, /M70 \| Burberry London/);
+    aiReply = say({ ...full, owned_code: "M51" });
+    assert.deepEqual((await get("outro nome")).body, { found: true, code: "M51" });
+    aiReply = say({ ...full, match_code: "M99" }); // código que não existe na loja
+    assert.deepEqual((await get("terceiro nome")).body, { found: false });
+    aiReply = say(full, "max_tokens");
+    assert.equal((await get("quarto nome")).status, 502);
+    assert.equal((await get("quinto nome")).status, 429); // limite do dia
+    assert.equal(aiCalls.length, 4);
+  } finally { delete process.env.ANTHROPIC_API_KEY; delete process.env.SIMILAR_AI_DAILY; }
 });

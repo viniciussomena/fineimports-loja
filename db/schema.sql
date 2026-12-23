@@ -177,6 +177,14 @@ CREATE TABLE IF NOT EXISTS refill_alerts (
 );
 ALTER TABLE refill_alerts ENABLE ROW LEVEL SECURITY;
 
+-- Perfumes que a IA do quiz já identificou (cada nome só é perguntado uma vez). Não guarda quem buscou.
+CREATE TABLE IF NOT EXISTS perfume_lookups (
+  q           text PRIMARY KEY,
+  result      text NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE perfume_lookups ENABLE ROW LEVEL SECURITY;
+
 ALTER TABLE visits    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE promo_coupons ENABLE ROW LEVEL SECURITY;
 ALTER TABLE uploads   ENABLE ROW LEVEL SECURITY;
@@ -190,6 +198,6 @@ ALTER TABLE orders    ENABLE ROW LEVEL SECURITY;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
-    REVOKE ALL ON TABLE products, settings, customers, orders, uploads, sales, promo_coupons, visits FROM anon, authenticated;
+    REVOKE ALL ON TABLE products, settings, customers, orders, uploads, sales, promo_coupons, visits, perfume_lookups FROM anon, authenticated;
   END IF;
 END $$;
